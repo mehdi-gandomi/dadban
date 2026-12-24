@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\LegalSource;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+
+class LawSearch
+{
+    private function normalize(string $text): string
+    {
+        return trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', strtr($text, array_combine(mb_str_split('كي۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'), mb_str_split('کی01234567890123456789')))));
+    }
+
+    public function local(string $query, int $bot): array
+    {
+        $words = array_unique(array_diff(explode(' ', $this->normalize($query)), explode(' ', 'و یا از به را در با برای یک چیست چه چیه است قانون ماده درباره شرایط طبق می گوید بگو توضیح بده متن آیا هست که')));
+        if (! $words) {
+            return [];
+        }
+        $hits = [];
+        foreach (LegalSource::where('bot_id', $bot)->where('active', true)->lazyById(25) as $s) {
+            $best = 0;
+            foreach (preg_split('/\n\s*\n|(?=^ماده\s+[۰-۹0-9]+)/mu', $s->body, -1, PREG_SPLIT_NO_EMPTY) as $part) {
+                $tokens = explode(' ', $this->normalize($s->title.' '.$part));
+                $score = count(array_intersect($words, $tokens));
+                if ($score > $best && $score >= ceil(count($words) * 0.6) && ! array_diff(array_filter($words, 'is_numeric'), $tokens)) {
+                    $best = $score;
+                    $hits[$s->id] = ['title' => $s->title, 'url' => $s->url, 'text' => mb_strimwidth(trim($part), 0, 2000, '…'), 'score' => $score];
+                }
+            }
+        }
+
+        return collect($hits)->sortByDesc('score')->take(4)->values()->all();
+    }
+
+    public function dadras(string $query): array
+    {
+        return Cache::remember('dadras:'.hash('sha256', $query), 300, function () use ($query) {
+            $result = Http::withOptions(['verify' => config('legal.ca'), 'allow_redirects' => false])->timeout(12)->connectTimeout(5)->accept('application/json, text/event-stream')->post('https://mcp.dadrasai.com/mcp', [
+                'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'search_iranian_law', 'arguments' => ['query' => $query, 'limit' => 4]],
+            ])->throw()->json('result');
+            if (! isset($result['content'][0]['text']) || ($result['isError'] ?? false)) {
+                throw new RuntimeException;
+            }
+            $text = $result['content'][0]['text'];
+            $refs = [];
+            foreach (preg_split('/\n\s*\n(?=\d+\. )/u', $text) as $part) {
+                if (preg_match('~^\d+\. ([^\n]+)\n(.+?)\nمتن کامل:\s*(https://dadrasai\.com/laws/[^\s]+)~us', trim($part), $m)) {
+                    $refs[] = ['title' => trim($m[1]), 'text' => mb_substr(trim($m[2]), 0, 2200), 'url' => $m[3]];
+                }
+            }
+            if (! $refs && str_contains($text, 'https://')) {
+                throw new RuntimeException;
+            }
+
+            return $refs;
+        });
+    }
+}

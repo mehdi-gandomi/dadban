@@ -1,0 +1,76 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\LegalSetting;
+use App\Models\LegalSource;
+use App\Services\VectorSearch;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class IndexSource implements ShouldQueue
+{
+    use Queueable;
+
+    public int $tries = 1;
+
+    public function __construct(public int $id, public string $revision) {}
+
+    public static function schedule(LegalSource $source): void
+    {
+        $bot = LegalSetting::findOrFail($source->bot_id);
+        $ready = $source->active && $bot->embedding_model;
+        $source->revision = (string) Str::uuid();
+        $source->index_state = $ready ? 'pending' : 'off';
+        $source->save();
+        DB::table('knowledge_chunks')->where('source_id', $source->id)->delete();
+        if ($ready) {
+            self::dispatch($source->id, $source->revision)->afterCommit();
+        }
+    }
+
+    public function handle(VectorSearch $vectors): void
+    {
+        $source = LegalSource::where('revision', $this->revision)->find($this->id);
+        if (! $source || ! $source->active) {
+            return;
+        }
+        $bot = LegalSetting::findOrFail($source->bot_id);
+        try {
+            $chunks = [];
+            $text = $source->body;
+            for ($i = 0,$len = mb_strlen($text); $i < $len; $i += 1050) {
+                $chunks[] = mb_substr($text, $i, 1200);
+                if ($i + 1200 >= $len) {
+                    break;
+                }
+            }
+            $records = [];
+            foreach (array_chunk($chunks, 32) as $batch) {
+                $embeddings = $vectors->embed($bot, array_map(fn ($part) => $source->title."\n".$part, $batch));
+                foreach ($batch as $n => $part) {
+                    $records[] = ['source_id' => $source->id, 'profile' => $vectors->profile($bot), 'excerpt' => $part, 'embedding' => json_encode($embeddings[$n])];
+                }
+            }
+            DB::transaction(function () use ($records) {
+                if (! LegalSource::where('revision', $this->revision)->whereKey($this->id)->lockForUpdate()->first()) {
+                    return;
+                }
+                DB::table('knowledge_chunks')->where('source_id', $this->id)->delete();
+                foreach (array_chunk($records, 50) as $batch) {
+                    DB::table('knowledge_chunks')->insert($batch);
+                }
+                LegalSource::where('revision', $this->revision)->update(['index_state' => 'ready']);
+            });
+        } catch (\Throwable) {
+            $this->failed();
+        }
+    }
+
+    public function failed(): void
+    {
+        LegalSource::where('revision', $this->revision)->update(['index_state' => 'failed']);
+    }
+}

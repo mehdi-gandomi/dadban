@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\LegalSetting;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+
+class VectorSearch
+{
+    public function __construct(private ModelGateway $api) {}
+
+    public function profile(LegalSetting $bot): string
+    {
+        return hash('sha256', $bot->embedding_provider.'|'.$bot->embedding_model.'|'.config('legal.providers.'.$bot->embedding_provider.'.url'));
+    }
+
+    public function embed(LegalSetting $bot, array $texts): array
+    {
+        $rows = $this->api->request($bot->embedding_provider, '/embeddings', ['model' => $bot->embedding_model, 'input' => $texts])->json('data');
+        if (! is_array($rows) || count($rows) !== count($texts)) {
+            throw new RuntimeException('Invalid embeddings');
+        }
+        $out = [];
+        foreach ($rows as $i => $row) {
+            $v = $row['embedding'] ?? [];
+            if (! $v || ! is_array($v) || ! array_is_list($v) || count($v) > 8192 || count(array_filter($v, 'is_numeric')) !== count($v)) {
+                throw new RuntimeException('Invalid vector');
+            }
+            $norm = sqrt(array_sum(array_map(fn ($n) => $n * $n, $v)));
+            if (! $norm || ! is_finite($norm)) {
+                throw new RuntimeException('Invalid norm');
+            }
+            $out[$row['index'] ?? $i] = array_map(fn ($n) => $n / $norm, $v);
+        }
+        ksort($out);
+        if (! array_is_list($out) || count($out) !== count($texts)) {
+            throw new RuntimeException('Invalid indices');
+        }
+
+        return $out;
+    }
+
+    public function find(LegalSetting $bot, string $query): array
+    {
+        $rows = DB::table('knowledge_chunks as k')->join('legal_sources as s', 's.id', '=', 'k.source_id')->where('s.bot_id', $bot->id)->where('s.active', true)->where('s.index_state', 'ready')->where('k.profile', $this->profile($bot));
+        if (! $rows->exists()) {
+            return [];
+        }
+        $vector = $this->embed($bot, [$query])[0];
+        if (DB::getDriverName() === 'pgsql') {
+            $rows->selectRaw('1 - (k.embedding <=> ?::vector) as score', [json_encode($vector)]);
+        } else {
+            DB::connection()->getPdo()->sqliteCreateFunction('vector_similarity', static function ($value) use ($vector) {
+                $data = json_decode($value, true);
+                if (count($data) !== count($vector)) {
+                    return -1;
+                }
+                $score = 0;
+                foreach ($data as $i => $n) {
+                    $score += $n * $vector[$i];
+                }
+
+return $score;
+            }, 1);
+            $rows->selectRaw('vector_similarity(k.embedding) as score');
+        }
+
+        return $rows->addSelect('s.title', 's.url', 'k.excerpt as text')->orderByDesc('score')->limit(4)->get()->filter(fn ($row) => $row->score >= 0.45)->map(fn ($row) => (array) $row)->values()->all();
+    }
+}

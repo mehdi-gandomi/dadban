@@ -1,0 +1,10 @@
+/.venv/
+/python/
+/cache/
+/tools/
+/data/
+.env
+*.log
+*.key
+.webui_secret_key
+__pycache__/

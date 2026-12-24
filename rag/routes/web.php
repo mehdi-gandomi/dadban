@@ -1,0 +1,22 @@
+<?php
+
+use App\Http\Controllers\DeskController;
+use App\Http\Controllers\WidgetController;
+use App\Http\Middleware\LegalAdmin;
+use App\Models\LegalSetting;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', fn () => view('landing', ['bot' => LegalSetting::current()]));
+Route::get('/widget/{bot}', [WidgetController::class, 'show']);
+Route::get('/embed/{bot}/widget.js', [WidgetController::class, 'script']);
+Route::redirect('/login', '/admin/login')->name('login');
+Route::prefix('admin')->middleware(['auth', LegalAdmin::class])->controller(DeskController::class)->group(function () {
+    Route::get('workspace', 'index');
+    Route::post('{bot}/socket', 'socket');
+    Route::post('bots', 'create');
+    Route::post('{bot}/settings', 'settings');
+    Route::post('{bot}/sources/{source?}', 'save');
+    Route::delete('{bot}/sources/{source}', 'remove');
+    Route::post('desk/{chat}', 'reply');
+
+});
