@@ -10,7 +10,7 @@ class UsageEvent extends Model
     protected $fillable = [
         'organization_id', 'bot_id', 'channel', 'provider', 'model',
         'input_tokens', 'output_tokens', 'embedding_tokens',
-        'cost', 'currency', 'meta',
+        'cost', 'currency', 'meta', 'consultation_id',
     ];
 
     protected $casts = ['meta' => 'array', 'cost' => 'decimal:6'];

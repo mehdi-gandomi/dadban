@@ -3,6 +3,8 @@
 return [
     'ca' => env('LEGAL_CA_BUNDLE', true),
     'webui_model' => env('OPENWEBUI_MODEL', 'hoghooghi'),
+    // USD per 1K tokens, set from provider pricing; zero = unpriced.
+    'prices' => [],
     'providers' => [
         'openwebui' => ['url' => env('OPENWEBUI_URL'), 'key' => env('OPENWEBUI_API_KEY')],
         'dify' => ['url' => env('DIFY_URL'), 'key' => env('DIFY_API_KEY')],

@@ -12,6 +12,9 @@ class LegalAnswer
     public function answer(string $q, bool $external, LegalSetting $settings, ?callable $emit = null, string $user = 'visitor'): array
     {
         $emit ??= static function (string $delta) {};
+        if ($external && $settings->organization?->capExceeded()) {
+            $external = false;
+        }
         if ($external && in_array($settings->provider, ['openwebui', 'dify'], true)) {
             try {
                 $body = $this->gateway->chat($settings, $q, [], $user, $emit);

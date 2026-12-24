@@ -3,6 +3,8 @@
 use App\Models\User;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('legal:admin {email}', function () {
     $email = $this->argument('email');
@@ -26,3 +28,32 @@ Artisan::command('legal:admin {email}', function () {
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+
+Artisan::command('dadban:health', function () {
+    $checks = [];
+    try { DB::select('select 1'); $checks['database'] = 'ok'; } catch (Throwable $e) { $checks['database'] = 'fail'; }
+    try { $checks['failed_jobs'] = DB::table('failed_jobs')->count(); } catch (Throwable) { $checks['failed_jobs'] = 'unknown'; }
+    try { $checks['pending_jobs'] = DB::table('jobs')->count(); } catch (Throwable) { $checks['pending_jobs'] = 'unknown'; }
+    $checks['reverb'] = env('REVERB_HOST') ? 'configured' : 'not-configured';
+    $this->line(json_encode($checks, JSON_UNESCAPED_UNICODE));
+    return $checks['database'] === 'ok' ? 0 : 1;
+})->purpose('Health check: database, queue, Reverb config');
+
+Artisan::command('dadban:backup {--path=}', function () {
+    $dir = $this->option('path') ?: storage_path('app/backups');
+    if (! is_dir($dir)) { mkdir($dir, 0775, true); }
+    $driver = DB::getDriverName();
+    if ($driver === 'sqlite') {
+        $src = config('database.connections.sqlite.database');
+        $dst = $dir.'/dadban-'.now()->format('Ymd-His').'.sqlite';
+        copy($src, $dst);
+        $this->info($dst);
+        return 0;
+    }
+    $this->error('For '.$driver.' use the provider backup tool; see docs/operations.md.');
+    return 1;
+})->purpose('Backup the SQLite database with a timestamp');
+
+Schedule::command('dadban:backup')->dailyAt('03:30');
+Schedule::command('dadban:health')->everyFiveMinutes();
