@@ -77,3 +77,11 @@ Artisan::command('dadban:sync-knowledge', function () {
 })->purpose('Sync auto-sync knowledge sources and version changes');
 
 Schedule::command('dadban:sync-knowledge')->hourly();
+
+
+Artisan::command('dadban:weekly-report {org=1}', function () {
+    $this->line(app(\App\Services\AnalyticsService::class)->weeklyReportText((int) $this->argument('org')));
+    return 0;
+})->purpose('Weekly manager report: resolution, cost, CSAT, knowledge gaps');
+
+Schedule::command('dadban:weekly-report')->weeklyOn(6, '08:00');

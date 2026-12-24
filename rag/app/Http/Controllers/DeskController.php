@@ -150,6 +150,13 @@ class DeskController extends Controller
             ->latest()->limit(50)->get(['id', 'consultation_id', 'body', 'created_at']);
     }
 
+    public function analytics(Request $r)
+    {
+        $org = $r->user()->ensureOrganization();
+
+        return response()->json(app(\App\Services\AnalyticsService::class)->report($org->id, $r->integer('days', 7)));
+    }
+
     public function socket(Request $r, LegalSetting $bot)
     {
         $this->authorizeBot($r, $bot);
