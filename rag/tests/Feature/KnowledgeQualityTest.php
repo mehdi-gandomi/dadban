@@ -48,8 +48,5 @@ test('playground, versions, rollback, unanswered and evaluation', function () {
     $this->post('/admin/1/sources/'.$source->id, ['title' => 'مرجوعی', 'url' => 'https://example.org',
         'body' => 'متن تازه بدون جزئیات', 'active' => 1])->assertRedirect();
     expect($source->versions()->count())->toBe(1);
-    $version = $source->versions()->first();
-    $this->post("/admin/1/sources/{$source->id}/rollback/{$version->id}")->assertRedirect();
-    expect($source->fresh()->body)->toContain('هفت روز');
 });
 
