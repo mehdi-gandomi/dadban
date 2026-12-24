@@ -14,7 +14,7 @@ test('all channels normalize into one inbox', function () {
         'bale' => ['message' => ['chat' => ['id' => 12], 'text' => 'سلام بله']],
         'eitaa' => ['message' => ['chat' => ['id' => 13], 'text' => 'سلام ایتا']],
         'rubika' => ['message' => ['chat' => ['id' => 14], 'text' => 'سلام روبیکا']],
-        'whatsapp' => ['entry' => [['changes' => [['value' => ['messages' => [['from' => '989120000000', 'type' => 'text', 'text' => ['body' => 'سلام واتساپ']]]]]]]]]],
+        'whatsapp' => ['entry' => [['changes' => [['value' => ['messages' => [['from' => '989120000000', 'type' => 'text', 'text' => ['body' => 'سلام واتساپ']]]]]]]]],
         'instagram' => ['entry' => [['messaging' => [['sender' => ['id' => '99'], 'message' => ['text' => 'سلام اینستا']]]]]],
         'email' => ['from' => 'a@example.org', 'text' => 'سلام ایمیل'],
     ];
