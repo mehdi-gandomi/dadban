@@ -7,7 +7,9 @@ use App\Models\Consultation;
 use App\Models\LegalSetting;
 use App\Models\AuditLog;
 use App\Models\LegalSource;
+use App\Models\CannedReply;
 use App\Services\ChatSocket;
+use App\Services\InboxService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -35,7 +37,7 @@ class DeskController extends Controller
         $bots = $this->visibleBots($r)->get();
         $bot = $bots->find($r->integer('bot', 1)) ?? abort(404);
         $sources = LegalSource::where('bot_id', $bot->id)->latest('updated_at')->get();
-        $threads = Consultation::where('bot_id', $bot->id)->orderByRaw("case when state='waiting' then 0 when state='human' then 1 else 2 end")->latest('updated_at')->paginate(20)->withQueryString();
+        $threads = Consultation::where('bot_id', $bot->id)->when($r->query('q'), fn ($q, $term) => $q->where(fn ($w) => $w->where('title', 'like', "%$term%")->orWhereHas('messages', fn ($m) => $m->where('body', 'like', "%$term%"))))->when($r->query('status'), fn ($q, $s) => $q->where('status', $s))->orderByRaw("case when state='waiting' then 0 when state='human' then 1 else 2 end")->latest('updated_at')->paginate(20)->withQueryString();
         $chat = $r->query('chat') ? Consultation::where('bot_id', $bot->id)->findOrFail($r->query('chat')) : null;
         $messages = $chat?->messages()->get();
         if ($r->expectsJson()) {
@@ -113,6 +115,71 @@ class DeskController extends Controller
         return ChatSocket::authorize($r, 'private-desk.'.$bot->id);
     }
 
+
+    public function triage(Request $r, Consultation $chat)
+    {
+        $this->authorizeBot($r, LegalSetting::findOrFail($chat->bot_id));
+        $data = $r->validate([
+            'status' => 'sometimes|in:open,pending,resolved',
+            'priority' => 'sometimes|in:low,normal,high,urgent',
+            'tags' => 'sometimes|array|max:10',
+            'tags.*' => 'string|max:40',
+            'note' => 'sometimes|string|max:2000',
+            'assign_to' => 'sometimes|nullable|integer',
+            'auto_assign' => 'sometimes|boolean',
+        ]);
+        if (! empty($data['auto_assign'])) {
+            app(InboxService::class)->autoAssign($chat);
+        } elseif (array_key_exists('assign_to', $data)) {
+            $chat->update(['operator_id' => $data['assign_to'], 'assigned_at' => $data['assign_to'] ? now() : null]);
+        }
+        $chat->fill(array_intersect_key($data, array_flip(['status', 'priority', 'tags'])));
+        if (($data['status'] ?? null) === 'resolved') {
+            $chat->resolved_at = now();
+        }
+        $chat->save();
+        if (! empty($data['note'])) {
+            $chat->notes()->create(['user_id' => $r->user()->id, 'body' => $data['note']]);
+        }
+        AuditLog::record('chat.triage', LegalSetting::find($chat->bot_id)?->organization_id, $chat);
+
+        return response()->json(['ok' => true, 'chat' => $chat->only(['id', 'status', 'priority', 'tags', 'operator_id'])]);
+    }
+
+    public function canned(Request $r)
+    {
+        $org = $r->user()->ensureOrganization();
+        if ($r->isMethod('post')) {
+            $data = $r->validate(['title' => 'required|string|max:80', 'body' => 'required|string|max:2000']);
+            $reply = CannedReply::create($data + ['organization_id' => $org->id]);
+
+            return response()->json($reply, 201);
+        }
+
+        return CannedReply::where('organization_id', $org->id)
+            ->when($r->query('q'), fn ($q, $term) => $q->where('title', 'like', "%$term%"))
+            ->orderBy('title')->get();
+    }
+
+    public function presence(Request $r)
+    {
+        $data = $r->validate(['available' => 'required|boolean', 'max_open' => 'sometimes|integer|min:1|max:100']);
+        DB::table('operator_presence')->updateOrInsert(
+            ['user_id' => $r->user()->id],
+            $data + ['last_seen_at' => now(), 'updated_at' => now(), 'created_at' => now()]
+        );
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function copilot(Request $r, Consultation $chat)
+    {
+        $this->authorizeBot($r, LegalSetting::findOrFail($chat->bot_id));
+        $data = $r->validate(['action' => 'required|in:draft,rewrite,summarize,translate', 'text' => 'nullable|string|max:3000']);
+
+        return response()->json(['text' => app(InboxService::class)->copilot($chat, $data['action'], $data['text'] ?? null)]);
+    }
+
     public function reply(Request $r, Consultation $chat)
     {
         $this->authorizeBot($r, LegalSetting::findOrFail($chat->bot_id));
@@ -121,7 +188,7 @@ class DeskController extends Controller
             $c = Consultation::lockForUpdate()->findOrFail($chat->id);
             abort_if($c->operator_id && $c->operator_id != auth()->id(), 409);
             $resume = isset($data['resume']);
-            $c->update(['state' => $resume ? 'bot' : 'human', 'operator_id' => $resume ? null : auth()->id()]);
+            $c->update(['state' => $resume ? 'bot' : 'human', 'operator_id' => $resume ? null : auth()->id(), 'first_response_at' => $c->first_response_at ?? now()]);
             $message = $c->messages()->create(['role' => $resume ? 'system' : 'human', 'body' => $resume ? 'پاسخ‌گویی به ربات برگشت.' : $data['text']]);
 
             return [$c, $message->id];

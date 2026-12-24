@@ -18,5 +18,10 @@ Route::prefix('admin')->middleware(['auth', LegalAdmin::class])->controller(Desk
     Route::post('{bot}/sources/{source?}', 'save');
     Route::delete('{bot}/sources/{source}', 'remove');
     Route::post('desk/{chat}', 'reply');
+    Route::post('desk/{chat}/triage', 'triage');
+    Route::post('desk/{chat}/copilot', 'copilot');
+    Route::get('canned', 'canned');
+    Route::post('canned', 'canned');
+    Route::post('presence', 'presence');
 
 });
