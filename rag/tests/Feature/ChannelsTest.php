@@ -25,7 +25,7 @@ test('all channels normalize into one inbox', function () {
         ->and(DB::table('customers')->count())->toBe(7);
     $gateway = app(ChannelGateway::class);
     $customerId = DB::table('customer_identities')->where('channel', 'telegram')->value('customer_id');
-    $gateway->linkIdentity($customerId, 'bale', '12');
+    $gateway->linkIdentity($customerId, 'bale', '999');
     expect(DB::table('customer_identities')->where('customer_id', $customerId)->count())->toBe(2);
 });
 
