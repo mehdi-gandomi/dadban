@@ -2,7 +2,6 @@
 namespace App\Services;
 use Illuminate\Http\UploadedFile;
 use RuntimeException;
-use ZipArchive;
 
 class DocumentExtractor
 {
@@ -26,39 +25,55 @@ class DocumentExtractor
         return ['type' => $ext, 'body' => $text];
     }
 
-    private function zipXml(string $path, string $entry): string
+    /** Read one entry from a zip (docx/xlsx) without ext-zip. Store + deflate only. */
+    private function zipEntries(string $path): array
     {
-        $zip = new ZipArchive;
-        if ($zip->open($path) !== true || ($xml = $zip->getFromName($entry)) === false) {
+        $data = (string) file_get_contents($path);
+        $entries = [];
+        $offset = 0;
+        $length = strlen($data);
+        while ($offset + 30 <= $length && substr($data, $offset, 4) === "PK\x03\x04") {
+            $header = unpack('Vsig/vversion/vflags/vmethod/vtime/vdate/Vcrc/Vcompressed/Vsize/vnameLen/vextraLen', substr($data, $offset, 30));
+            $name = substr($data, $offset + 30, $header['nameLen']);
+            $start = $offset + 30 + $header['nameLen'] + $header['extraLen'];
+            $compressed = substr($data, $start, $header['compressed']);
+            $entries[$name] = $header['method'] === 8 ? (string) gzinflate($compressed) : $compressed;
+            $offset = $start + $header['compressed'];
+        }
+        if (! $entries) {
             throw new RuntimeException('Invalid office document');
         }
-        $zip->close();
-        $xml = preg_replace('/<w:p[ >]/', "\n<w:p ", $xml);
+
+        return $entries;
+    }
+
+    private function zipXml(string $path, string $entry): string
+    {
+        $entries = $this->zipEntries($path);
+        if (! isset($entries[$entry])) {
+            throw new RuntimeException('Invalid office document');
+        }
+        $xml = preg_replace('/<w:p[ >]/', "\n<w:p ", $entries[$entry]);
 
         return html_entity_decode(strip_tags($xml), ENT_QUOTES, 'UTF-8');
     }
 
     private function xlsx(string $path): string
     {
-        $zip = new ZipArchive;
-        if ($zip->open($path) !== true) {
-            throw new RuntimeException('Invalid xlsx');
-        }
+        $entries = $this->zipEntries($path);
         $shared = [];
-        if (($xml = $zip->getFromName('xl/sharedStrings.xml')) !== false) {
-            preg_match_all('/<si>(.*?)<\/si>/s', $xml, $items);
+        if (isset($entries['xl/sharedStrings.xml'])) {
+            preg_match_all('/<si>(.*?)<\/si>/s', $entries['xl/sharedStrings.xml'], $items);
             foreach ($items[1] as $item) {
                 preg_match_all('/<t[^>]*>(.*?)<\/t>/s', $item, $parts);
                 $shared[] = html_entity_decode(implode('', $parts[1]), ENT_QUOTES, 'UTF-8');
             }
         }
         $lines = [];
-        for ($i = 0; $i < $zip->numFiles; $i++) {
-            $name = $zip->getNameIndex($i);
+        foreach ($entries as $name => $xml) {
             if (! preg_match('#^xl/worksheets/sheet\d+\.xml$#', $name)) {
                 continue;
             }
-            $xml = $zip->getFromName($name);
             preg_match_all('/<row[^>]*>(.*?)<\/row>/s', $xml, $rows);
             foreach ($rows[1] as $row) {
                 preg_match_all('/<c\b([^>]*)>(.*?)<\/c>/s', $row, $cells, PREG_SET_ORDER);
@@ -75,7 +90,6 @@ class DocumentExtractor
                 }
             }
         }
-        $zip->close();
 
         return implode("\n", $lines);
     }
