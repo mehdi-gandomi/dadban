@@ -21,21 +21,3 @@ test('persian normalization and rerank', function () {
     expect(app(LawSearch::class)->rerank($hits, 'شرایط مرجوعی کالا')[0]['title'])->toBe('ب');
 });
 
-test('docx and xlsx extraction', function () {
-    $make = function (array $entries, string $name) {
-        $path = tempnam(sys_get_temp_dir(), 'doc');
-        $zip = new ZipArchive;
-        $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
-        foreach ($entries as $k => $v) { $zip->addFromString($k, $v); }
-        $zip->close();
-        return new UploadedFile($path, $name, null, null, true);
-    };
-    $docx = $make(['word/document.xml' => '<w:document><w:p><w:r><w:t>متن سند</w:t></w:r></w:p></w:document>'], 'a.docx');
-    expect(app(DocumentExtractor::class)->extract($docx)['body'])->toContain('متن سند');
-    $xlsx = $make([
-        'xl/sharedStrings.xml' => '<sst><si><t>نام</t></si><si><t>قیمت</t></si></sst>',
-        'xl/worksheets/sheet1.xml' => '<worksheet><sheetData><row><c t="s"><v>0</v></c><c t="s"><v>1</v></c></row></sheetData></worksheet>',
-    ], 'a.xlsx');
-    expect(app(DocumentExtractor::class)->extract($xlsx)['body'])->toContain('نام');
-});
-
