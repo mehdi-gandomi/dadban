@@ -6,6 +6,7 @@ use App\Jobs\AnswerChat;
 use App\Models\Consultation;
 use App\Models\LegalSetting;
 use App\Services\ChatSocket;
+use App\Services\InboxService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -55,12 +56,19 @@ class WidgetController extends Controller
             $message = $c->messages()->create(['role' => 'user', 'body' => $q]);
             if ($human && $c->state === 'bot') {
                 $c->state = 'waiting';
+                $c->handoff_reason = 'درخواست مشتری';
+                $c->sla_due_at = now()->addMinutes(15);
                 $c->messages()->create(['role' => 'system', 'body' => 'درخواست ثبت شد. پاسخ پشتیبان در همین گفتگو نمایش داده می‌شود.']);
             }
             $c->touch();
 
             return [$c, $message->id];
         });
+        if ($human) {
+            app(InboxService::class)->handoffSummary($chat, 'درخواست مشتری');
+            app(InboxService::class)->autoAssign($chat->fresh());
+            $chat->refresh();
+        }
         ChatSocket::publish($chat, $last - 1);
         if (! $human && $chat->state === 'bot') {
             AnswerChat::dispatch($chat->id, $last, $data['external']);
