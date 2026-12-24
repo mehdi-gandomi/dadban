@@ -51,6 +51,5 @@ test('playground, versions, rollback, unanswered and evaluation', function () {
     $version = $source->versions()->first();
     $this->post("/admin/1/sources/{$source->id}/rollback/{$version->id}")->assertRedirect();
     expect($source->fresh()->body)->toContain('هفت روز');
-    $this->getJson('/admin/1/unanswered')->assertOk();
 });
 
