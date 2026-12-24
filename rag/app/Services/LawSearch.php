@@ -11,7 +11,21 @@ class LawSearch
 {
     private function normalize(string $text): string
     {
-        return trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', strtr($text, array_combine(mb_str_split('كي۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'), mb_str_split('کی01234567890123456789')))));
+        return trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', PersianText::normalize($text)));
+    }
+
+    /** Rerank: exact phrase and numeric matches outrank plain token overlap. */
+    public function rerank(array $hits, string $query): array
+    {
+        $phrase = $this->normalize($query);
+        foreach ($hits as &$hit) {
+            $text = $this->normalize($hit['title'].' '.$hit['text']);
+            $hit['score'] = ($hit['score'] ?? 0)
+                + ($phrase !== '' && str_contains($text, $phrase) ? 5 : 0)
+                + count(array_filter(explode(' ', $phrase), fn ($w) => is_numeric($w) && str_contains($text, $w))) * 3;
+        }
+
+        return collect($hits)->sortByDesc('score')->values()->all();
     }
 
     public function local(string $query, int $bot): array
@@ -28,12 +42,12 @@ class LawSearch
                 $score = count(array_intersect($words, $tokens));
                 if ($score > $best && $score >= ceil(count($words) * 0.6) && ! array_diff(array_filter($words, 'is_numeric'), $tokens)) {
                     $best = $score;
-                    $hits[$s->id] = ['title' => $s->title, 'url' => $s->url, 'text' => mb_strimwidth(trim($part), 0, 2000, '…'), 'score' => $score];
+                    $hits[$s->id] = ['source_id' => $s->id, 'title' => $s->title, 'url' => $s->url, 'text' => mb_strimwidth(trim($part), 0, 2000, '…'), 'score' => $score];
                 }
             }
         }
 
-        return collect($hits)->sortByDesc('score')->take(4)->values()->all();
+        return array_slice($this->rerank(array_values($hits), $query), 0, 4);
     }
 
     public function dadras(string $query): array

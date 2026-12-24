@@ -57,3 +57,23 @@ Artisan::command('dadban:backup {--path=}', function () {
 
 Schedule::command('dadban:backup')->dailyAt('03:30');
 Schedule::command('dadban:health')->everyFiveMinutes();
+
+
+Artisan::command('dadban:evaluate {bot=1}', function () {
+    $bot = \App\Models\LegalSetting::findOrFail($this->argument('bot'));
+    $run = app(\App\Services\Evaluator::class)->run($bot);
+    $this->line(json_encode($run, JSON_UNESCAPED_UNICODE));
+    return 0;
+})->purpose('Run cases.csv evaluation and report sourced/handoff/cost');
+
+Artisan::command('dadban:sync-knowledge', function () {
+    $changed = 0;
+    foreach (\App\Models\LegalSource::where('auto_sync', true)->lazyById() as $source) {
+        try { $changed += app(\App\Services\KnowledgeSync::class)->sync($source) ? 1 : 0; }
+        catch (Throwable $e) { $this->warn($source->id.': '.$e->getMessage()); }
+    }
+    $this->info("Changed: $changed");
+    return 0;
+})->purpose('Sync auto-sync knowledge sources and version changes');
+
+Schedule::command('dadban:sync-knowledge')->hourly();

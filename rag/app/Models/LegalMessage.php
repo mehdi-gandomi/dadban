@@ -9,4 +9,9 @@ class LegalMessage extends Model
     protected $fillable = ['body', 'role', 'refs'];
 
     protected $casts = ['refs' => 'array'];
+
+    public function consultation()
+    {
+        return $this->belongsTo(Consultation::class);
+    }
 }

@@ -77,6 +77,21 @@ class WidgetController extends Controller
         return ['id' => $chat->id, 'pending' => ! $human && $chat->state === 'bot' ? $last : null];
     }
 
+    public function feedback(Request $request, LegalSetting $bot)
+    {
+        $owner = $this->owner($request, $bot);
+        $data = $request->validate(['message' => 'required|integer', 'helpful' => 'required|boolean', 'note' => 'nullable|string|max:500']);
+        $message = \App\Models\LegalMessage::whereKey($data['message'])
+            ->whereHas('consultation', fn ($q) => $q->where('bot_id', $bot->id)->where('owner', $owner))
+            ->firstOrFail();
+        DB::table('answer_feedback')->insert([
+            'message_id' => $message->id, 'helpful' => $data['helpful'], 'note' => $data['note'] ?? null,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return response()->json(['ok' => true]);
+    }
+
     public function socket(Request $request, LegalSetting $bot)
     {
         return ChatSocket::authorize($request, 'private-widget.'.$this->owner($request, $bot));

@@ -79,17 +79,24 @@ class DeskController extends Controller
         $this->authorizeBot($r, $bot);
         $source ??= new LegalSource;
         abort_if($source->exists && $source->bot_id != $bot->id, 404);
-        $data = $r->validate(['title' => 'required|string|max:200', 'url' => 'required|url:http,https|max:2000', 'body' => 'nullable|required_without:file|string|max:500000', 'file' => 'nullable|file|mimes:txt,md|max:480']);
+        $data = $r->validate(['title' => 'required|string|max:200', 'url' => 'required|url:http,https|max:2000', 'body' => 'nullable|required_without:file|string|max:500000', 'file' => 'nullable|file|mimes:txt,md,csv,pdf,docx,xlsx|max:10240', 'auto_sync' => 'sometimes|boolean']);
         if ($r->hasFile('file')) {
-            $data['body'] = $r->file('file')->get();
-            if (! mb_check_encoding($data['body'], 'UTF-8') || ! trim($data['body'])) {
-                throw ValidationException::withMessages(['file' => 'فایل UTF-8 معتبر لازم است.']);
+            try {
+                $extracted = app(\App\Services\DocumentExtractor::class)->extract($r->file('file'));
+            } catch (\Throwable $e) {
+                throw ValidationException::withMessages(['file' => $e->getMessage()]);
             }
+            $data['body'] = $extracted['body'];
+            $data['source_type'] = $extracted['type'];
         }
         unset($data['file']);
         $source->bot_id = $bot->id;
         DB::transaction(function () use ($source, $data, $r) {
-            $source->fill($data + ['active' => $r->boolean('active')])->save();
+            if ($source->exists && ($data['body'] ?? $source->body) !== $source->body) {
+                $source->versions()->create(['title' => $source->title, 'body' => $source->body,
+                    'content_hash' => hash('sha256', $source->body), 'user_id' => $r->user()->id]);
+            }
+            $source->fill($data + ['active' => $r->boolean('active'), 'content_hash' => hash('sha256', $data['body'] ?? $source->body)])->save();
             IndexSource::schedule($source);
         });
 
@@ -106,6 +113,41 @@ class DeskController extends Controller
         $source->delete();
 
         return back()->with('ok', 'منبع حذف شد.');
+    }
+
+
+    public function playground(Request $r, LegalSetting $bot)
+    {
+        $this->authorizeBot($r, $bot);
+        $data = $r->validate(['q' => 'required|string|max:500']);
+        $refs = app(\App\Services\LawSearch::class)->local($data['q'], $bot->id);
+
+        return response()->json(['refs' => $refs, 'would_answer' => (bool) $refs]);
+    }
+
+    public function rollback(Request $r, LegalSetting $bot, LegalSource $source, int $version)
+    {
+        $this->authorizeBot($r, $bot);
+        abort_unless($source->bot_id == $bot->id, 404);
+        $snapshot = $source->versions()->findOrFail($version);
+        $source->versions()->create(['title' => $source->title, 'body' => $source->body,
+            'content_hash' => hash('sha256', $source->body), 'user_id' => $r->user()->id]);
+        $source->update(['title' => $snapshot->title, 'body' => $snapshot->body,
+            'content_hash' => $snapshot->content_hash]);
+        IndexSource::schedule($source->fresh());
+        AuditLog::record('source.rollback', $bot->organization_id, $source);
+
+        return back()->with('ok', 'نسخهٔ قبلی برگردانده شد.');
+    }
+
+    public function unanswered(Request $r, LegalSetting $bot)
+    {
+        $this->authorizeBot($r, $bot);
+
+        return \App\Models\LegalMessage::where('role', 'bot')
+            ->whereHas('consultation', fn ($q) => $q->where('bot_id', $bot->id))
+            ->where(fn ($q) => $q->whereNull('refs')->orWhere('refs', '[]'))
+            ->latest()->limit(50)->get(['id', 'consultation_id', 'body', 'created_at']);
     }
 
     public function socket(Request $r, LegalSetting $bot)
