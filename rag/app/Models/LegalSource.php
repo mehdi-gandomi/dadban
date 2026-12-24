@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class LegalSource extends Model
 {
-    protected $fillable = ['title', 'url', 'body', 'active', 'source_type', 'content_hash', 'auto_sync'];
+    protected $fillable = ['bot_id', 'title', 'url', 'body', 'active', 'source_type', 'content_hash', 'auto_sync'];
 
     public function versions()
     {
