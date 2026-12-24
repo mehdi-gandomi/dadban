@@ -5,6 +5,7 @@ return [
     'webui_model' => env('OPENWEBUI_MODEL', 'hoghooghi'),
     // USD per 1K tokens, set from provider pricing; zero = unpriced.
     'prices' => [],
+    'woocommerce' => ['key' => env('WOOCOMMERCE_KEY'), 'secret' => env('WOOCOMMERCE_SECRET')],
     'providers' => [
         'openwebui' => ['url' => env('OPENWEBUI_URL'), 'key' => env('OPENWEBUI_API_KEY')],
         'dify' => ['url' => env('DIFY_URL'), 'key' => env('DIFY_API_KEY')],
