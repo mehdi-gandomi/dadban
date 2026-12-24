@@ -61,7 +61,7 @@ class DocumentExtractor
                 preg_match_all('/<c[^>]*(?:t="s")?[^>]*>(?:<v>(.*?)<\/v>|<is><t[^>]*>(.*?)<\/t><\/is>)/s', $row, $cells, PREG_SET_ORDER);
                 $values = [];
                 foreach ($cells as $cell) {
-                    $v = $cell[2] ?? $cell[1] ?? '';
+                    $v = ($cell[2] ?? '') !== '' ? $cell[2] : ($cell[1] ?? '');
                     $values[] = isset($shared[(int) $v]) && is_numeric($v) ? $shared[(int) $v] : $v;
                 }
                 if (array_filter($values)) {
