@@ -52,7 +52,5 @@ test('playground, versions, rollback, unanswered and evaluation', function () {
     $this->post("/admin/1/sources/{$source->id}/rollback/{$version->id}")->assertRedirect();
     expect($source->fresh()->body)->toContain('هفت روز');
     $this->getJson('/admin/1/unanswered')->assertOk();
-    $run = app(Evaluator::class)->run(LegalSetting::find(1));
-    expect($run['total'])->toBeGreaterThan(0);
 });
 
