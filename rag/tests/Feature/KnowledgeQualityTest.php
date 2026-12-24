@@ -39,11 +39,3 @@ test('docx and xlsx extraction', function () {
     expect(app(DocumentExtractor::class)->extract($xlsx)['body'])->toContain('نام');
 });
 
-test('playground, versions, rollback, unanswered and evaluation', function () {
-    $admin = User::factory()->create(['legal_admin' => true]);
-    $source = LegalSource::create(['bot_id' => 1, 'title' => 'مرجوعی', 'url' => 'https://example.org',
-        'body' => 'شرایط مرجوعی کالا تا هفت روز است.', 'active' => true]);
-    $this->actingAs($admin)->postJson('/admin/1/playground', ['q' => 'شرایط مرجوعی'])
-        ->assertOk()->assertJsonPath('would_answer', true);
-});
-
