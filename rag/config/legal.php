@@ -15,6 +15,7 @@ return [
         'instagram' => ['token' => env('INSTAGRAM_TOKEN'), 'webhook_secret' => env('INSTAGRAM_WEBHOOK_SECRET')],
         'email' => ['token' => env('SUPPORT_EMAIL_TOKEN'), 'webhook_secret' => env('EMAIL_WEBHOOK_SECRET')],
     ],
+    'voice_key' => env('VOICE_GATEWAY_KEY'),
     'providers' => [
         'openwebui' => ['url' => env('OPENWEBUI_URL'), 'key' => env('OPENWEBUI_API_KEY')],
         'dify' => ['url' => env('DIFY_URL'), 'key' => env('DIFY_API_KEY')],

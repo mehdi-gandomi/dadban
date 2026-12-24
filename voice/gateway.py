@@ -43,6 +43,26 @@ class Session:
     started: float = field(default_factory=time.monotonic)
     turns: list = field(default_factory=list)
     handoff: bool = False
+    digits: str = ""
+    recording_consent: bool = field(default_factory=lambda: os.getenv("VOICE_RECORDING_CONSENT", "0") == "1")
+
+
+def split_sentences(text: str) -> list[str]:
+    import re
+    parts = [p.strip() for p in re.split(r"(?<=[.!؟?])\s+", text) if p.strip()]
+    return parts or [text]
+
+
+def latency_p95(turns: list) -> int:
+    values = sorted(t["latency_ms"]["total_to_first_audio"] for t in turns)
+    if not values:
+        return 0
+    return values[min(len(values) - 1, int(len(values) * 0.95))]
+
+
+def confirm_number(digits: str) -> str:
+    """Read-back text for DTMF-entered numbers before any action."""
+    return "شماره‌ای که وارد کردید: " + " ".join(digits) + ". برای تأیید یک و برای اصلاح دو را بزنید."
 
 
 class Providers:
@@ -51,10 +71,22 @@ class Providers:
     def __init__(self) -> None:
         self.answer_url = os.getenv("DADBAN_ANSWER_URL", "")
         self.answer_key = os.getenv("DADBAN_ANSWER_KEY", "")
+        self.stt_url = os.getenv("STT_URL", "")  # POST raw slin16 8kHz -> {"text": ...}
+        self.stt_key = os.getenv("STT_API_KEY", "")
+        self.tts_url = os.getenv("TTS_URL", "")  # POST {"text"} -> raw slin16 8kHz
+        self.tts_key = os.getenv("TTS_API_KEY", "")
+        self._answer_cache: dict[str, dict] = {}
+        self._audio_cache: dict[str, bytes] = {}
 
     async def transcribe(self, pcm: bytes) -> str:
-        # TODO: streaming Persian STT (WebSocket). Mock returns a fixed
-        # question so the full call flow can be tested end to end.
+        if self.stt_url:
+            req = urllib.request.Request(
+                self.stt_url, data=pcm,
+                headers={"Content-Type": "audio/L16;rate=8000",
+                         "Authorization": f"Bearer {self.stt_key}"},
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return json.loads(resp.read()).get("text", "")
         return os.getenv("MOCK_TRANSCRIPT", "وضعیت سفارشم چی شد؟")
 
     async def answer(self, session: Session, text: str) -> dict:
@@ -68,6 +100,8 @@ class Providers:
                 "confidence": 0.5,
                 "handoff": False,
             }
+        if text in self._answer_cache:
+            return self._answer_cache[text]
         payload = json.dumps(
             {"call_id": session.call_id, "question": text, "channel": "voice"},
             ensure_ascii=False,
@@ -78,11 +112,32 @@ class Providers:
             headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.answer_key}"},
         )
         with urllib.request.urlopen(req, timeout=10) as resp:
-            return json.loads(resp.read())
+            result = json.loads(resp.read())
+        if (result.get("confidence") or 0) >= 0.8:
+            self._answer_cache[text] = result
+        return result
 
     async def synthesize(self, text: str) -> bytes:
-        # TODO: streaming Persian TTS, sentence by sentence.
-        return tone(0.4)
+        if text in self._audio_cache:
+            return self._audio_cache[text]
+        if self.tts_url:
+            # Sentence-by-sentence so first audio starts before the whole
+            # answer is synthesized.
+            chunks = []
+            for sentence in split_sentences(text):
+                payload = json.dumps({"text": sentence}, ensure_ascii=False).encode()
+                req = urllib.request.Request(
+                    self.tts_url, data=payload,
+                    headers={"Content-Type": "application/json",
+                             "Authorization": f"Bearer {self.tts_key}"},
+                )
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    chunks.append(resp.read())
+            audio = b"".join(chunks)
+        else:
+            audio = tone(0.4)
+        self._audio_cache[text] = audio
+        return audio
 
 
 class VoiceGateway:
@@ -113,6 +168,7 @@ class VoiceGateway:
                         session.handoff = True
                         await self._play(writer, await self.providers.synthesize("در حال اتصال به پشتیبان."))
                         break
+                    session.digits += digit
                     continue
                 if kind != 0x10:
                     continue

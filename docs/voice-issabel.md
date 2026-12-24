@@ -77,3 +77,28 @@ DTMF در AudioSocket باید قبل از نصب بررسی شود.
 3. درگاه صوتی به API پاسخ دادبان وصل شود
 4. انتقال به صف اپراتور با خلاصه در صندوق تست شود
 5. پایلوت با چند تماس داخلی و گزارش تأخیر و دقت
+
+
+## راه‌اندازی ایزابل (IVR)
+
+در dialplan ایزابل، منوی صوتی: دکمهٔ ۱ دستیار دادبان، دکمهٔ ۰ اپراتور.
+
+```ini
+[dadban-ivr]
+exten => s,1,Answer()
+ same => n,Background(custom/dadban-menu)
+ same => n,WaitExten(5)
+exten => 1,1,AudioSocket(${UUID},127.0.0.1:9092)
+ same => n,Goto(dadban-operator,s,1)
+exten => 0,1,Goto(dadban-operator,s,1)
+[dadban-operator]
+exten => s,1,Queue(support)
+```
+
+درگاه صوتی باید روی همان شبکهٔ محلی ایزابل اجرا شود. متغیرها: `DADBAN_ANSWER_URL`
+(آدرس `/api/voice/{bot}/answer`)، `DADBAN_ANSWER_KEY` برابر `VOICE_GATEWAY_KEY`،
+`STT_URL`/`STT_API_KEY` و `TTS_URL`/`TTS_API_KEY` برای STT/TTS فارسی جریانی.
+ضبط مکالمه فقط با اطلاع و رضایت (`VOICE_RECORDING_CONSENT=1`) و سیاست نگهداری مشخص.
+عددهای مهم با DTMF گرفته و قبل از اقدام خوانده و تأیید می‌شوند.
+بودجهٔ تأخیر: اولین صدای پاسخ زیر ۱٫۶ ثانیه در صدک ۹۵ (`latency_p95` در درگاه)؛
+روی تماس واقعی با صدای ۸ کیلوهرتز تلفن اندازه‌گیری شود، نه فایل تمیز.
