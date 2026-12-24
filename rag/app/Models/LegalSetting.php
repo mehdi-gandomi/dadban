@@ -3,11 +3,13 @@
 namespace App\Models;
 
 use App\Jobs\IndexSource;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LegalSetting extends Model
 {
-    protected $fillable = ['stream', 'embedding_provider', 'embedding_model', 'provider', 'model', 'dadras', 'name', 'color', 'welcome', 'origins', 'instructions', 'enabled'];
+    protected $fillable = ['stream', 'embedding_provider', 'embedding_model', 'provider', 'model', 'dadras', 'name', 'color', 'welcome', 'origins', 'instructions', 'enabled', 'organization_id'];
 
     protected $attributes = ['dadras' => true, 'provider' => 'avalai', 'name' => 'دادبان', 'color' => '#18564c', 'welcome' => 'سلام، دربارهٔ کدام قانون سؤال دارید؟'];
 
@@ -18,6 +20,16 @@ class LegalSetting extends Model
                 LegalSource::where('bot_id', $bot->id)->eachById(fn ($source) => IndexSource::schedule($source));
             }
         });
+    }
+
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
+    }
+
+    public function scopeForOrganization(Builder $query, Organization|int $organization): Builder
+    {
+        return $query->where('organization_id', $organization instanceof Organization ? $organization->id : $organization);
     }
 
     public static function current(): self
