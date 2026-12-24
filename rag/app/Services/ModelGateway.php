@@ -37,6 +37,18 @@ class ModelGateway
         $payload = $dify ? ['query' => $question, 'inputs' => (object) [], 'user' => $user, 'response_mode' => $stream ? 'streaming' : 'blocking'] : ['model' => $bot->model ?: config('legal.webui_model'), 'messages' => $messages, 'stream' => $stream];
         $response = $this->request($bot->provider, $dify ? '/chat-messages' : '/chat/completions', $payload, $stream);
         if (! $stream || str_contains($response->header('Content-Type'), 'application/json')) {
+            $usage = $response->json('usage') ?? [];
+            if ($usage) {
+                $price = config('legal.prices.'.$bot->provider, []);
+                $cost = (($usage['prompt_tokens'] ?? 0) * ($price['input'] ?? 0) + ($usage['completion_tokens'] ?? 0) * ($price['output'] ?? 0)) / 1000;
+                try {
+                    app(UsageRecorder::class)->record($bot, 'web', $bot->provider, $bot->model,
+                        (int) ($usage['prompt_tokens'] ?? 0), (int) ($usage['completion_tokens'] ?? 0), 0, (float) $cost, [],
+                        preg_match('/^[0-9a-f-]{36}$/i', $user) ? $user : null);
+                } catch (\Throwable) {
+                }
+            }
+
             return (string) $response->json($dify ? 'answer' : 'choices.0.message.content');
         }
         $body = $response->toPsrResponse()->getBody();

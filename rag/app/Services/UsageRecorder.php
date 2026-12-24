@@ -22,6 +22,7 @@ class UsageRecorder
         int $embeddingTokens = 0,
         float $cost = 0.0,
         array $meta = [],
+        ?string $consultationId = null,
     ): ?UsageEvent {
         if (! $bot->organization_id) {
             return null;
@@ -38,6 +39,7 @@ class UsageRecorder
             'embedding_tokens' => $embeddingTokens,
             'cost' => $cost,
             'meta' => $meta ?: null,
+            'consultation_id' => $consultationId,
         ]);
     }
 }

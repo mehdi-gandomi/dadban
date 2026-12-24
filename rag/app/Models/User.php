@@ -34,6 +34,27 @@ class User extends Authenticatable implements FilamentUser
         return $this->organizations()->whereKey($id)->exists();
     }
 
+    public function roleIn(Organization|int $organization): ?string
+    {
+        $id = $organization instanceof Organization ? $organization->id : $organization;
+
+        return $this->organizations()->whereKey($id)->first()?->pivot->role;
+    }
+
+    /** First organization, bootstrapping legacy legal admins into the default one. */
+    public function ensureOrganization(): Organization
+    {
+        $org = $this->organizations()->orderBy('organizations.id')->first();
+        if ($org) {
+            return $org;
+        }
+        $org = Organization::firstOrCreate(['slug' => 'dadban'], ['name' => 'دادبان']);
+        $this->organizations()->syncWithoutDetaching([$org->id => ['role' => 'owner']]);
+        LegalSetting::whereNull('organization_id')->update(['organization_id' => $org->id]);
+
+        return $org;
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
         return (bool) $this->legal_admin;
