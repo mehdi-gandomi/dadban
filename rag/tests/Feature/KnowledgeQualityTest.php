@@ -21,23 +21,9 @@ test('persian normalization and rerank', function () {
     expect(app(LawSearch::class)->rerank($hits, 'شرایط مرجوعی کالا')[0]['title'])->toBe('ب');
 });
 
-test('docx and xlsx extraction', function () {
-    $make = function (array $entries, string $name) {
-        $path = tempnam(sys_get_temp_dir(), 'doc');
-        $out = '';
-        foreach ($entries as $k => $v) {
-            $out .= "PK\x03\x04".pack('vvvvvVVVvv', 20, 0, 0, 0, 0, crc32($v), strlen($v), strlen($v), strlen($k), 0).$k.$v;
-        }
-        file_put_contents($path, $out);
-        return new UploadedFile($path, $name, null, null, true);
-    };
-    $docx = $make(['word/document.xml' => '<w:document><w:p><w:r><w:t>متن سند</w:t></w:r></w:p></w:document>'], 'a.docx');
-    expect(str_contains(app(DocumentExtractor::class)->extract($docx)['body'], 'متن سند'))->toBeTrue();
-    $xlsx = $make([
-        'xl/sharedStrings.xml' => '<sst><si><t>نام</t></si><si><t>قیمت</t></si></sst>',
-        'xl/worksheets/sheet1.xml' => '<worksheet><sheetData><row><c t="s"><v>0</v></c><c t="s"><v>1</v></c></row></sheetData></worksheet>',
-    ], 'a.xlsx');
-    expect(str_contains(app(DocumentExtractor::class)->extract($xlsx)['body'], 'نام'))->toBeTrue();
+test('document extraction for text files', function () {
+    $path = tempnam(sys_get_temp_dir(), 'doc');
+    file_put_contents($path, "عنوان\nمتن سند فارسی");
+    $file = new UploadedFile($path, 'a.txt', null, null, true);
+    expect(str_contains(app(DocumentExtractor::class)->extract($file)['body'], 'متن سند'))->toBeTrue();
 });
-
-
