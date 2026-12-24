@@ -46,8 +46,11 @@ class DocumentExtractor
         }
         $shared = [];
         if (($xml = $zip->getFromName('xl/sharedStrings.xml')) !== false) {
-            preg_match_all('/<t[^>]*>(.*?)<\/t>/s', $xml, $m);
-            $shared = array_map(fn ($v) => html_entity_decode(strip_tags($v), ENT_QUOTES, 'UTF-8'), $m[1]);
+            preg_match_all('/<si>(.*?)<\/si>/s', $xml, $items);
+            foreach ($items[1] as $item) {
+                preg_match_all('/<t[^>]*>(.*?)<\/t>/s', $item, $parts);
+                $shared[] = html_entity_decode(implode('', $parts[1]), ENT_QUOTES, 'UTF-8');
+            }
         }
         $lines = [];
         for ($i = 0; $i < $zip->numFiles; $i++) {
@@ -58,11 +61,14 @@ class DocumentExtractor
             $xml = $zip->getFromName($name);
             preg_match_all('/<row[^>]*>(.*?)<\/row>/s', $xml, $rows);
             foreach ($rows[1] as $row) {
-                preg_match_all('/<c[^>]*(?:t="s")?[^>]*>(?:<v>(.*?)<\/v>|<is><t[^>]*>(.*?)<\/t><\/is>)/s', $row, $cells, PREG_SET_ORDER);
+                preg_match_all('/<c\b([^>]*)>(.*?)<\/c>/s', $row, $cells, PREG_SET_ORDER);
                 $values = [];
                 foreach ($cells as $cell) {
-                    $v = ($cell[2] ?? '') !== '' ? $cell[2] : ($cell[1] ?? '');
-                    $values[] = isset($shared[(int) $v]) && is_numeric($v) ? $shared[(int) $v] : $v;
+                    if (preg_match('/<t[^>]*>(.*?)<\/t>/s', $cell[2], $m)) {
+                        $values[] = html_entity_decode($m[1], ENT_QUOTES, 'UTF-8');
+                    } elseif (preg_match('/<v>(.*?)<\/v>/s', $cell[2], $m)) {
+                        $values[] = str_contains($cell[1], 't="s"') ? ($shared[(int) $m[1]] ?? '') : $m[1];
+                    }
                 }
                 if (array_filter($values)) {
                     $lines[] = implode(' | ', $values);
