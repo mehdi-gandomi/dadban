@@ -31,7 +31,7 @@ test('all channels normalize into one inbox', function () {
 
 test('outbound send uses platform api and requires token', function () {
     config(['legal.channels.telegram.token' => 'test-token']);
-    Http::fake(['api.telegram.org/*' => Http::response(['ok' => true])]);
+    Http::fake(['*api.telegram.org*' => Http::response(['ok' => true])]);
     app(ChannelGateway::class)->send('telegram', '11', 'پاسخ');
     Http::assertSent(fn ($r) => str_contains($r->url(), 'sendMessage'));
     config(['legal.channels.bale.token' => null]);
