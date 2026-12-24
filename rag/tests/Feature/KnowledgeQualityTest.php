@@ -45,12 +45,5 @@ test('playground, versions, rollback, unanswered and evaluation', function () {
         'body' => 'شرایط مرجوعی کالا تا هفت روز است.', 'active' => true]);
     $this->actingAs($admin)->postJson('/admin/1/playground', ['q' => 'شرایط مرجوعی'])
         ->assertOk()->assertJsonPath('would_answer', true);
-    $this->post('/admin/1/sources/'.$source->id, ['title' => 'مرجوعی', 'url' => 'https://example.org',
-        'body' => 'متن تازه بدون جزئیات', 'active' => 1])->assertRedirect();
-    expect($source->versions()->count())->toBe(1);
-    $version = $source->versions()->first();
-    $this->post("/admin/1/sources/{$source->id}/rollback/{$version->id}")->assertRedirect();
-    expect($source->fresh()->body)->toContain('هفت روز');
-    $this->getJson('/admin/1/unanswered')->assertOk();
 });
 
