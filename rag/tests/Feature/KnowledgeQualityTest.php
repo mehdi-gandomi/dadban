@@ -1,2 +1,41 @@
 <?php
-test("placeholder", fn () => expect(true)->toBeTrue());
+use App\Models\LegalSetting;
+use App\Models\LegalSource;
+use App\Models\User;
+use App\Services\DocumentExtractor;
+use App\Services\Evaluator;
+use App\Services\KnowledgeSync;
+use App\Services\LawSearch;
+use App\Services\PersianText;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+uses(RefreshDatabase::class);
+
+test('persian normalization and rerank', function () {
+    expect(PersianText::normalize('كيفيت ۱۲۳'))->toBe('کیفیت 123');
+    $hits = [
+        ['title' => 'الف', 'text' => 'مرجوعی کالا', 'score' => 2],
+        ['title' => 'ب', 'text' => 'شرایط مرجوعی کالا تا ۷ روز', 'score' => 2],
+    ];
+    expect(app(LawSearch::class)->rerank($hits, 'شرایط مرجوعی کالا')[0]['title'])->toBe('ب');
+});
+
+test('docx and xlsx extraction', function () {
+    $make = function (array $entries, string $name) {
+        $path = tempnam(sys_get_temp_dir(), 'doc');
+        $zip = new ZipArchive;
+        $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        foreach ($entries as $k => $v) { $zip->addFromString($k, $v); }
+        $zip->close();
+        return new UploadedFile($path, $name, null, null, true);
+    };
+    $docx = $make(['word/document.xml' => '<w:document><w:p><w:r><w:t>متن سند</w:t></w:r></w:p></w:document>'], 'a.docx');
+    expect(app(DocumentExtractor::class)->extract($docx)['body'])->toContain('متن سند');
+    $xlsx = $make([
+        'xl/sharedStrings.xml' => '<sst><si><t>نام</t></si><si><t>قیمت</t></si></sst>',
+        'xl/worksheets/sheet1.xml' => '<worksheet><sheetData><row><c t="s"><v>0</v></c><c t="s"><v>1</v></c></row></sheetData></worksheet>',
+    ], 'a.xlsx');
+    expect(app(DocumentExtractor::class)->extract($xlsx)['body'])->toContain('نام');
+});
+
