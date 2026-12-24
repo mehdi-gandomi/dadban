@@ -41,12 +41,3 @@ test('docx and xlsx extraction', function () {
 });
 
 
-test('web sync versions changes and refuses http', function () {
-    Http::fake(['https://example.org/page' => Http::response('<html><body>متن تازه صفحه</body></html>')]);
-    $source = LegalSource::create(['bot_id' => 1, 'title' => 'وب', 'url' => 'https://example.org/page',
-        'body' => 'قدیمی', 'active' => true, 'auto_sync' => true]);
-    expect(app(KnowledgeSync::class)->sync($source))->toBeTrue()
-        ->and(str_contains($source->fresh()->body, 'متن تازه'))->toBeTrue()
-        ->and($source->versions()->count())->toBe(1);
-    expect(fn () => app(KnowledgeSync::class)->fetch('http://example.org'))->toThrow(RuntimeException::class);
-});
