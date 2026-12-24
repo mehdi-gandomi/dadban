@@ -23,6 +23,7 @@ Route::prefix('admin')->middleware(['auth', LegalAdmin::class])->controller(Desk
     Route::get('canned', 'canned');
     Route::post('canned', 'canned');
     Route::post('presence', 'presence');
+    Route::get('analytics', 'analytics');
     Route::post('{bot}/playground', 'playground');
     Route::get('{bot}/unanswered', 'unanswered');
     Route::post('{bot}/sources/{source}/rollback/{version}', 'rollback');

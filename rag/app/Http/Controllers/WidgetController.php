@@ -92,6 +92,16 @@ class WidgetController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    public function csat(Request $request, LegalSetting $bot)
+    {
+        $owner = $this->owner($request, $bot);
+        $data = $request->validate(['chat' => 'required|uuid', 'score' => 'required|integer|min:1|max:5']);
+        $chat = Consultation::where('owner', $owner)->where('bot_id', $bot->id)->findOrFail($data['chat']);
+        $chat->update(['csat' => $data['score'], 'status' => 'resolved', 'resolved_at' => now()]);
+
+        return response()->json(['ok' => true]);
+    }
+
     public function socket(Request $request, LegalSetting $bot)
     {
         return ChatSocket::authorize($request, 'private-widget.'.$this->owner($request, $bot));
