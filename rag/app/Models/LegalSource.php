@@ -6,5 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class LegalSource extends Model
 {
-    protected $fillable = ['title', 'url', 'body', 'active'];
+    protected $fillable = ['title', 'url', 'body', 'active', 'source_type', 'content_hash', 'auto_sync'];
+
+    public function versions()
+    {
+        return $this->hasMany(SourceVersion::class)->latest();
+    }
 }
