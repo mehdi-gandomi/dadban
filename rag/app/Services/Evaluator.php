@@ -23,7 +23,7 @@ class Evaluator
             if (count($row) < 4 || ! trim($row[3] ?? '')) {
                 continue;
             }
-            $case = array_combine($header, array_pad($row, count($header), ''));
+            $case = array_combine($header, array_slice(array_pad($row, count($header), ''), 0, count($header)));
             $result = $this->engine->answer($case['input'], false, $bot);
             $total++;
             $hasSource = ! empty($result['refs']);
