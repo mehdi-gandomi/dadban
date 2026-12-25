@@ -16,6 +16,21 @@ return [
         'email' => ['token' => env('SUPPORT_EMAIL_TOKEN'), 'webhook_secret' => env('EMAIL_WEBHOOK_SECRET')],
     ],
     'voice_key' => env('VOICE_GATEWAY_KEY'),
+    // Widget voice messages: TinyASR local stays the default provider;
+    // VajLabs is selectable with STT_PROVIDER=vajlabs and its key is read
+    // only from the server-side VAJLABS_API_KEY env.
+    'stt' => [
+        'provider' => env('STT_PROVIDER', 'tinyasr'),
+        'tinyasr_url' => env('TINYASR_URL', 'http://127.0.0.1:9093/transcribe'),
+        'vajlabs_key' => env('VAJLABS_API_KEY'),
+        'vajlabs_mode' => env('VAJLABS_MODE', 'sync'),
+        'vajlabs_model' => env('VAJLABS_MODEL'),
+        'vajlabs_base_url' => env('VAJLABS_BASE_URL', 'https://api.vajlabs.ir/v1'),
+        'vajlabs_context' => env('VAJLABS_CONTEXT'),
+        'vajlabs_timeout' => env('VAJLABS_TIMEOUT_S', 60),
+        'vajlabs_poll_interval' => env('VAJLABS_POLL_INTERVAL_S', 2),
+        'vajlabs_poll_timeout' => env('VAJLABS_POLL_TIMEOUT_S', 180),
+    ],
     'providers' => [
         'openwebui' => ['url' => env('OPENWEBUI_URL'), 'key' => env('OPENWEBUI_API_KEY')],
         'dify' => ['url' => env('DIFY_URL'), 'key' => env('DIFY_API_KEY')],

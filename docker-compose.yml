@@ -18,6 +18,20 @@ x-dadban: &dadban
     REVERB_SCHEME: http
     REVERB_SERVER_HOST: 0.0.0.0
     REVERB_SERVER_PORT: "8087"
+    # Widget voice messages (chat widget mic button). TinyASR stays the
+    # default provider; it needs the tinyasr service running
+    # (docker compose --profile voice up tinyasr). VajLabs is selectable
+    # with STT_PROVIDER=vajlabs; its key comes only from the server-side
+    # VAJLABS_API_KEY. In Docker these are interpolated from the shell /
+    # root .env next to this file and override rag/.env. Empty defaults
+    # keep VajLabs inactive. See docs/voice-issabel.md.
+    STT_PROVIDER: ${STT_PROVIDER:-tinyasr}
+    TINYASR_URL: ${TINYASR_URL:-http://tinyasr:9093/transcribe}
+    VAJLABS_API_KEY: ${VAJLABS_API_KEY:-}
+    VAJLABS_MODE: ${VAJLABS_MODE:-sync}
+    VAJLABS_MODEL: ${VAJLABS_MODEL:-}
+    VAJLABS_CONTEXT: ${VAJLABS_CONTEXT:-}
+    VAJLABS_BASE_URL: ${VAJLABS_BASE_URL:-https://api.vajlabs.ir/v1}
   volumes:
     - dadban-db:/var/www/html/database
     - dadban-storage:/var/www/html/storage

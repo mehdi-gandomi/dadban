@@ -7,6 +7,8 @@ use App\Models\Consultation;
 use App\Models\LegalSetting;
 use App\Services\ChatSocket;
 use App\Services\InboxService;
+use App\Services\SpeechToText;
+use App\Services\SpeechToTextException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -49,10 +51,39 @@ class WidgetController extends Controller
     {
         $owner = $this->owner($request, $bot);
         $data = $request->validate(['chat' => 'nullable|uuid', 'text' => 'required|string|min:2|max:200', 'external' => 'required|boolean', 'human' => 'boolean']);
-        $q = $data['text'];
-        $human = ($data['human'] ?? false) || preg_match('/^(?:پشتیبان|اپراتور|انسان)(?: انسانی)?(?: می[‌ ]?خوا[هم]+| میخوام| لطفا)?[.!؟]?$/u', $q);
-        [$chat,$last] = DB::transaction(function () use ($owner, $bot, $data, $human, $q) {
-            $c = empty($data['chat']) ? Consultation::create(['owner' => $owner, 'bot_id' => $bot->id, 'title' => Str::limit($q, 45), 'state' => 'bot']) : Consultation::where('owner', $owner)->where('bot_id', $bot->id)->lockForUpdate()->findOrFail($data['chat']);
+
+        return $this->storeMessage($owner, $bot, $data['text'], $data['chat'] ?? null, (bool) $data['external'], (bool) ($data['human'] ?? false));
+    }
+
+    public function voice(Request $request, LegalSetting $bot, SpeechToText $speechToText)
+    {
+        $owner = $this->owner($request, $bot);
+        $data = $request->validate(['chat' => 'nullable|uuid', 'external' => 'required|boolean', 'audio' => 'required|file|max:10240']);
+
+        try {
+            $result = $speechToText->transcribe((string) file_get_contents($data['audio']->getRealPath()));
+        } catch (SpeechToTextException $exception) {
+            return response()->json(['message' => $exception->getMessage()], $exception->status);
+        }
+
+        // Voice transcripts may be longer than typed messages (body is text);
+        // cap them so one recording cannot flood the conversation.
+        $transcript = Str::limit($result['text'], 1000, '');
+        $stored = $this->storeMessage($owner, $bot, $transcript, $data['chat'] ?? null, (bool) $data['external'], false);
+
+        return [...$stored, 'transcript' => $transcript, 'provider' => $result['provider']];
+    }
+
+    /**
+     * Shared message-creation path for typed and voice messages.
+     *
+     * @return array{id: string, pending: int|null}
+     */
+    private function storeMessage(string $owner, LegalSetting $bot, string $q, ?string $chatId, bool $external, bool $humanRequested): array
+    {
+        $human = $humanRequested || preg_match('/^(?:پشتیبان|اپراتور|انسان)(?: انسانی)?(?: می[‌ ]?خوا[هم]+| میخوام| لطفا)?[.!؟]?$/u', $q);
+        [$chat,$last] = DB::transaction(function () use ($owner, $bot, $chatId, $human, $q) {
+            $c = empty($chatId) ? Consultation::create(['owner' => $owner, 'bot_id' => $bot->id, 'title' => Str::limit($q, 45), 'state' => 'bot']) : Consultation::where('owner', $owner)->where('bot_id', $bot->id)->lockForUpdate()->findOrFail($chatId);
             $message = $c->messages()->create(['role' => 'user', 'body' => $q]);
             if ($human && $c->state === 'bot') {
                 $c->state = 'waiting';
@@ -71,7 +102,7 @@ class WidgetController extends Controller
         }
         ChatSocket::publish($chat, $last - 1);
         if (! $human && $chat->state === 'bot') {
-            AnswerChat::dispatch($chat->id, $last, $data['external']);
+            AnswerChat::dispatch($chat->id, $last, $external);
         }
 
         return ['id' => $chat->id, 'pending' => ! $human && $chat->state === 'bot' ? $last : null];
