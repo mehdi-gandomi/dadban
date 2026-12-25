@@ -1,0 +1,9 @@
+.git
+rag/vendor
+rag/node_modules
+rag/.env
+rag/database/*.sqlite
+rag/storage/logs/*
+webui/.venv
+webui/lightrag/.venv
+webui/lightrag/rag_storage

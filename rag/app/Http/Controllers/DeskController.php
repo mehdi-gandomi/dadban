@@ -65,7 +65,7 @@ class DeskController extends Controller
                 throw ValidationException::withMessages(['origins' => 'هر دامنه را با https و بدون مسیر وارد کنید.']);
             }
         }
-        $data += $r->validate(['embedding_provider' => 'sometimes|required|in:avalai,openai,custom', 'embedding_model' => 'nullable|string|max:120']);
+        $data += $r->validate(['embedding_provider' => 'sometimes|required|in:avalai,openai,custom,ollama', 'embedding_model' => 'nullable|string|max:120']);
         $data['stream'] = $r->boolean('stream');
         $bot->update($data + ['dadras' => $r->boolean('dadras'), 'enabled' => $r->boolean('enabled')]);
 

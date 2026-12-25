@@ -1,0 +1,71 @@
+# Dadban local stack:  docker compose up --build
+# Landing: http://localhost:8077   Reverb: 127.0.0.1:8087
+# Put AVALAI_API_KEY (and any channel tokens) in rag/.env - never in Git.
+x-dadban: &dadban
+  build:
+    context: ./rag
+  image: dadban:latest
+  env_file:
+    - path: ./rag/.env
+      required: false
+  environment:
+    APP_URL: http://localhost:8077
+    DB_CONNECTION: sqlite
+    QUEUE_CONNECTION: database
+    BROADCAST_CONNECTION: reverb
+    REVERB_HOST: 127.0.0.1
+    REVERB_PORT: "8087"
+    REVERB_SCHEME: http
+    REVERB_SERVER_HOST: 0.0.0.0
+    REVERB_SERVER_PORT: "8087"
+  volumes:
+    - dadban-db:/var/www/html/database
+    - dadban-storage:/var/www/html/storage
+  restart: unless-stopped
+
+services:
+  app:
+    <<: *dadban
+    command: ["app"]
+    ports:
+      - "8077:8077"
+
+  queue:
+    <<: *dadban
+    command: ["queue"]
+    depends_on:
+      - app
+
+  reverb:
+    <<: *dadban
+    command: ["reverb"]
+    ports:
+      - "8087:8087"
+    depends_on:
+      - app
+
+  scheduler:
+    <<: *dadban
+    command: ["scheduler"]
+    depends_on:
+      - app
+
+  # Optional Issabel voice gateway (AudioSocket, mock providers by default):
+  #   docker compose --profile voice up --build
+  voice:
+    profiles: ["voice"]
+    image: python:3.12-slim
+    working_dir: /voice
+    volumes:
+      - ./voice:/voice
+    environment:
+      DADBAN_ANSWER_URL: http://app:8077/api/voice/answer
+    ports:
+      - "9092:9092"
+    command: ["python", "gateway.py"]
+    depends_on:
+      - app
+
+volumes:
+  dadban-db:
+  dadban-storage:

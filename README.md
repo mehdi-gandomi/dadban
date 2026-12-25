@@ -50,6 +50,12 @@ LightRAG  Dadras  Business API
 - Node.js و npm
 - Python 3.12 برای Open WebUI و ابزار LightRAG
 
+## اجرای سریع (لوکال و داکر)
+
+- ویندوز بدون داکر: `powershell -ExecutionPolicy Bypass -File .\run-dadban.ps1`
+- با داکر: `docker compose up --build` و بعد `http://localhost:8077`
+- شروع با AvalAI، حالت کانال‌ها روی لوکال و سرور، و مسیر HTTPS: [docs/local-run.md](docs/local-run.md)
+
 ## راه‌اندازی توسعه
 
 ```powershell

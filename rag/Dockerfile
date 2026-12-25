@@ -1,0 +1,27 @@
+# Dadban (Laravel 13 / PHP 8.4) - local & server image
+FROM node:22-alpine AS assets
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM php:8.4-cli
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        git unzip libzip-dev libxml2-dev libsqlite3-dev libicu-dev libonig-dev \
+    && docker-php-ext-install pdo_sqlite mbstring xml zip intl bcmath \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+WORKDIR /var/www/html
+COPY . .
+COPY --from=assets /app/public/build ./public/build
+RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader \
+    && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs database \
+    && chmod -R ug+rwX storage database
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+EXPOSE 8077 8087
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+    CMD php -r "exit(@file_get_contents('http://127.0.0.1:8077/') === false ? 1 : 0);" || exit 1
+ENTRYPOINT ["entrypoint.sh"]
+CMD ["app"]
