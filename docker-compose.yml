@@ -52,6 +52,21 @@ services:
 
   # Optional Issabel voice gateway (AudioSocket, mock providers by default):
   #   docker compose --profile voice up --build
+  # Local Persian STT (TinyASR WASM). Run voice/download-tinyasr.sh once
+  # first so the model exists in voice/tinyasr/ (never committed to Git).
+  tinyasr:
+    profiles: ["voice"]
+    image: node:22-slim
+    working_dir: /voice
+    volumes:
+      - ./voice:/voice
+    environment:
+      TINYASR_HOST: 0.0.0.0
+      TINYASR_MODEL: ${TINYASR_MODEL:-en-fa}
+    ports:
+      - "9093:9093"
+    command: ["node", "tinyasr_server.mjs"]
+
   voice:
     profiles: ["voice"]
     image: python:3.12-slim
@@ -60,11 +75,14 @@ services:
       - ./voice:/voice
     environment:
       DADBAN_ANSWER_URL: http://app:8077/api/voice/answer
+      STT_PROVIDER: tinyasr
+      TINYASR_URL: http://tinyasr:9093/transcribe
     ports:
       - "9092:9092"
     command: ["python", "gateway.py"]
     depends_on:
       - app
+      - tinyasr
 
 volumes:
   dadban-db:

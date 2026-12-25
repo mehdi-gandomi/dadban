@@ -71,7 +71,12 @@ class Providers:
     def __init__(self) -> None:
         self.answer_url = os.getenv("DADBAN_ANSWER_URL", "")
         self.answer_key = os.getenv("DADBAN_ANSWER_KEY", "")
+        self.stt_provider = os.getenv("STT_PROVIDER", "")  # tinyasr | http | mock
         self.stt_url = os.getenv("STT_URL", "")  # POST raw slin16 8kHz -> {"text": ...}
+        if self.stt_provider == "tinyasr" and not self.stt_url:
+            # Local TinyASR service (voice/tinyasr_server.mjs): Persian,
+            # on-device, no API key. See docs/voice-issabel.md.
+            self.stt_url = os.getenv("TINYASR_URL", "http://127.0.0.1:9093/transcribe")
         self.stt_key = os.getenv("STT_API_KEY", "")
         self.tts_url = os.getenv("TTS_URL", "")  # POST {"text"} -> raw slin16 8kHz
         self.tts_key = os.getenv("TTS_API_KEY", "")

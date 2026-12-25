@@ -4,7 +4,7 @@ import struct
 import sys
 
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
-from gateway import VoiceGateway, pack, tone  # noqa: E402
+from gateway import Providers, VoiceGateway, pack, tone  # noqa: E402
 
 
 async def read_frames(reader, seconds=2.0):
@@ -20,7 +20,19 @@ async def read_frames(reader, seconds=2.0):
     return frames
 
 
+def test_tinyasr_provider_selection():
+    import os
+    os.environ["STT_PROVIDER"] = "tinyasr"
+    os.environ.pop("STT_URL", None)
+    try:
+        assert Providers().stt_url == "http://127.0.0.1:9093/transcribe"
+    finally:
+        os.environ.pop("STT_PROVIDER", None)
+    print("tinyasr provider selection OK")
+
+
 async def main():
+    test_tinyasr_provider_selection()
     gateway = VoiceGateway()
     server = await asyncio.start_server(gateway.handle, "127.0.0.1", 19092)
     reader, writer = await asyncio.open_connection("127.0.0.1", 19092)
