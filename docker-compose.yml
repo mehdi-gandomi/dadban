@@ -75,8 +75,20 @@ services:
       - ./voice:/voice
     environment:
       DADBAN_ANSWER_URL: http://app:8077/api/voice/answer
-      STT_PROVIDER: tinyasr
+      # TinyASR stays the default. Set STT_PROVIDER=vajlabs in the server
+      # environment to select VajLabs instead; its key comes only from the
+      # server-side VAJLABS_API_KEY (never commit it). See
+      # docs/voice-issabel.md. Empty defaults keep VajLabs inactive.
+      STT_PROVIDER: ${STT_PROVIDER:-tinyasr}
       TINYASR_URL: http://tinyasr:9093/transcribe
+      VAJLABS_API_KEY: ${VAJLABS_API_KEY:-}
+      VAJLABS_MODE: ${VAJLABS_MODE:-sync}
+      VAJLABS_MODEL: ${VAJLABS_MODEL:-}
+      VAJLABS_CONTEXT: ${VAJLABS_CONTEXT:-}
+      VAJLABS_BASE_URL: ${VAJLABS_BASE_URL:-https://api.vajlabs.ir/v1}
+      VAJLABS_TIMEOUT_S: ${VAJLABS_TIMEOUT_S:-30}
+      VAJLABS_POLL_INTERVAL_S: ${VAJLABS_POLL_INTERVAL_S:-2}
+      VAJLABS_POLL_TIMEOUT_S: ${VAJLABS_POLL_TIMEOUT_S:-300}
     ports:
       - "9092:9092"
     command: ["python", "gateway.py"]
