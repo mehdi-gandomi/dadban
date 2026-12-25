@@ -13,11 +13,11 @@ class ModelGateway
     {
         $config = config("legal.providers.$provider");
         $url = rtrim((string) ($config['url'] ?? ''), '/');
-        if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1)(?::\d+)?(?:/|$)~i', $url) || (! $config['key'] && $provider !== 'custom')) {
+        if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1)(?::\d+)?(?:/|$)~i', $url) || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama'], true))) {
             throw new RuntimeException('Missing key or secure endpoint');
         }
         $client = Http::withOptions(['verify' => config('legal.ca'), 'allow_redirects' => false, 'stream' => $stream, 'read_timeout' => 15])->timeout($path === '/embeddings' ? 10 : 26)->connectTimeout(4);
-        if ($config['key']) {
+        if ($config['key'] ?? null) {
             $client->withToken($config['key']);
         }
 

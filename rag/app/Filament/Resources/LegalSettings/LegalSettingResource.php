@@ -41,7 +41,7 @@ class LegalSettingResource extends Resource
             TextInput::make('model')->label('شناسهٔ مدل')->maxLength(120)->placeholder('فقط جست‌وجو'),
             Textarea::make('instructions')->label('دستور پاسخ‌گویی')->maxLength(3000)->columnSpanFull(),
             Toggle::make('stream')->label('پاسخ تدریجی (Stream)')->default(false),
-            Select::make('embedding_provider')->options(['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => 'OpenAI Compatible'])->label('سرویس بردارسازی')->default('avalai')->required(),
+            Select::make('embedding_provider')->options(['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => 'OpenAI Compatible', 'ollama' => 'Ollama محلی'])->label('سرویس بردارسازی')->default('avalai')->required(),
             TextInput::make('embedding_model')->label('مدل بردارسازی')->maxLength(120)->helperText('با ثبت نام مدل، متن منابع فعال برای بردارسازی ارسال می‌شود. برای غیرفعال کردن خالی بگذارید.'),
             Toggle::make('enabled')->label('فعال')->default(true),
             Toggle::make('dadras')->label('جست‌وجوی حقوقی دادرس')->default(false),

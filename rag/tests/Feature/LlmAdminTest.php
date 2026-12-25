@@ -1,0 +1,46 @@
+<?php
+
+use App\Models\LegalSetting;
+use App\Services\LlmAdminService;
+use App\Services\UsageRecorder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+
+uses(RefreshDatabase::class);
+
+test('provider list shows configured status without exposing keys', function () {
+    config(['legal.providers.avalai.key' => 'secret-key-value']);
+    $providers = collect(app(LlmAdminService::class)->providers())->keyBy('key');
+
+    expect($providers['avalai']['configured'])->toBeTrue()
+        ->and(json_encode($providers))->not->toContain('secret-key-value')
+        ->and($providers)->toHaveKeys(['avalai', 'openai', 'custom', 'openwebui', 'dify', 'ollama']);
+});
+
+test('connection test succeeds against a mocked provider', function () {
+    config(['legal.providers.avalai.key' => 'k']);
+    Http::fake(['api.avalai.ir/*' => Http::response(['data' => []], 200)]);
+
+    $result = app(LlmAdminService::class)->testConnection('avalai');
+
+    expect($result['ok'])->toBeTrue();
+});
+
+test('connection test reports missing key without calling out', function () {
+    config(['legal.providers.openai.key' => null]);
+    Http::preventStrayRequests();
+
+    expect(app(LlmAdminService::class)->testConnection('openai')['ok'])->toBeFalse();
+});
+
+test('usage is grouped by provider and model', function () {
+    $bot = LegalSetting::find(1);
+    app(UsageRecorder::class)->record($bot, 'web', 'avalai', 'model-a', 100, 50, 0, 0.5);
+    app(UsageRecorder::class)->record($bot, 'web', 'avalai', 'model-a', 10, 5, 0, 0.5);
+
+    $rows = app(LlmAdminService::class)->usageByModel();
+
+    expect($rows)->toHaveCount(1)
+        ->and((int) $rows[0]['calls'])->toBe(2)
+        ->and((float) $rows[0]['cost'])->toBe(1.0);
+});

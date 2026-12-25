@@ -22,5 +22,6 @@ return [
         'avalai' => ['url' => 'https://api.avalai.ir/v1', 'key' => env('AVALAI_API_KEY')],
         'openai' => ['url' => 'https://api.openai.com/v1', 'key' => env('OPENAI_API_KEY')],
         'custom' => ['url' => env('LEGAL_LLM_URL'), 'key' => env('LEGAL_LLM_KEY')],
+        'ollama' => ['url' => env('OLLAMA_URL', 'http://127.0.0.1:11434/v1'), 'key' => null],
     ],
 ];
