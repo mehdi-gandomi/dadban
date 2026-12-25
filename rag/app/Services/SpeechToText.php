@@ -1,0 +1,233 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
+
+/**
+ * Server-side Persian speech-to-text for widget voice messages.
+ *
+ * TinyASR (local, no key) is the default provider and stays the default;
+ * VajLabs is a selectable second option (STT_PROVIDER=vajlabs) whose key is
+ * read only from the server-side VAJLABS_API_KEY env/config and is never
+ * logged or returned. The audio itself is never persisted: only the
+ * transcript becomes a chat message.
+ */
+class SpeechToText
+{
+    /**
+     * Transcribe a PCM16 WAV recording.
+     *
+     * @return array{text: string, provider: string}
+     *
+     * @throws SpeechToTextException Persian message + HTTP status on any failure
+     */
+    public function transcribe(string $wavBytes): array
+    {
+        $wav = $this->parseWav($wavBytes);
+        $provider = strtolower(trim((string) config('legal.stt.provider', 'tinyasr'))) ?: 'tinyasr';
+
+        $text = match ($provider) {
+            'tinyasr' => $this->transcribeWithTinyAsr($wav),
+            'vajlabs' => $this->transcribeWithVajLabs($wavBytes),
+            default => throw new SpeechToTextException('ارائه‌دهندهٔ تبدیل صوت به متن تنظیم نشده است.', 503),
+        };
+
+        $text = trim($text);
+        if ($text === '') {
+            throw new SpeechToTextException('صدا واضح شنیده نشد؛ لطفاً دوباره ضبط کنید.', 422);
+        }
+
+        return ['text' => $text, 'provider' => $provider];
+    }
+
+    /**
+     * Parse a PCM16 WAV into mono PCM bytes plus sample rate.
+     *
+     * @return array{pcm: string, rate: int}
+     */
+    private function parseWav(string $bytes): array
+    {
+        $invalid = fn (): SpeechToTextException => new SpeechToTextException('فایل صوتی معتبر نیست؛ لطفاً دوباره ضبط کنید.', 422);
+
+        if (strlen($bytes) < 44 || substr($bytes, 0, 4) !== 'RIFF' || substr($bytes, 8, 4) !== 'WAVE') {
+            throw $invalid();
+        }
+
+        $format = null;
+        $data = null;
+        $offset = 12;
+        $length = strlen($bytes);
+        while ($offset + 8 <= $length) {
+            $chunkId = substr($bytes, $offset, 4);
+            $chunkSize = unpack('V', substr($bytes, $offset + 4, 4))[1];
+            $chunkStart = $offset + 8;
+            if ($chunkStart + $chunkSize > $length) {
+                throw $invalid();
+            }
+            if ($chunkId === 'fmt ') {
+                if ($chunkSize < 16) {
+                    throw $invalid();
+                }
+                $format = unpack('vaudioFormat/vchannels/VsampleRate/VbyteRate/vblockAlign/vbitsPerSample', substr($bytes, $chunkStart, 16));
+            } elseif ($chunkId === 'data') {
+                $data = substr($bytes, $chunkStart, $chunkSize);
+            }
+            // Chunks are word-aligned: odd sizes carry one pad byte.
+            $offset = $chunkStart + $chunkSize + ($chunkSize % 2);
+        }
+
+        if ($format === null || $data === null || $data === ''
+            || (int) $format['audioFormat'] !== 1
+            || (int) $format['bitsPerSample'] !== 16
+            || (int) $format['channels'] < 1
+            || (int) $format['sampleRate'] < 4000
+            || (int) $format['sampleRate'] > 96000) {
+            throw $invalid();
+        }
+
+        $channels = (int) $format['channels'];
+        $pcm = $channels === 1 ? $data : $this->downmixToMono($data, $channels);
+        if (strlen($pcm) % 2 === 1) {
+            $pcm = substr($pcm, 0, -1);
+        }
+        if ($pcm === '') {
+            throw $invalid();
+        }
+
+        return ['pcm' => $pcm, 'rate' => (int) $format['sampleRate']];
+    }
+
+    private function downmixToMono(string $data, int $channels): string
+    {
+        $samples = unpack('v*', substr($data, 0, strlen($data) - (strlen($data) % (2 * $channels))));
+        if ($samples === false) {
+            return '';
+        }
+        $mono = '';
+        $values = array_values($samples);
+        for ($i = 0; $i < count($values); $i += $channels) {
+            $sum = 0;
+            for ($c = 0; $c < $channels; $c++) {
+                $value = (int) $values[$i + $c];
+                $sum += $value >= 32768 ? $value - 65536 : $value;
+            }
+            $average = (int) round($sum / $channels);
+            $mono .= pack('v', $average < 0 ? $average + 65536 : $average);
+        }
+
+        return $mono;
+    }
+
+    /**
+     * @param  array{pcm: string, rate: int}  $wav
+     */
+    private function transcribeWithTinyAsr(array $wav): string
+    {
+        $url = (string) config('legal.stt.tinyasr_url', 'http://127.0.0.1:9093/transcribe');
+        try {
+            $response = Http::timeout(60)->connectTimeout(5)->acceptJson()
+                ->withBody($wav['pcm'], 'audio/L16;rate='.$wav['rate'])
+                ->post($url);
+        } catch (ConnectionException) {
+            throw new SpeechToTextException('سرویس تبدیل صوت در دسترس نیست؛ پیام را متنی بفرستید یا بعداً تلاش کنید.', 503);
+        }
+        if (! $response->successful()) {
+            throw new SpeechToTextException('تبدیل صوت به متن ناموفق بود؛ لطفاً دوباره تلاش کنید.', 503);
+        }
+
+        return (string) $response->json('text', '');
+    }
+
+    private function transcribeWithVajLabs(string $wavBytes): string
+    {
+        $key = (string) config('legal.stt.vajlabs_key', '');
+        if ($key === '') {
+            throw new SpeechToTextException('تبدیل صوت واج‌لبز تنظیم نشده است؛ پیام را متنی بفرستید.', 503);
+        }
+
+        $baseUrl = rtrim((string) config('legal.stt.vajlabs_base_url', 'https://api.vajlabs.ir/v1'), '/');
+        $mode = strtolower(trim((string) config('legal.stt.vajlabs_mode', 'sync')));
+        $model = trim((string) config('legal.stt.vajlabs_model', ''));
+        $timeout = max(5, (int) config('legal.stt.vajlabs_timeout', 60));
+
+        try {
+            if ($mode === 'async' || $model === 'mahur-async-stt') {
+                return $this->transcribeWithVajLabsAsync($wavBytes, $baseUrl, $key, $timeout);
+            }
+
+            $response = Http::withToken($key)->timeout($timeout)->connectTimeout(5)->acceptJson()
+                ->attach('file', $wavBytes, 'voice.wav', ['Content-Type' => 'audio/wav'])
+                ->post($baseUrl.'/transcriptions/sync', ['model' => $model !== '' ? $model : 'shur-sync-stt']);
+        } catch (ConnectionException) {
+            throw new SpeechToTextException('سرویس تبدیل صوت در دسترس نیست؛ پیام را متنی بفرستید یا بعداً تلاش کنید.', 503);
+        }
+
+        if (! $response->successful()) {
+            throw $this->vajLabsError($response);
+        }
+
+        return (string) $response->json('text', '');
+    }
+
+    private function transcribeWithVajLabsAsync(string $wavBytes, string $baseUrl, string $key, int $timeout): string
+    {
+        $upload = Http::withToken($key)->timeout($timeout)->connectTimeout(5)->acceptJson()
+            ->attach('file', $wavBytes, 'voice.wav', ['Content-Type' => 'audio/wav'])
+            ->post($baseUrl.'/files');
+        if (! $upload->successful() || ! $upload->json('id')) {
+            throw $this->vajLabsError($upload);
+        }
+
+        $payload = [
+            'file_id' => $upload->json('id'),
+            'model' => 'mahur-async-stt',
+            'language_hints' => ['fa'],
+        ];
+        $context = trim((string) config('legal.stt.vajlabs_context', ''));
+        if ($context !== '') {
+            $payload['context'] = $context;
+        }
+
+        $created = Http::withToken($key)->timeout($timeout)->connectTimeout(5)->acceptJson()
+            ->post($baseUrl.'/transcriptions', $payload);
+        if (! $created->successful() || ! $created->json('id')) {
+            throw $this->vajLabsError($created);
+        }
+
+        $interval = max(0, (int) config('legal.stt.vajlabs_poll_interval', 2));
+        $deadline = time() + max(10, (int) config('legal.stt.vajlabs_poll_timeout', 180));
+        while (true) {
+            $job = Http::withToken($key)->timeout($timeout)->connectTimeout(5)->acceptJson()
+                ->get($baseUrl.'/transcriptions/'.$created->json('id'));
+            if (! $job->successful()) {
+                throw $this->vajLabsError($job);
+            }
+            $status = (string) $job->json('status', '');
+            if ($status === 'completed') {
+                return (string) $job->json('transcript.text', '');
+            }
+            if ($status === 'failed') {
+                throw new SpeechToTextException('تبدیل صوت به متن ناموفق بود؛ لطفاً دوباره تلاش کنید.', 503);
+            }
+            if (time() >= $deadline) {
+                throw new SpeechToTextException('تبدیل صوت طول کشید؛ لطفاً دوباره تلاش کنید یا پیام را متنی بفرستید.', 503);
+            }
+            if ($interval > 0) {
+                sleep($interval);
+            }
+        }
+    }
+
+    private function vajLabsError(Response $response): SpeechToTextException
+    {
+        // Only the provider error code is surfaced (charset-filtered); the
+        // provider message is never echoed, so a key can never leak through it.
+        $code = preg_replace('/[^a-z0-9_-]/', '', strtolower((string) $response->json('error.code', '')));
+        $suffix = $code !== '' ? ' ('.$code.')' : '';
+
+        return new SpeechToTextException('تبدیل صوت به متن ناموفق بود'.$suffix.'؛ لطفاً دوباره تلاش کنید.', 503);
+    }
+}
