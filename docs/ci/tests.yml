@@ -58,3 +58,10 @@ jobs:
 
       - name: Test voice gateway
         run: python voice/test_gateway.py
+
+  compose-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate docker compose file
+        run: docker compose config -q
