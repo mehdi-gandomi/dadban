@@ -9,11 +9,11 @@ use RuntimeException;
 
 class ModelGateway
 {
-    public function request(string $provider, string $path, array $body, bool $stream = false)
+    public function request(string $provider, string $path, array $body, bool $stream = false, ?\App\Models\AiService $service = null)
     {
-        $config = config("legal.providers.$provider");
+        $config = $service?->config() ?? config("legal.providers.$provider");
         $url = rtrim((string) ($config['url'] ?? ''), '/');
-        if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1|host\.docker\.internal)(?::\d+)?(?:/|$)~i', $url) || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama'], true))) {
+        if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1|host\.docker\.internal)(?::\d+)?(?:/|$)~i', $url) || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama', 'openwebui'], true))) {
             throw new RuntimeException('Missing key or secure endpoint');
         }
         $client = Http::withOptions(['verify' => config('legal.ca'), 'allow_redirects' => false, 'stream' => $stream, 'read_timeout' => 15])->timeout($path === '/embeddings' ? 10 : 26)->connectTimeout(4);
@@ -35,7 +35,7 @@ class ModelGateway
         }
         $messages[] = ['role' => 'user', 'content' => $question];
         $payload = $dify ? ['query' => $question, 'inputs' => (object) [], 'user' => $user, 'response_mode' => $stream ? 'streaming' : 'blocking'] : ['model' => $bot->model ?: config('legal.webui_model'), 'messages' => $messages, 'stream' => $stream];
-        $response = $this->request($bot->provider, $dify ? '/chat-messages' : '/chat/completions', $payload, $stream);
+        $response = $this->request($bot->provider, $dify ? '/chat-messages' : '/chat/completions', $payload, $stream, $bot->chatService);
         if (! $stream || str_contains($response->header('Content-Type'), 'application/json')) {
             $usage = $response->json('usage') ?? [];
             if ($usage) {

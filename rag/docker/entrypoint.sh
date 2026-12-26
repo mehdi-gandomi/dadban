@@ -27,6 +27,17 @@ elif [ -f database/database.sqlite ]; then
   bak="database/database.sqlite.bak-$(date +%Y%m%d)"
   if [ ! -f "$bak" ]; then mv database/database.sqlite "$bak"; fi
 fi
+# Workers must not touch the schema before app has migrated (a missing
+# index_error column crash-looped queue). Wait until no migration is pending.
+if [ "$1" != "app" ]; then
+  i=0
+  while php artisan migrate:status 2>/dev/null | grep -qi pending; do
+    i=$((i+1))
+    if [ "$i" -gt 60 ]; then echo "Schema not ready: migrations still pending after 120s; check app logs." >&2; break; fi
+    echo "Waiting for database migrations (app service)..."
+    sleep 2
+  done
+fi
 case "$1" in
   app)
     php artisan migrate --force

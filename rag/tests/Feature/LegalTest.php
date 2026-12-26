@@ -18,9 +18,11 @@ test('only administrators manage bots and their individual sources', function ()
     $this->get('/admin/legal-settings')->assertRedirect('/admin/login');
     $this->actingAs(User::factory()->create())->get('/admin/legal-settings')->assertForbidden();
     $this->actingAs(deskAdmin())->post('/admin/bots', ['name' => 'فروشگاه'])->assertRedirect('/admin/workspace?bot=2');
-    foreach (['inbox', 'settings', 'sources', 'embed'] as $page) {
+    foreach (['inbox', 'embed'] as $page) {
         $this->get('/admin/workspace?bot=2&tab='.$page)->assertOk()->assertSee('فروشگاه');
     }
+    $this->get('/admin/workspace?bot=2&tab=sources')->assertRedirect('/admin/knowledge-management?bot=2');
+    $this->get('/admin/workspace?bot=2&tab=settings')->assertRedirect('/admin/legal-settings/2/edit');
     $this->post('/admin/2/sources', ['title' => 'ارسال', 'body' => 'ارسال رایگان', 'url' => 'https://example.org', 'active' => 1])->assertRedirect();
     $this->delete('/admin/1/sources/1')->assertNotFound();
     Http::preventStrayRequests();

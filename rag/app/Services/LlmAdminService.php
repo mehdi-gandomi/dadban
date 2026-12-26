@@ -34,7 +34,7 @@ class LlmAdminService
                 'url' => $config['url'] ?? null,
                 // Local providers need no key; others are configured only
                 // when both endpoint and key exist in .env.
-                'configured' => in_array($key, ['custom', 'ollama'], true)
+                'configured' => in_array($key, ['custom', 'ollama', 'openwebui'], true)
                     ? (bool) ($config['url'] ?? null)
                     : (bool) (($config['url'] ?? null) && ($config['key'] ?? null)),
             ];
@@ -51,7 +51,7 @@ class LlmAdminService
         }
         $config = config("legal.providers.$provider", []);
         $url = rtrim((string) ($config['url'] ?? ''), '/');
-        if (! $url || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama'], true))) {
+        if (! $url || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama', 'openwebui'], true))) {
             return ['ok' => false, 'message' => 'کلید یا آدرس در .env تنظیم نشده', 'latency_ms' => 0];
         }
         if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1|host\.docker\.internal)(?::\d+)?(?:/|$)~i', $url)) {
@@ -90,7 +90,7 @@ class LlmAdminService
         return Cache::remember($cacheKey, now()->addMinutes(5), function () use ($provider) {
             $config = config("legal.providers.$provider", []);
             $url = rtrim((string) ($config['url'] ?? ''), '/');
-            if (! $url || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama'], true))) {
+            if (! $url || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama', 'openwebui'], true))) {
                 return ['ok' => false, 'models' => [], 'message' => 'کلید یا آدرس این ارائه‌دهنده در .env تنظیم نشده؛ نام مدل را دستی وارد کنید.', 'detail' => $url ?: 'آدرس تنظیم نشده'];
             }
             if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1|host\.docker\.internal)(?::\d+)?(?:/|$)~i', $url)) {
@@ -111,6 +111,14 @@ class LlmAdminService
                 return ['ok' => false, 'models' => [], 'message' => 'به ارائه‌دهنده وصل نشدم تا فهرست مدل‌ها را بخوانم؛ نام مدل را دستی وارد کنید.', 'detail' => $url.'/models — '.$e->getMessage()];
             }
         });
+    }
+
+    public function modelsForService(\App\Models\AiService $service, bool $refresh = false): array
+    {
+        $original = config('legal.providers.'.$service->type);
+        config(['legal.providers.'.$service->type => $service->config()]);
+        try { return $this->models($service->type, $refresh); }
+        finally { config(['legal.providers.'.$service->type => $original]); }
     }
 
     /** Usage and cost grouped by provider/model for the panel. */

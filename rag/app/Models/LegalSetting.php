@@ -6,10 +6,11 @@ use App\Jobs\IndexSource;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class LegalSetting extends Model
 {
-    protected $fillable = ['stream', 'embedding_provider', 'embedding_model', 'provider', 'model', 'dadras', 'name', 'color', 'welcome', 'origins', 'instructions', 'enabled', 'organization_id'];
+    protected $fillable = ['stream', 'embedding_provider', 'embedding_model', 'provider', 'model', 'dadras', 'name', 'color', 'welcome', 'origins', 'instructions', 'enabled', 'organization_id', 'chat_service_id', 'embedding_service_id'];
 
     protected $attributes = ['dadras' => true, 'provider' => 'avalai', 'name' => 'دادبان', 'color' => '#18564c', 'welcome' => 'سلام، من ربات پاسخگوی دادبان هستم. سؤالتان را بپرسید.'];
 
@@ -22,6 +23,13 @@ class LegalSetting extends Model
         });
     }
 
+    public function sources(): HasMany
+    {
+        return $this->hasMany(LegalSource::class, 'bot_id');
+    }
+
+    public function chatService(): BelongsTo { return $this->belongsTo(AiService::class, 'chat_service_id'); }
+    public function embeddingService(): BelongsTo { return $this->belongsTo(AiService::class, 'embedding_service_id'); }
     public function organization(): BelongsTo
     {
         return $this->belongsTo(Organization::class);

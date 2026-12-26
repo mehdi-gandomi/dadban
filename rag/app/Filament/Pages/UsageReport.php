@@ -20,6 +20,8 @@ class UsageReport extends Page
     protected string $view = 'filament.pages.usage-report';
 
     public int $days = 30;
+    public ?int $botId = null;
+    public function mount(): void { $this->botId = request()->integer('bot') ?: null; }
 
     public function setDays(int $days): void
     {
@@ -28,7 +30,7 @@ class UsageReport extends Page
 
     private function base()
     {
-        return DB::table('usage_events')
+        return DB::table('usage_events')->when($this->botId, fn ($q) => $q->where('usage_events.bot_id', $this->botId))
             ->where('created_at', '>=', $this->days === 1 ? now()->startOfDay() : now()->subDays($this->days));
     }
 
