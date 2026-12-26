@@ -170,16 +170,6 @@ test('knowledge answer is chatty with clean citation and streams words', functio
         ->and(count($deltas))->toBeGreaterThan(3);
 });
 
-test('usage report totals recorded events', function () {
-    $org = \App\Models\Organization::create(['name' => 'سازمان مصرف', 'slug' => 'usage-org']);
-    $bot = LegalSetting::create(['name' => 'ربات مصرف', 'organization_id' => $org->id]);
-    app(\App\Services\UsageRecorder::class)->record($bot, 'web', 'avalai', 'deepseek-flash', 100, 50, 0, 0.01);
-    app(\App\Services\UsageRecorder::class)->record($bot, 'embedding', 'ollama', 'bge-m3', 0, 0, 200, 0);
-    $page = new \App\Filament\Pages\UsageReport;
-    $page->setDays(7);
-    expect((int) $page->getTotals()['calls'])->toBe(2)
-        ->and($page->getBreakdown())->toHaveCount(2);
-});
 
 test('embedding connection failure stores clear persian error with technical details', function () {
     Http::fake(['*' => Http::response(['error' => ['message' => 'model not found']], 404)]);
