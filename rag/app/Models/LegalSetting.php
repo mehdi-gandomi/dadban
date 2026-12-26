@@ -6,6 +6,7 @@ use App\Jobs\IndexSource;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class LegalSetting extends Model
 {
@@ -20,6 +21,11 @@ class LegalSetting extends Model
                 LegalSource::where('bot_id', $bot->id)->eachById(fn ($source) => IndexSource::schedule($source));
             }
         });
+    }
+
+    public function sources(): HasMany
+    {
+        return $this->hasMany(LegalSource::class, 'bot_id');
     }
 
     public function organization(): BelongsTo

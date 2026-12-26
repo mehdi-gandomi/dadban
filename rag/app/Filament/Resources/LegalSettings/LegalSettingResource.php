@@ -4,6 +4,7 @@ namespace App\Filament\Resources\LegalSettings;
 
 use App\Filament\Resources\LegalSettings\Pages\EditLegalSetting;
 use App\Filament\Resources\LegalSettings\Pages\ManageLegalSettings;
+use App\Filament\Resources\LegalSettings\RelationManagers\SourcesRelationManager;
 use App\Models\LegalSetting;
 use App\Services\LlmAdminService;
 use BackedEnum;
@@ -89,6 +90,11 @@ class LegalSettingResource extends Resource
             ...collect(['inbox' => 'گفتگوها', 'settings' => 'تنظیمات', 'embed' => 'نصب'])->map(fn ($label, $tab) => Action::make($tab)->label($label)->url(fn (LegalSetting $record) => url('/admin/workspace').'?bot='.$record->id.'&tab='.$tab))->values()->all(),
             Action::make('sources')->label('منابع')->url(fn (LegalSetting $record) => url('/admin/knowledge-management').'?bot='.$record->id),
         ]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [SourcesRelationManager::class];
     }
 
     public static function getPages(): array
