@@ -53,5 +53,8 @@ test('embedding models are separated from chat models', function () {
         ->and(LlmAdminService::isEmbeddingModel('cohere-embed-v5-fast'))->toBeTrue()
         ->and(LlmAdminService::isEmbeddingModel('bge-m3'))->toBeTrue()
         ->and(LlmAdminService::isEmbeddingModel('gpt-4o-mini'))->toBeFalse()
-        ->and(LlmAdminService::isEmbeddingModel('deepseek-flash'))->toBeFalse();
+        ->and(LlmAdminService::isEmbeddingModel('deepseek-flash'))->toBeFalse()
+        ->and(LlmAdminService::isEmbeddingModel('gpt-4o-mini'))->toBeFalse()
+        ->and(LlmAdminService::isEmbeddingModel('nvidia_nim.bge-m3'))->toBeTrue()
+        ->and(LlmAdminService::isEmbeddingModel('text-embedding-v3'))->toBeTrue();
 });
