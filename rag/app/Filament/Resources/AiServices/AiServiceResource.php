@@ -28,7 +28,7 @@ class AiServiceResource extends Resource {
             TextInput::make('name')->label(__('ui.ai_services_ai_service_resource.s1'))->required()->maxLength(80),
             Select::make('type')->label(__('ui.ai_services_ai_service_resource.s2'))->required()->options([
                 'avalai' => 'AvalAI', 'openai' => 'OpenAI', 'openwebui' => 'Open WebUI',
-                'ollama' => 'Ollama', 'custom' => 'OpenAI-compatible', 'dify' => 'Dify',
+                'ollama' => 'Ollama', 'custom' => __('ui.bot.custom_service'), 'dify' => 'Dify',
             ])->default('custom'),
             TextInput::make('base_url')->label('Base URL')->url()->maxLength(500)
                 ->helperText(__('ui.ai_services_ai_service_resource.s3')),

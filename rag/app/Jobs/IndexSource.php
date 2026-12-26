@@ -87,7 +87,7 @@ class IndexSource implements ShouldQueue
     private function persianError(?LegalSetting $bot, ?\Throwable $e): string
     {
         $service = $bot?->embeddingService?->name
-            ?: ['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => 'OpenAI-compatible', 'ollama' => __('ui.index_source.s1')][$bot?->embedding_provider ?? '']
+            ?: ['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => __('ui.bot.custom_service'), 'ollama' => __('ui.index_source.s1')][$bot?->embedding_provider ?? '']
             ?? ($bot?->embedding_provider ?: __('ui.index_source.s2'));
         $who = __('ui.index_source.s3').$service.($bot?->embedding_provider ? ' ('.$bot->embedding_provider.')' : '')
             .($bot?->embedding_model ? __('ui.index_source.s4').$bot->embedding_model : '');

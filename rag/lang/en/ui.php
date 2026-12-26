@@ -3,6 +3,7 @@
 // English UI strings: keys are complete; values are Persian placeholders until translated.
 return [
     'bot' => [
+        'custom_service' => 'سرویس سفارشی',
         'welcome_default' => 'سلام، من ربات پاسخگوی دادبان هستم. سؤالتان را بپرسید.',
     ],
     'nav' => [
@@ -460,7 +461,7 @@ return [
     ],
     'llm_admin_service' => [
         's1' => 'AvalAI (پیش‌فرض)',
-        's2' => 'OpenAI-compatible (base URL سفارشی)',
+        's2' => 'سرویس سفارشی',
         's3' => 'Ollama محلی (embedding)',
         's4' => 'ارائه‌دهنده ناشناخته',
         's5' => 'کلید یا آدرس سرویس تنظیم نشده؛ در منوی «سرویس‌ها» کاملش کن',

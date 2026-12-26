@@ -8,7 +8,9 @@ use Illuminate\Support\Str;
 
 class OnboardingService
 {
-    public const TEMPLATES = [
+    public static function templates(): array
+    {
+        return [
         'legal' => ['name' => __('ui.onboarding_service.s1'), 'welcome' => __('ui.onboarding_service.s2'),
             'instructions' => __('ui.onboarding_service.s3')],
         'shop' => ['name' => __('ui.onboarding_service.s4'), 'welcome' => __('ui.onboarding_service.s5'),
@@ -16,6 +18,7 @@ class OnboardingService
         'clinic' => ['name' => __('ui.onboarding_service.s7'), 'welcome' => __('ui.onboarding_service.s8'),
             'instructions' => __('ui.onboarding_service.s9')],
     ];
+    }
 
     public const PLANS = [
         'free' => ['monthly_conversation_quota' => 100, 'monthly_cost_cap' => 5, 'price' => 0],
@@ -37,7 +40,7 @@ class OnboardingService
             ]);
             $org->forceFill(['trial_ends_at' => now()->addDays(14), 'plan_renews_at' => now()->addMonth()])->save();
             $org->members()->attach($owner, ['role' => 'owner']);
-            $tpl = self::TEMPLATES[$template] ?? self::TEMPLATES['shop'];
+            $tpl = self::templates()[$template] ?? self::templates()['shop'];
             LegalSetting::create([
                 'name' => $tpl['name'], 'welcome' => $tpl['welcome'],
                 'instructions' => $tpl['instructions'], 'dadras' => $template === 'legal',

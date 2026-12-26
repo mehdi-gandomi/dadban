@@ -17,6 +17,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -41,13 +42,18 @@ class LegalSettingResource extends Resource
             TextInput::make('name')->label(__('ui.legal_settings_legal_setting_resource.s1'))->required()->maxLength(60),
             ColorPicker::make('color')->label(__('ui.legal_settings_legal_setting_resource.s2'))->default('#18564c')->required()->rules(['regex:/^#[a-f0-9]{6}$/iD']),
             TextInput::make('welcome')->label(__('ui.legal_settings_legal_setting_resource.s3'))->default(__('ui.legal_settings_legal_setting_resource.s4'))->helperText(__('ui.legal_settings_legal_setting_resource.s5'))->required()->maxLength(250)->columnSpanFull(),
-            Select::make('chat_service_id')->label(__('ui.legal_settings_legal_setting_resource.s6'))->options(fn () => \App\Models\AiService::where('enabled', true)->pluck('name', 'id'))->searchable()->live()->helperText(__('ui.legal_settings_legal_setting_resource.s7')),
-            Select::make('provider')->options(['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => 'OpenAI Compatible', 'openwebui' => 'Open WebUI', 'dify' => 'Dify', 'ollama' => __('ui.legal_settings_legal_setting_resource.s8')])->label(__('ui.legal_settings_legal_setting_resource.s9'))->default('avalai')->required()->live(),
+            Select::make('provider')->options(['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => __('ui.bot.custom_service'), 'openwebui' => 'Open WebUI', 'dify' => 'Dify', 'ollama' => __('ui.legal_settings_legal_setting_resource.s8')])->label(__('ui.legal_settings_legal_setting_resource.s9'))->default('avalai')->required()->live()
+                ->afterStateUpdated(fn (Set $set, $state) => $state === 'custom' ? null : $set('chat_service_id', null)),
+            Select::make('chat_service_id')->label(__('ui.legal_settings_legal_setting_resource.s6'))->options(fn () => \App\Models\AiService::where('enabled', true)->pluck('name', 'id'))->searchable()->live()
+                ->visible(fn (Get $get): bool => $get('provider') === 'custom')
+                ->helperText(__('ui.legal_settings_legal_setting_resource.s7')),
             self::modelSelect('model', 'provider', __('ui.legal_settings_legal_setting_resource.s10'), __('ui.legal_settings_legal_setting_resource.s11')),
             Textarea::make('instructions')->label(__('ui.legal_settings_legal_setting_resource.s12'))->maxLength(3000)->columnSpanFull(),
             Toggle::make('stream')->label(__('ui.legal_settings_legal_setting_resource.s13'))->default(false),
-            Select::make('embedding_service_id')->label(__('ui.legal_settings_legal_setting_resource.s14'))->options(fn () => \App\Models\AiService::where('enabled', true)->pluck('name', 'id'))->searchable()->live(),
-            Select::make('embedding_provider')->options(['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => 'OpenAI Compatible', 'ollama' => __('ui.legal_settings_legal_setting_resource.s8')])->label(__('ui.legal_settings_legal_setting_resource.s15'))->default('avalai')->required()->live(),
+            Select::make('embedding_provider')->options(['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => __('ui.bot.custom_service'), 'ollama' => __('ui.legal_settings_legal_setting_resource.s8')])->label(__('ui.legal_settings_legal_setting_resource.s15'))->default('avalai')->required()->live()
+                ->afterStateUpdated(fn (Set $set, $state) => $state === 'custom' ? null : $set('embedding_service_id', null)),
+            Select::make('embedding_service_id')->label(__('ui.legal_settings_legal_setting_resource.s14'))->options(fn () => \App\Models\AiService::where('enabled', true)->pluck('name', 'id'))->searchable()->live()
+                ->visible(fn (Get $get): bool => $get('embedding_provider') === 'custom'),
             self::modelSelect('embedding_model', 'embedding_provider', __('ui.legal_settings_legal_setting_resource.s16'), __('ui.legal_settings_legal_setting_resource.s17')),
             Toggle::make('enabled')->label(__('ui.legal_settings_legal_setting_resource.s18'))->default(true),
             Toggle::make('dadras')->label(__('ui.legal_settings_legal_setting_resource.s19'))->default(false),
@@ -61,7 +67,7 @@ class LegalSettingResource extends Resource
             ->placeholder(__('ui.legal_settings_legal_setting_resource.s20'))
             ->options(function (Get $get) use ($field, $providerField): array {
                 $serviceId = $get(str_replace('_provider', '_service_id', $providerField) === $providerField ? 'chat_service_id' : str_replace('_provider', '_service_id', $providerField));
-                $service = $serviceId ? \App\Models\AiService::find($serviceId) : null;
+                $service = ($serviceId && $get($providerField) === 'custom') ? \App\Models\AiService::find($serviceId) : null;
                 $result = $service ? app(LlmAdminService::class)->modelsForService($service) : app(LlmAdminService::class)->models((string) ($get($providerField) ?: 'avalai'));
                 $options = collect($result['models'])->mapWithKeys(fn (string $id) => [$id => str_contains(strtolower($id), 'embed') ? $id.' (embedding)' : $id])->all();
                 $current = $get($field);

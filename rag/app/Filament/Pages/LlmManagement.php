@@ -33,12 +33,12 @@ class LlmManagement extends Page
     protected function getHeaderActions(): array
     {
         $actions = [Action::make('refresh_models')->label(__('ui.llm_management.s1'))->action(function () {
-            foreach (array_keys(LlmAdminService::PROVIDERS) as $key) {
+            foreach (array_keys(LlmAdminService::providersList()) as $key) {
                 app(LlmAdminService::class)->models($key, true);
             }
             Notification::make()->title(__('ui.llm_management.s2'))->success()->send();
         })];
-        foreach (LlmAdminService::PROVIDERS as $key => $label) {
+        foreach (LlmAdminService::providersList() as $key => $label) {
             $actions[] = Action::make('test_'.$key)
                 ->label(__('ui.llm_management.s3').$label)
                 ->action(function () use ($key) {

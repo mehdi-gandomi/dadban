@@ -13,7 +13,9 @@ use Throwable;
  */
 class LlmAdminService
 {
-    public const PROVIDERS = [
+    public static function providersList(): array
+    {
+        return [
         'avalai' => __('ui.llm_admin_service.s1'),
         'openai' => 'OpenAI',
         'custom' => __('ui.llm_admin_service.s2'),
@@ -21,12 +23,13 @@ class LlmAdminService
         'dify' => 'Dify',
         'ollama' => __('ui.llm_admin_service.s3'),
     ];
+    }
 
     /** @return array<int, array{key:string,label:string,url:?string,configured:bool}> */
     public function providers(): array
     {
         $rows = [];
-        foreach (self::PROVIDERS as $key => $label) {
+        foreach (self::providersList() as $key => $label) {
             $config = config("legal.providers.$key", []);
             $rows[] = [
                 'key' => $key,
@@ -46,7 +49,7 @@ class LlmAdminService
     /** @return array{ok:bool,message:string,latency_ms:int} */
     public function testConnection(string $provider, ?\App\Models\AiService $service = null): array
     {
-        if (! isset(self::PROVIDERS[$provider])) {
+        if (! isset(self::providersList()[$provider])) {
             return ['ok' => false, 'message' => __('ui.llm_admin_service.s4'), 'latency_ms' => 0];
         }
         $config = $service?->config() ?? config("legal.providers.$provider", []);
@@ -80,7 +83,7 @@ class LlmAdminService
     /** Model ids from the provider's OpenAI-compatible GET /models, cached briefly. Keys never leave the server. @return array{ok:bool,models:array<int,string>,message:string,detail:?string} */
     public function models(string $provider, bool $refresh = false): array
     {
-        if (! isset(self::PROVIDERS[$provider]) || $provider === 'dify') {
+        if (! isset(self::providersList()[$provider]) || $provider === 'dify') {
             return ['ok' => false, 'models' => [], 'message' => __('ui.llm_admin_service.s11'), 'detail' => null];
         }
         $cacheKey = 'llm-models:'.$provider;

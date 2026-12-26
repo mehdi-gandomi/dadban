@@ -38,7 +38,7 @@ class VoiceManagement extends Page
     protected function getHeaderActions(): array
     {
         $actions = [];
-        foreach (VoiceAdminService::PROVIDERS as $key => $info) {
+        foreach (VoiceAdminService::providersList() as $key => $info) {
             $actions[] = Action::make('activate_'.$key)
                 ->label(__('ui.voice_management.s1').$info['label'])
                 ->action(function () use ($key) {

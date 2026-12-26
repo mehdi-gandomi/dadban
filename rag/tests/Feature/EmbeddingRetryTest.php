@@ -84,3 +84,10 @@ test('error log labels are persian and date is jalali', function () {
         ->and($page->levelLabel('error'))->toBe('خطا')
         ->and($page->jalali(now()->setDate(2026, 12, 26)->setTime(17, 13, 49)))->toBe('۱۴۰۵/۱۰/۰۵ - ۱۷:۱۳:۴۹');
 });
+
+test('defined service selector only shows for custom service provider', function () {
+    $resource = file_get_contents(app_path('Filament/Resources/LegalSettings/LegalSettingResource.php'));
+    expect($resource)->toContain("visible(fn (Get \$get): bool => \$get('provider') === 'custom')")
+        ->and($resource)->toContain("visible(fn (Get \$get): bool => \$get('embedding_provider') === 'custom')")
+        ->and(__('ui.bot.custom_service'))->toBe('سرویس سفارشی');
+});

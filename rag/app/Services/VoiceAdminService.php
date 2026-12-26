@@ -16,16 +16,19 @@ use Throwable;
 class VoiceAdminService
 {
     /** Price per minute in Toman, from provider docs; TinyASR is local. */
-    public const PROVIDERS = [
+    public static function providersList(): array
+    {
+        return [
         'tinyasr' => ['label' => __('ui.voice_admin_service.s1'), 'price_per_minute' => 0],
         'vajlabs-sync' => ['label' => __('ui.voice_admin_service.s2'), 'price_per_minute' => 200],
         'vajlabs-async' => ['label' => __('ui.voice_admin_service.s3'), 'price_per_minute' => 833],
     ];
+    }
 
     public function activeProvider(): string
     {
         $stored = AppSetting::get('stt_provider');
-        if ($stored !== null && isset(self::PROVIDERS[$stored])) {
+        if ($stored !== null && isset(self::providersList()[$stored])) {
             return $stored;
         }
 
@@ -41,7 +44,7 @@ class VoiceAdminService
 
     public function setActiveProvider(string $provider): bool
     {
-        if (! isset(self::PROVIDERS[$provider])) {
+        if (! isset(self::providersList()[$provider])) {
             return false;
         }
         AppSetting::put('stt_provider', $provider);
@@ -58,7 +61,7 @@ class VoiceAdminService
         $vajUrl = (string) config('legal.stt.vajlabs_base_url', 'https://api.vajlabs.ir/v1');
 
         $rows = [];
-        foreach (self::PROVIDERS as $key => $info) {
+        foreach (self::providersList() as $key => $info) {
             $rows[] = [
                 'key' => $key,
                 'label' => $info['label'],
@@ -84,7 +87,7 @@ class VoiceAdminService
     /** @return array{ok:bool,message:string,latency_ms:int} */
     public function testConnection(string $provider): array
     {
-        if (! isset(self::PROVIDERS[$provider])) {
+        if (! isset(self::providersList()[$provider])) {
             return ['ok' => false, 'message' => __('ui.voice_admin_service.s5'), 'latency_ms' => 0];
         }
 

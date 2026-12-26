@@ -42,7 +42,7 @@ class SpeechToText
         $text = trim($text);
         if ($text !== '' && $bot !== null) {
             $seconds = strlen($wav['pcm']) / 2 / max(1, $wav['rate']);
-            $price = VoiceAdminService::PROVIDERS[$selected]['price_per_minute'] ?? 0;
+            $price = VoiceAdminService::providersList()[$selected]['price_per_minute'] ?? 0;
             try {
                 app(UsageRecorder::class)->record(
                     $bot, 'voice', $provider,
