@@ -779,5 +779,10 @@ return [
         'improve_a' => 'جواب درست',
         'save_improve' => 'ذخیره و آموزش',
         'chunk' => 'تکه',
+        'cite_sources' => 'منابع',
+        'cite_article' => 'ماده',
+        'cite_open' => 'مشاهده منبع اصلی',
+        'cite_chunk' => 'مشاهده تکه بازیابی‌شده',
+        'cite_close' => 'بستن',
     ],
 ];

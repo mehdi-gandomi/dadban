@@ -26,3 +26,9 @@ test('chunk inspector shows retrieved refs and improve answer saves qa source', 
     expect($bot->sources()->where('source_type', 'qa')->exists())->toBeTrue();
     $this->get('/admin/knowledge-management')->assertOk()->assertSee(__('ui.muchat.src_wordpress'));
 });
+
+test('widget citations show name article clickable link and chunk popup', function () {
+    $widget = file_get_contents(resource_path('views/widget.blade.php'));
+    expect($widget)->toContain('cite_sources')->toContain('cite_open')->toContain('cite_chunk')
+        ->toContain('showModal')->toContain("target='_blank'");
+});
