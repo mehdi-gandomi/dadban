@@ -1,6 +1,12 @@
 #!/bin/sh
 set -e
 cd /var/www/html
+# Stale package-discovery cache from the host (bind mount / copied tree) can
+# reference dev-only providers such as Laravel Boost, which is absent from
+# the --no-dev vendor in this image: "Class Laravel\Boost\... not found"
+# crash-looped every service. Drop the discovery cache; Laravel regenerates
+# it from the vendor actually present.
+rm -f bootstrap/cache/packages.php bootstrap/cache/services.php
 if [ ! -f .env ]; then cp .env.example .env; fi
 if ! grep -q '^APP_KEY=base64:' .env; then php artisan key:generate --force; fi
 mkdir -p database storage/logs

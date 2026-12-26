@@ -4,6 +4,9 @@
 # platforms (known npm optional-dependencies bug), so `vite build` failed
 # with "Cannot find module @rolldown/binding-linux-x64-gnu" even with
 # --include=optional. Fix: after npm ci, explicitly install the Linux
+# redis PECL extension is pinned (6.2.0, PHP 8.4 compatible) so a
+# transient "No releases available for package pecl.php.net/redis" or a
+# surprise major release cannot break the build.
 # binding at exactly the rolldown version recorded in the lockfile.
 FROM node:22-bookworm-slim AS assets
 WORKDIR /app
@@ -23,13 +26,14 @@ FROM php:8.4-cli
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git unzip postgresql-client libzip-dev libxml2-dev libsqlite3-dev libpq-dev libicu-dev libonig-dev \
     && docker-php-ext-install pdo_sqlite pdo_pgsql mbstring xml zip intl bcmath \
-    && pecl install redis && docker-php-ext-enable redis \
+    && pecl install redis-6.2.0 && docker-php-ext-enable redis \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /var/www/html
 COPY . .
 COPY --from=assets /app/public/build ./public/build
-RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader \
+RUN rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/config.php bootstrap/cache/routes-v7.php bootstrap/cache/events.php \
+    && composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader \
     && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs database \
     && chmod -R ug+rwX storage database
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
