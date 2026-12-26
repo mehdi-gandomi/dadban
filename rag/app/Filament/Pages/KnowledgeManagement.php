@@ -6,6 +6,7 @@ use App\Jobs\IndexSource;
 use App\Models\LegalSetting;
 use App\Models\LegalSource;
 use App\Services\DocumentExtractor;
+use App\Services\ErrorRecorder;
 use App\Services\KnowledgeSync;
 use App\Models\AppSetting;
 use App\Services\LegalAnswer;
@@ -163,7 +164,8 @@ class KnowledgeManagement extends Page
         try {
             $page = app(KnowledgeSync::class)->fetchPage($this->linkUrl);
         } catch (\Throwable $e) {
-            Notification::make()->title(__('ui.knowledge_management.s9').$e->getMessage())->danger()->send();
+            app(ErrorRecorder::class)->record('knowledge', $e, $this->botId ?: null, null, ['message' => __('ui.knowledge_management.s9')]);
+            Notification::make()->title(__('ui.knowledge_management.sync_failed'))->danger()->send();
 
             return;
         }
@@ -190,7 +192,8 @@ class KnowledgeManagement extends Page
             $changed = app(KnowledgeSync::class)->sync($source);
             Notification::make()->title($changed ? __('ui.knowledge_management.s13') : __('ui.knowledge_management.s14'))->success()->send();
         } catch (\Throwable $e) {
-            Notification::make()->title(__('ui.knowledge_management.s15').$e->getMessage())->danger()->send();
+            app(ErrorRecorder::class)->record('knowledge', $e, $this->botId ?: null, null, ['message' => __('ui.knowledge_management.s15'), 'source_id' => $source->id]);
+            Notification::make()->title(__('ui.knowledge_management.sync_failed'))->danger()->send();
         }
     }
 
