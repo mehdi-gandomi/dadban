@@ -30,7 +30,8 @@ test('widget renders markdown and types streamed deltas gradually', function () 
 test('non-stream provider answer is emitted word by word as typing fallback', function () {
     config(['legal.providers.avalai.url' => 'https://api.avalai.ir/v1', 'legal.providers.avalai.key' => 'test-key']);
     Http::fake(['api.avalai.ir/*' => Http::response(['choices' => [['message' => ['content' => 'سلام دنیا **مهم**']]]], 200)]);
-    $bot = new LegalSetting(['provider' => 'avalai', 'model' => 'gpt-4o-mini', 'stream' => false, 'name' => 'دادبان']);
+    $bot = LegalSetting::find(1);
+    $bot->update(['provider' => 'avalai', 'model' => 'gpt-4o-mini', 'stream' => false]);
     $parts = [];
     $answer = app(ModelGateway::class)->chat($bot, 'سلام؟', [], 'visitor', function ($delta) use (&$parts) {
         $parts[] = $delta;
