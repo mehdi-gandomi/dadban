@@ -794,5 +794,12 @@ return [
         'pg_save' => 'ذخیره نهایی',
         'pg_saved' => 'تنظیمات نهایی ذخیره شد.',
         'pg_answer' => 'پاسخ ربات',
+        'widget_preview' => 'پیش‌نمایش زنده ویجت',
+        'widget_save' => 'ذخیره ظاهر ویجت',
+        'widget_saved' => 'ظاهر ویجت ذخیره شد.',
+        'code_html' => 'کد HTML',
+        'code_react' => 'کد React',
+        'code_next' => 'کد Next.js',
+        'copy_code' => 'کپی کد',
     ],
 ];
