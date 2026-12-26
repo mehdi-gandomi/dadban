@@ -41,6 +41,9 @@ x-dadban: &dadban
     VAJLABS_CONTEXT: ${VAJLABS_CONTEXT:-}
     VAJLABS_BASE_URL: ${VAJLABS_BASE_URL:-https://api.vajlabs.ir/v1}
   volumes:
+    # Keeps any previous SQLite file (renamed to database.sqlite.bak-YYYYMMDD
+    # by the entrypoint) so rolling back to SQLite stays possible.
+    - dadban-db:/var/www/html/database
     - dadban-storage:/var/www/html/storage
   depends_on:
     db:
@@ -149,5 +152,6 @@ services:
       - tinyasr
 
 volumes:
+  dadban-db:
   dadban-pgdata:
   dadban-storage:

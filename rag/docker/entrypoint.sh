@@ -4,7 +4,14 @@ cd /var/www/html
 if [ ! -f .env ]; then cp .env.example .env; fi
 if ! grep -q '^APP_KEY=base64:' .env; then php artisan key:generate --force; fi
 mkdir -p database storage/logs
-if [ "$DB_CONNECTION" = "sqlite" ]; then touch database/database.sqlite; fi
+if [ "$DB_CONNECTION" = "sqlite" ]; then
+  touch database/database.sqlite
+elif [ -f database/database.sqlite ]; then
+  # Keep the old SQLite database as a dated backup instead of deleting it,
+  # so switching back to SQLite stays possible (see docs/local-run.md).
+  bak="database/database.sqlite.bak-$(date +%Y%m%d)"
+  if [ ! -f "$bak" ]; then mv database/database.sqlite "$bak"; fi
+fi
 case "$1" in
   app)
     php artisan migrate --force
