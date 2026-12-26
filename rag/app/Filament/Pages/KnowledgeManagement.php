@@ -79,14 +79,8 @@ class KnowledgeManagement extends Page
         return LegalSource::where('bot_id', $this->botId)->latest('updated_at')->get()
             ->each(function ($source) use ($counts) {
                 $source->chunk_count = (int) ($counts[$source->id] ?? 0);
-                $source->total_chunks = max(1, (int) ceil(mb_strlen($source->body) / 1050));
-                $source->progress = match ($source->index_state) {
-                    'ready' => 100,
-                    'embedding' => 70,
-                    'chunking' => 35,
-                    'pending' => 10,
-                    default => 0,
-                };
+                $source->total_chunks = $source->totalChunkEstimate($source->chunk_count);
+                $source->progress = $source->indexProgress($source->chunk_count);
             });
     }
 

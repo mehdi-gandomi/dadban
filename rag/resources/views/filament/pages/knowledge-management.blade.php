@@ -88,7 +88,7 @@
                     <td>{{ $source->active ? __('ui.knowledge_management.s32') : __('ui.knowledge_management.s33') }}</td>
                     <td>{{ ['pending' => __('ui.knowledge_management.s34'), 'chunking' => __('ui.knowledge_management.s35'), 'embedding' => __('ui.knowledge_management.s36'), 'done' => __('ui.knowledge_management.s37'), 'ready' => __('ui.knowledge_management.s38'), 'off' => __('ui.knowledge_management.s39'), 'error' => __('ui.knowledge_management.s40'), 'failed' => __('ui.knowledge_management.s41')][$source->index_state] ?? $source->index_state }}
                         <div style="background:#e5e7eb;border-radius:999px;height:8px;margin-top:6px;min-width:120px"><div style="background:#059669;border-radius:999px;height:8px;width:{{ $source->progress }}%"></div></div>
-                        <small>{{ $source->progress }}{{ __('ui.knowledge_management.s76') }} {{ number_format($source->chunk_count) }} {{ __('ui.knowledge_management.s77') }} {{ number_format($source->total_chunks) }}</small>
+                        <small>{{ $source->progress }}{{ __('ui.knowledge_management.s76') }} {{ number_format($source->chunk_count) }} {{ __('ui.knowledge_management.s77') }} {{ number_format($source->total_chunks) }} {{ __('ui.knowledge_management.s91') }}</small>
                         @if ($source->index_state === 'failed' && $source->index_error)
                             <p class="dadban-error">{{ $source->index_error }}</p>
                             <button type="button" class="dadban-btn dadban-btn-danger" wire:click="reindex({{ $source->id }})">{{ __('ui.knowledge_management.s78') }}</button>
