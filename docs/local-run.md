@@ -58,6 +58,27 @@ docker compose up --build
 docker compose exec db pg_dump -U dadban dadban > dadban-backup.sql
 ```
 
+### هر داده کجا ذخیره می‌شود؟
+
+| داده | سرویس/نوع دیتابیس | volume یا مسیر | بکاپ و برگشت |
+| --- | --- | --- | --- |
+| کاربران پنل، سازمان‌ها و عضویت، ربات‌ها، گفتگوها و پیام‌ها، منابع دانش، usage و هزینه، تنظیمات | PostgreSQL (سرویس `db`) | `dadban-pgdata` | `docker compose exec app php artisan dadban:backup` (pg_dump در storage) یا pg_dump دستی پایین؛ برگشت با `psql` روی همان دیتابیس |
+| بردارهای embedding ‏(`knowledge_chunks.embedding`) | همان PostgreSQL + افزونهٔ pgvector | `dadban-pgdata` | همراه بکاپ بالا؛ یا ایندکس دوباره با تعویض مدل در پنل |
+| صف پاسخ‌گویی، کش، سشن | همان PostgreSQL (درایور database) | `dadban-pgdata` | همراه بکاپ بالا؛ Redis برای لوکال و شروع لازم نیست و فقط وقتی ترافیک و صف سنگین شد اضافه می‌شود |
+| فایل‌های آپلودی، لاگ و بکاپ‌ها | فایل‌سیستم کانتینر اپ | `dadban-storage` | کپی volume یا پوشهٔ storage؛ برگشت با برگرداندن همان فایل‌ها |
+| فایل SQLite قبلی (حالت بدون داکر/برگشت) | SQLite | `dadban-db` با نام `database.sqlite.bak-YYYYMMDD` | بخش «برگشت به SQLite» پایین |
+| گراف و بردارهای LightRAG (اختیاری) | فایل‌های محلی LightRAG | `webui/lightrag/rag_storage` روی سیستم تو | کپی همان پوشه؛ حذفش یعنی ساخت دوبارهٔ گراف |
+| دادهٔ Open WebUI (اختیاری) | SQLite داخلی Open WebUI | `webui/data` روی سیستم تو | کپی همان پوشه |
+| مدل TinyASR (ویس) | فایل مدل، نه دیتابیس | `voice/tinyasr/` | دانلود دوباره با اسکریپت؛ در گیت نیست |
+
+ساخت کاربر مدیر پنل بعد از بالا آمدن داکر (رمز را همان‌جا می‌پرسد و در هیچ فایلی ذخیره نمی‌شود):
+
+```powershell
+docker compose exec app php artisan legal:admin you@example.com
+```
+
+بعد با همان ایمیل و رمز وارد پنل شو. اگر کاربر از قبل هست، ایمیل دیگری بده.
+
 درگاه صوتی ایزابل اختیاری است: `docker compose --profile voice up --build` (پورت AudioSocket: ‏9092، پیش‌فرض با ارائه‌دهندهٔ mock).
 
 ## کانال‌ها روی لوکال در برابر سرور

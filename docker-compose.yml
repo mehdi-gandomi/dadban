@@ -20,6 +20,8 @@ x-dadban: &dadban
     DB_USERNAME: ${DB_USERNAME:-dadban}
     DB_PASSWORD: ${DB_PASSWORD:-dadban-local-only}
     QUEUE_CONNECTION: database
+    CACHE_STORE: database
+    SESSION_DRIVER: database
     BROADCAST_CONNECTION: reverb
     REVERB_HOST: 127.0.0.1
     REVERB_PORT: "8087"
