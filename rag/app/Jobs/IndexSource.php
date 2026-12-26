@@ -24,6 +24,7 @@ class IndexSource implements ShouldQueue
         $ready = $source->active && $bot->embedding_model;
         $source->revision = (string) Str::uuid();
         $source->index_state = $ready ? 'pending' : 'off';
+        $source->index_error = null;
         $source->save();
         DB::table('knowledge_chunks')->where('source_id', $source->id)->delete();
         if ($ready) {
@@ -64,15 +65,20 @@ class IndexSource implements ShouldQueue
                 foreach (array_chunk($records, 50) as $batch) {
                     DB::table('knowledge_chunks')->insert($batch);
                 }
-                LegalSource::where('revision', $this->revision)->update(['index_state' => 'ready']);
+                LegalSource::where('revision', $this->revision)->update(['index_state' => 'ready', 'index_error' => null]);
             });
-        } catch (\Throwable) {
-            $this->failed();
+        } catch (\Throwable $e) {
+            $this->failed($e);
         }
     }
 
-    public function failed(): void
+    public function failed(?\Throwable $e = null): void
     {
-        LegalSource::where('revision', $this->revision)->update(['index_state' => 'failed']);
+        $bot = LegalSetting::find(LegalSource::where('revision', $this->revision)->value('bot_id'));
+        $detail = $e ? $e->getMessage() : 'خطای نامشخص';
+        LegalSource::where('revision', $this->revision)->update([
+            'index_state' => 'failed',
+            'index_error' => 'به ارائه‌دهندهٔ embedding'.($bot?->embedding_provider ? ' ('.$bot->embedding_provider.' / '.$bot->embedding_model.')' : '').' وصل نشدم. جزئیات فنی: '.$detail.' — زمان: '.now()->toDateTimeString(),
+        ]);
     }
 }
