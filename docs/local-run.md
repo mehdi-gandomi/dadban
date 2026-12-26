@@ -41,14 +41,14 @@ docker compose up --build
 
 در حالت داکر، بردار هر قطعهٔ سند در جدول `knowledge_chunks` دیتابیس PostgreSQL و ستون `embedding` از نوع `vector` (pgvector) ذخیره می‌شود و جستجوی شباهت کسینوسی با عملگر `<=>` داخل خود دیتابیس انجام می‌شود. ستون بدون بعد ثابت است تا مدل‌های مختلف (bge-m3 با ۱۰۲۴ بعد و مدل‌های AvalAI با بعدهای دیگر) در یک جدول جا شوند؛ ردیف‌های هر مدل با ستون `profile` جدا می‌شوند و روی آن ایندکس هست. ایندکس تقریبی HNSW/IVFFlat در pgvector بعد ثابت می‌خواهد، پس فعلاً جستجو دقیق است و اول با ایندکس پروفایل محدود می‌شود؛ برای حجم خیلی زیاد، بعداً می‌شود برای یک مدل ثابت ایندکس HNSW ساخت.
 
-تعویض embedding بین Ollama (bge-m3) و AvalAI از پنل انجام می‌شود و سیستم منابع ربات را خودکار دوباره ایندکس می‌کند. دادهٔ قبلی SQLite داکر به PostgreSQL منتقل نمی‌شود و فایلش هم پاک نمی‌شود: هنگام بالا آمدن اپ، فایل `database.sqlite` داخل volume به نام پشتیبان `database.sqlite.bak-YYYYMMDD` تغییر نام می‌دهد تا بعداً بتوانی برگردی؛ منابع را در حالت pgvector دوباره اضافه/ایندکس کن (دادهٔ بدون داکر روی SQLite سر جایش می‌ماند).
+تعویض embedding بین Ollama (bge-m3) و AvalAI از پنل انجام می‌شود و سیستم منابع ربات را خودکار دوباره ایندکس می‌کند. دادهٔ قبلی SQLite داکر به PostgreSQL منتقل نمی‌شود و فایلش هم پاک نمی‌شود: هنگام بالا آمدن اپ، فایل `database.sqlite` داخل زیرپوشهٔ دادهٔ volume (`database/sqlite-data/`) به نام پشتیبان `database.sqlite.bak-YYYYMMDD` تغییر نام می‌دهد تا بعداً بتوانی برگردی؛ منابع را در حالت pgvector دوباره اضافه/ایندکس کن (دادهٔ بدون داکر روی SQLite سر جایش می‌ماند).
 
 ### برگشت به SQLite
 
-حالت SQLite حذف نشده است. برای برگشت در داکر: در `docker-compose.yml` مقدار `DB_CONNECTION` را `sqlite` کن (یا با فایل override)، بعد فایل پشتیبان را برگردان:
+حالت SQLite حذف نشده است. برای برگشت در داکر: در `docker-compose.yml` مقدار `DB_CONNECTION` را `sqlite` و `DB_DATABASE` را `/var/www/html/database/sqlite-data/database.sqlite` کن (یا با فایل override)، بعد فایل پشتیبان را برگردان:
 
 ```powershell
-docker compose run --rm app sh -c "mv database/database.sqlite.bak-YYYYMMDD database/database.sqlite"
+docker compose run --rm app sh -c "mv database/sqlite-data/database.sqlite.bak-YYYYMMDD database/sqlite-data/database.sqlite"
 docker compose up --build
 ```
 
@@ -68,7 +68,7 @@ docker compose exec db pg_dump -U dadban dadban > dadban-backup.sql
 | بردارهای embedding ‏(`knowledge_chunks.embedding`) | همان PostgreSQL + افزونهٔ pgvector | `dadban-pgdata` | همراه بکاپ بالا؛ یا ایندکس دوباره با تعویض مدل در پنل |
 | صف پاسخ‌گویی، کش، سشن | Redis (سرویس `redis`، در حالت داکر) | `dadban-redis` با AOF | دادهٔ گذراست و بکاپ جدا نمی‌خواهد؛ بدون داکر درایور database روی SQLite می‌ماند |
 | فایل‌های آپلودی، لاگ و بکاپ‌ها | فایل‌سیستم کانتینر اپ | `dadban-storage` | کپی volume یا پوشهٔ storage؛ برگشت با برگرداندن همان فایل‌ها |
-| فایل SQLite قبلی (حالت بدون داکر/برگشت) | SQLite | `dadban-db` با نام `database.sqlite.bak-YYYYMMDD` | بخش «برگشت به SQLite» پایین |
+| فایل SQLite قبلی (حالت بدون داکر/برگشت) | SQLite | `dadban-db` روی `database/sqlite-data/` با نام `database.sqlite.bak-YYYYMMDD` | بخش «برگشت به SQLite» پایین |
 | گراف و بردارهای LightRAG (اختیاری) | فایل‌های محلی LightRAG | `webui/lightrag/rag_storage` روی سیستم تو | کپی همان پوشه؛ حذفش یعنی ساخت دوبارهٔ گراف |
 | دادهٔ Open WebUI (اختیاری) | SQLite داخلی Open WebUI | `webui/data` روی سیستم تو | کپی همان پوشه |
 | مدل TinyASR (ویس) | فایل مدل، نه دیتابیس | `voice/tinyasr/` | دانلود دوباره با اسکریپت؛ در گیت نیست |
@@ -92,7 +92,26 @@ cd E:\projects\rag-ai
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 ```
 
-- `vendor` و `storage` و `database` روی volume نام‌دار می‌مانند تا bind mount آن‌ها را نپوشاند و داده پاک نشود؛ دیتابیس PostgreSQL و Redis هم volume ماندگار خودشان را دارند و با `docker compose down` پاک نمی‌شوند (فقط `down -v` داده را می‌برد، آن را نزن).
+- `vendor` و `storage` روی volume نام‌دار می‌مانند تا bind mount آن‌ها را نپوشاند و داده پاک نشود؛ اگر `composer.lock` عوض شود، entrypoint وابستگی‌ها را در همان volume دوباره نصب می‌کند. پوشهٔ `database` عمداً volume ندارد و از bind mount خوانده می‌شود تا مایگریشن‌های جدید (`database/migrations`) فوراً دیده شوند؛ فقط زیرپوشهٔ دادهٔ `database/sqlite-data` روی volume `dadban-db` است. دیتابیس PostgreSQL و Redis هم volume ماندگار خودشان را دارند و با `docker compose down` پاک نمی‌شوند (فقط `down -v` داده را می‌برد، آن را نزن).
+- اگر قبلاً با نسخهٔ قدیمی اجرا کرده‌ای و مایگریشن‌ها دیده نمی‌شوند (`migrate` می‌گوید Nothing to migrate ولی جدولی مثل `ai_services` نیست)، علت volume قدیمی روی کل `database/` بود. بعد از `git pull` فقط دوباره بالا بیاور؛ همان volume حالا روی `database/sqlite-data` سوار می‌شود و مایگریشن‌های bind mount دیده و اجرا می‌شوند و دادهٔ PostgreSQL در volume جدا (`dadban-pgdata`) دست نمی‌خورد:
+
+```powershell
+cd E:\projects\rag-ai
+git pull
+docker compose -f docker-compose.yml -f docker-compose.dev.yml down
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+```
+
+حذف volume قدیمی لازم نیست. اگر خواستی تمیزش کنی، اول فایل پشتیبان SQLite داخلش را نگه دار و بعد فقط همان را حذف کن؛ هرگز `down -v` نزن، چون `dadban-pgdata` و دادهٔ PostgreSQL را هم می‌برد:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.dev.yml down
+docker volume ls | Select-String dadban-db
+docker volume rm rag-ai_dadban-db
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+```
+
+نام دقیق volume را از خروجی `docker volume ls` بردار (پیشوند نام پروژه است).
 - تغییر کد PHP/Blade: ریبیلد نمی‌خواهد. بعد از تغییر جاب صف یا کد broadcast، سرویس مربوطه را ری‌استارت کن: `docker compose -f docker-compose.yml -f docker-compose.dev.yml restart queue reverb`.
 - تغییر JS/CSS: روی ویندوز در پوشه `rag` دستور `npm run build` یا برای توسعه زنده `npm run dev` را بزن؛ خروجی `public/build` از همان پوشه خوانده می‌شود.
 - ریبیلد فقط وقتی لازم است که `Dockerfile` یا `composer.json`/`composer.lock` یا افزونه‌های PHP عوض شوند: همان دستور بالا با `--build`.

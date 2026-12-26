@@ -63,6 +63,22 @@ test('pgadmin required password cannot break a normal compose up', function () {
         ->and($pgadmin)->toContain('PGADMIN_PASSWORD:?');
 });
 
+test('no volume hides database migrations from image or bind mount', function () {
+    $compose = file_get_contents(base_path('../docker-compose.yml'));
+    $devCompose = file_get_contents(base_path('../docker-compose.dev.yml'));
+    $entrypoint = file_get_contents(base_path('docker/entrypoint.sh'));
+
+    // A named volume over database/ froze migrations at the volume's age:
+    // new migration files existed on the host but not in the container, so
+    // migrate said "Nothing to migrate" while ai_services was missing.
+    // The SQLite volume mounts only on the data-only subdirectory.
+    expect($compose)->not->toContain('dadban-db:/var/www/html/database'."\n")
+        ->and($devCompose)->not->toContain('dadban-db:/var/www/html/database'."\n")
+        ->and($compose)->toContain('dadban-db:/var/www/html/database/sqlite-data')
+        ->and($devCompose)->toContain('./rag:/var/www/html')
+        ->and($entrypoint)->toContain('database/sqlite-data/database.sqlite');
+});
+
 test('dev services each get a private bootstrap cache tmpfs', function () {
     $devCompose = file_get_contents(base_path('../docker-compose.dev.yml'));
 
