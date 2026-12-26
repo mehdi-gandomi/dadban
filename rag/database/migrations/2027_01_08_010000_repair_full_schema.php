@@ -98,7 +98,7 @@ return new class extends Migration
     private function define(Blueprint $t, string $column, string $method): void
     {
         match ($method) {
-            'foreignId' => $t->unsignedBigInteger($column)->nullable()->index(),
+            'foreignId' => $t->unsignedBigInteger($column)->nullable(),
             'decimal' => $t->decimal($column, 14, 6)->nullable(),
             'boolean' => $t->boolean($column)->default(false),
             default => $t->{$method}($column)->nullable(),
