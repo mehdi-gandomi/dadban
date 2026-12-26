@@ -45,7 +45,7 @@ class AnswerChat implements ShouldQueue
             $botId = Consultation::whereKey($this->chatId)->value('bot_id');
             app(\App\Services\ErrorRecorder::class)->record('queue', $e, $botId ? (int) $botId : null, $this->chatId);
         }
-        $this->store(['body' => 'خطایی رخ داد، دوباره تلاش کنید.']);
+        $this->store(['body' => __('ui.answer_chat.s1')]);
     }
 
     private function store(array $answer): void

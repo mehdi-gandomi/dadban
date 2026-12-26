@@ -11,10 +11,10 @@ class ErrorRecorder {
             $detail = $error instanceof Throwable ? get_class($error).': '.$error->getMessage().' @ '.$error->getFile().':'.$error->getLine() : $error;
             ErrorLog::create([
                 'level' => 'error', 'area' => $area,
-                'message' => match ($area) {
-                    'embedding' => 'خطا در بردارسازی منبع', 'llm' => 'خطا در پاسخ مدل زبانی',
-                    'mcp' => 'خطا در ابزار MCP', 'queue' => 'خطا در کار پس‌زمینه',
-                    'widget' => 'خطا در ویجت چت', default => 'خطای سیستم',
+                'message' => ($context['message'] ?? null) ?: match ($area) {
+                    'embedding' => __('ui.error_recorder.s1'), 'llm' => __('ui.error_recorder.s2'),
+                    'mcp' => __('ui.error_recorder.s3'), 'queue' => __('ui.error_recorder.s4'),
+                    'widget' => __('ui.error_recorder.s5'), default => __('ui.error_recorder.s6'),
                 },
                 'detail' => $this->scrub($detail), 'bot_id' => $botId,
                 'consultation_id' => $consultationId,
@@ -24,8 +24,8 @@ class ErrorRecorder {
         }
     }
     private function scrub(string $text): string {
-        $text = preg_replace('/(Bearer\s+)[A-Za-z0-9._-]+/i', '$1[حذف شد]', $text);
-        $text = preg_replace('/\b(sk-[A-Za-z0-9_-]{8,}|[A-Za-z0-9_-]*api[_-]?key[A-Za-z0-9_-]*\s*[:=]\s*)\S+/i', '[حذف شد]', $text);
+        $text = preg_replace('/(Bearer\s+)[A-Za-z0-9._-]+/i', __('ui.error_recorder.s7'), $text);
+        $text = preg_replace('/\b(sk-[A-Za-z0-9_-]{8,}|[A-Za-z0-9_-]*api[_-]?key[A-Za-z0-9_-]*\s*[:=]\s*)\S+/i', __('ui.error_recorder.s8'), $text);
         return mb_substr($text, 0, 4000);
     }
 }

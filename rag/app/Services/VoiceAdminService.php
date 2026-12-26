@@ -17,9 +17,9 @@ class VoiceAdminService
 {
     /** Price per minute in Toman, from provider docs; TinyASR is local. */
     public const PROVIDERS = [
-        'tinyasr' => ['label' => 'TinyASR محلی (پیش‌فرض)', 'price_per_minute' => 0],
-        'vajlabs-sync' => ['label' => 'واج‌لبز شور Sync (shur-sync-stt)', 'price_per_minute' => 200],
-        'vajlabs-async' => ['label' => 'واج‌لبز ماهور Async (mahur-async-stt)', 'price_per_minute' => 833],
+        'tinyasr' => ['label' => __('ui.voice_admin_service.s1'), 'price_per_minute' => 0],
+        'vajlabs-sync' => ['label' => __('ui.voice_admin_service.s2'), 'price_per_minute' => 200],
+        'vajlabs-async' => ['label' => __('ui.voice_admin_service.s3'), 'price_per_minute' => 833],
     ];
 
     public function activeProvider(): string
@@ -76,7 +76,7 @@ class VoiceAdminService
     public function ttsStatus(): array
     {
         return [
-            'label' => 'TTS درگاه صوتی ایزابل (TTS_URL)',
+            'label' => __('ui.voice_admin_service.s4'),
             'configured' => (bool) env('TTS_URL'),
         ];
     }
@@ -85,11 +85,11 @@ class VoiceAdminService
     public function testConnection(string $provider): array
     {
         if (! isset(self::PROVIDERS[$provider])) {
-            return ['ok' => false, 'message' => 'ارائه‌دهنده ناشناخته', 'latency_ms' => 0];
+            return ['ok' => false, 'message' => __('ui.voice_admin_service.s5'), 'latency_ms' => 0];
         }
 
         if ($provider !== 'tinyasr' && (string) config('legal.stt.vajlabs_key', '') === '') {
-            return ['ok' => false, 'message' => 'کلید واج‌لبز در .env تنظیم نشده؛ تست زنده انجام نشد', 'latency_ms' => 0];
+            return ['ok' => false, 'message' => __('ui.voice_admin_service.s6'), 'latency_ms' => 0];
         }
 
         $start = microtime(true);
@@ -109,10 +109,10 @@ class VoiceAdminService
             $latency = (int) round((microtime(true) - $start) * 1000);
 
             return $response->successful()
-                ? ['ok' => true, 'message' => 'اتصال موفق', 'latency_ms' => $latency]
-                : ['ok' => false, 'message' => 'پاسخ خطا از ارائه‌دهنده ('.$response->status().')', 'latency_ms' => $latency];
+                ? ['ok' => true, 'message' => __('ui.voice_admin_service.s7'), 'latency_ms' => $latency]
+                : ['ok' => false, 'message' => __('ui.voice_admin_service.s8').$response->status().')', 'latency_ms' => $latency];
         } catch (Throwable) {
-            return ['ok' => false, 'message' => 'اتصال برقرار نشد', 'latency_ms' => (int) round((microtime(true) - $start) * 1000)];
+            return ['ok' => false, 'message' => __('ui.voice_admin_service.s9'), 'latency_ms' => (int) round((microtime(true) - $start) * 1000)];
         }
     }
 

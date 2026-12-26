@@ -136,7 +136,7 @@ class ChannelGateway
                 ['messaging_product' => 'whatsapp', 'to' => $externalId, 'type' => 'text', 'text' => ['body' => $text]])->throw(),
             'instagram' => Http::withToken($token)->timeout(10)->post('https://graph.facebook.com/v21.0/me/messages',
                 ['recipient' => ['id' => $externalId], 'message' => ['text' => $text]])->throw(),
-            'email' => \Illuminate\Support\Facades\Mail::raw($text, fn ($m) => $m->to($externalId)->subject('پاسخ پشتیبانی دادبان')),
+            'email' => \Illuminate\Support\Facades\Mail::raw($text, fn ($m) => $m->to($externalId)->subject(__('ui.channel_gateway.s1'))),
             default => throw new RuntimeException('Unknown channel'),
         };
     }

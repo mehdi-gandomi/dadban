@@ -75,11 +75,35 @@ class IndexSource implements ShouldQueue
     public function failed(?\Throwable $e = null): void
     {
         $bot = LegalSetting::find(LegalSource::where('revision', $this->revision)->value('bot_id'));
-        if ($e) { app(\App\Services\ErrorRecorder::class)->record('embedding', $e, $bot?->id, null, ['source_id' => $this->id]); }
-        $detail = $e ? $e->getMessage() : 'خطای نامشخص';
+        $message = $this->persianError($bot, $e);
+        if ($e) { app(\App\Services\ErrorRecorder::class)->record('embedding', $e, $bot?->id, null, ['source_id' => $this->id, 'message' => $message]); }
         LegalSource::where('revision', $this->revision)->update([
             'index_state' => 'failed',
-            'index_error' => 'به ارائه‌دهندهٔ embedding'.($bot?->embedding_provider ? ' ('.$bot->embedding_provider.' / '.$bot->embedding_model.')' : '').' وصل نشدم. جزئیات فنی: '.$detail.' — زمان: '.now()->toDateTimeString(),
+            'index_error' => $message,
         ]);
+    }
+
+    /** Clear Persian cause for the panel; raw detail stays after the label. */
+    private function persianError(?LegalSetting $bot, ?\Throwable $e): string
+    {
+        $service = $bot?->embeddingService?->name
+            ?: ['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => 'OpenAI-compatible', 'ollama' => __('ui.index_source.s1')][$bot?->embedding_provider ?? '']
+            ?? ($bot?->embedding_provider ?: __('ui.index_source.s2'));
+        $who = __('ui.index_source.s3').$service.($bot?->embedding_provider ? ' ('.$bot->embedding_provider.')' : '')
+            .($bot?->embedding_model ? __('ui.index_source.s4').$bot->embedding_model : '');
+        $detail = $e ? $e->getMessage() : __('ui.index_source.s5');
+        $status = $e instanceof \Illuminate\Http\Client\RequestException ? $e->response->status() : null;
+        $cause = match (true) {
+            $e instanceof \Illuminate\Http\Client\ConnectionException || str_contains($detail, 'cURL error 28') =>
+                __('ui.index_source.s6').\App\Services\ModelGateway::embeddingTimeout().__('ui.index_source.s7'),
+            in_array($status, [401, 403], true) => __('ui.index_source.s8'),
+            $status === 404 => __('ui.index_source.s9'),
+            $status === 429 => __('ui.index_source.s10'),
+            $status !== null && $status >= 500 => __('ui.index_source.s11'),
+            str_contains($detail, 'Missing key') => __('ui.index_source.s12'),
+            default => __('ui.index_source.s13'),
+        };
+
+        return $who.' '.$cause.__('ui.index_source.s14').$detail.__('ui.index_source.s15').now()->toDateTimeString();
     }
 }

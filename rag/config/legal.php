@@ -16,6 +16,15 @@ return [
         'email' => ['token' => env('SUPPORT_EMAIL_TOKEN'), 'webhook_secret' => env('EMAIL_WEBHOOK_SECRET')],
     ],
     'voice_key' => env('VOICE_GATEWAY_KEY'),
+    // Embedding calls can be slow on the provider side; 10s was too short
+    // and caused cURL error 28 timeouts. Panel setting
+    // (app_settings.embedding_timeout_seconds) overrides the timeout.
+    'embedding' => [
+        'timeout' => (int) env('EMBEDDING_TIMEOUT_S', 60),
+        'connect_timeout' => (int) env('EMBEDDING_CONNECT_TIMEOUT_S', 10),
+        'retries' => (int) env('EMBEDDING_RETRIES', 2),
+        'retry_backoff_ms' => (int) env('EMBEDDING_RETRY_BACKOFF_MS', 1000),
+    ],
     // MCP bearer tokens, server-side only; panel shows configured/not only.
     'mcp' => [
         'mcpfarsi_key' => env('MCP_FARSI_API_KEY'),

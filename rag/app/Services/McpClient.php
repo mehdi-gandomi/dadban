@@ -43,12 +43,12 @@ class McpClient
     public function testConnection(McpServer $server): array
     {
         if (! $server->url) {
-            return ['ok' => false, 'message' => 'فقط سرورهای MCP با آدرس HTTP فعلاً تست می‌شوند؛ دستور محلی (stdio) در فاز بعد.', 'tools' => []];
+            return ['ok' => false, 'message' => __('ui.mcp_client.s1'), 'tools' => []];
         }
         $started = microtime(true);
         try {
             if (! $this->keyConfigured($server)) {
-                return ['ok' => false, 'message' => 'کلید '.$this->keyName($server).' در rag/.env تنظیم نشده؛ تست انجام نشد.', 'tools' => []];
+                return ['ok' => false, 'message' => __('ui.mcp_client.s2').$this->keyName($server).__('ui.mcp_client.s3'), 'tools' => []];
             }
             $response = $this->request($server)
                 ->post($server->url, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list', 'params' => new \stdClass])
@@ -60,11 +60,11 @@ class McpClient
             $latency = (int) round((microtime(true) - $started) * 1000);
             $server->update(['tools' => $tools, 'last_tested_at' => now(), 'last_status' => 'ok']);
 
-            return ['ok' => true, 'message' => 'اتصال برقرار شد؛ '.count($tools)." ابزار پیدا شد ({$latency}ms).", 'tools' => $tools];
+            return ['ok' => true, 'message' => __('ui.mcp_client.s4').count($tools).__('ui.mcp_client.tools_found')." ({$latency}ms).", 'tools' => $tools];
         } catch (\Throwable $e) {
             $server->update(['last_tested_at' => now(), 'last_status' => 'error']);
 
-            return ['ok' => false, 'message' => 'اتصال ناموفق: '.$e->getMessage(), 'tools' => []];
+            return ['ok' => false, 'message' => __('ui.mcp_client.s5').$e->getMessage(), 'tools' => []];
         }
     }
 

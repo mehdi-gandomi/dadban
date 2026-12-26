@@ -45,11 +45,11 @@ class AnalyticsService
     public function autoTags(string $text): array
     {
         $rules = [
-            'سفارش' => '/سفارش|ارسال|تحویل/u',
-            'مرجوعی' => '/مرجوع|برگشت|تعویض/u',
-            'پرداخت' => '/پرداخت|قیمت|هزینه|فاکتور/u',
-            'حقوقی' => '/قانون|ماده|دادگاه|قرارداد/u',
-            'شکایت' => '/شکایت|ناراضی/u',
+            __('ui.analytics_service.s1') => '/سفارش|ارسال|تحویل/u',
+            __('ui.analytics_service.s2') => '/مرجوع|برگشت|تعویض/u',
+            __('ui.analytics_service.s3') => '/پرداخت|قیمت|هزینه|فاکتور/u',
+            __('ui.analytics_service.s4') => '/قانون|ماده|دادگاه|قرارداد/u',
+            __('ui.analytics_service.s5') => '/شکایت|ناراضی/u',
         ];
         $tags = [];
         foreach ($rules as $tag => $pattern) {
@@ -58,21 +58,21 @@ class AnalyticsService
             }
         }
 
-        return $tags ?: ['عمومی'];
+        return $tags ?: [__('ui.analytics_service.s6')];
     }
 
     public function weeklyReportText(int $organizationId): string
     {
         $r = $this->report($organizationId, 7);
         $lines = [
-            'گزارش هفتگی دادبان',
-            'گفتگوها: '.$r['total_conversations'],
-            'نرخ حل خودکار: '.round($r['auto_resolution_rate'] * 100).'٪',
-            'هزینهٔ هر حل: '.($r['cost_per_resolution'] ?? '—'),
-            'رضایت مشتری: '.($r['csat_average'] ?? '—'),
+            __('ui.analytics_service.s7'),
+            __('ui.analytics_service.s8').$r['total_conversations'],
+            __('ui.analytics_service.s9').round($r['auto_resolution_rate'] * 100).__('ui.analytics_service.s10'),
+            __('ui.analytics_service.s11').($r['cost_per_resolution'] ?? '—'),
+            __('ui.analytics_service.s12').($r['csat_average'] ?? '—'),
         ];
         foreach ($r['knowledge_gaps'] as $gap) {
-            $lines[] = 'شکاف دانش: '.$gap['topic'].' ('.$gap['count'].')';
+            $lines[] = __('ui.analytics_service.s13').$gap['topic'].' ('.$gap['count'].')';
         }
 
         return implode("\n", $lines);

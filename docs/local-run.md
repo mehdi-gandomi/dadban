@@ -249,3 +249,9 @@ select vector_dims(embedding) as dims, count(*) from knowledge_chunks group by d
 select id, source_id, excerpt, embedding <=> (select embedding from knowledge_chunks order by id limit 1) as distance
 from knowledge_chunks order by distance limit 5;
 ```
+
+
+## بردارسازی و زبان رابط کاربری
+
+- مهلت پاسخ سرویس بردارسازی پیش‌فرض ۶۰ ثانیه است (`EMBEDDING_TIMEOUT_S` در `rag/.env`) و در پنل، «منابع دانش» ← بخش بردارسازی، قابل تغییر است؛ خطای شبکه خودکار با مکث دوباره تلاش می‌شود. دکمه «تلاش مجدد بردارسازی» روی هر منبع خطادار و «تلاش مجدد همه منابع خطادار» بالای جدول منابع است.
+- همه متن‌های رابط کاربری در `rag/lang/fa/ui.php` هستند و پیش‌فرض `APP_LOCALE=fa` و RTL است. ساختار `rag/lang/en/ui.php` با همان کلیدها آماده است؛ ترجمه انگلیسی بعداً در همان فایل اضافه می‌شود.

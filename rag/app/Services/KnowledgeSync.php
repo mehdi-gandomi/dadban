@@ -19,7 +19,7 @@ class KnowledgeSync
         $host = parse_url($url, PHP_URL_HOST);
         if (parse_url($url, PHP_URL_SCHEME) !== 'https' || ! $host
             || filter_var($host, FILTER_VALIDATE_IP) && ! filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-            throw new RuntimeException('فقط پیوند عمومی با https قابل گرفتن است؛ آدرس داخلی یا http پذیرفته نمی‌شود.');
+            throw new RuntimeException(__('ui.knowledge_sync.s1'));
         }
         $response = Http::timeout(15)->connectTimeout(5)->withOptions(['allow_redirects' => false])->get($url)->throw();
         $body = $response->body();
@@ -42,7 +42,7 @@ class KnowledgeSync
         $main = preg_replace('#<script.*?</script>|<style.*?</style>|<nav.*?</nav>|<header.*?</header>|<footer.*?</footer>#s', ' ', $main);
         $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($main), ENT_QUOTES, 'UTF-8')));
         if (mb_strlen($text) < 50) {
-            throw new RuntimeException('متن قابل استفاده‌ای از این صفحه استخراج نشد؛ شاید صفحه با جاوااسکریپت ساخته می‌شود یا نیاز به ورود دارد.');
+            throw new RuntimeException(__('ui.knowledge_sync.s2'));
         }
 
         return ['title' => $title !== '' ? mb_substr($title, 0, 200) : $url, 'body' => $text];

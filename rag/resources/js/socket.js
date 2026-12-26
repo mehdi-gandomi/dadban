@@ -22,13 +22,13 @@ async function connect() {
         }
     });
     client.connection.bind('state_change', ({current})=>{
-        if (current !== 'connected') status('در حال اتصال مجدد…');
+        if (current !== 'connected') status(window.chatConfig.strings.reconnecting);
     });
     const subscription = client.subscribe(channel);
-    subscription.bind('pusher:subscription_succeeded',()=>{status('متصل');sync()});
-    subscription.bind('pusher:subscription_error',()=>status('خطای دسترسی به چت زنده'));
+    subscription.bind('pusher:subscription_succeeded',()=>{status(window.chatConfig.strings.connected);sync()});
+    subscription.bind('pusher:subscription_error',()=>status(window.chatConfig.strings.access_error));
     subscription.bind('chat.updated',update);
     subscription.bind('chat.delta',window.chatHandlers.delta);
     window.addEventListener('pageshow',e=>{if(e.persisted)sync()});
 }
-connect().catch(()=>window.chatHandlers.status('اتصال زنده در دسترس نیست'));
+connect().catch(()=>window.chatHandlers.status(window.chatConfig.strings.unavailable));
