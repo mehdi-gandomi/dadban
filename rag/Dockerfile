@@ -1,11 +1,21 @@
 # Dadban (Laravel 13 / PHP 8.4) - local & server image
-# glibc (not alpine/musl): package-lock.json was generated on Windows and
-# lacks the optional @rolldown/binding-linux-x64-musl native binding, which
-# broke `npm run build` on alpine. The glibc binding resolves correctly.
+# Assets: glibc Node (not alpine/musl). package-lock.json was generated on
+# Windows; npm ci there skips rolldown's optional native bindings for other
+# platforms (known npm optional-dependencies bug), so `vite build` failed
+# with "Cannot find module @rolldown/binding-linux-x64-gnu" even with
+# --include=optional. Fix: after npm ci, explicitly install the Linux
+# binding at exactly the rolldown version recorded in the lockfile.
 FROM node:22-bookworm-slim AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --include=optional
+RUN npm ci --include=optional \
+    && ROLLDOWN_VERSION=$(node -p "require('./package-lock.json').packages['node_modules/rolldown'].version") \
+    && case "$(uname -m)" in \
+         x86_64) BINDING=@rolldown/binding-linux-x64-gnu ;; \
+         aarch64|arm64) BINDING=@rolldown/binding-linux-arm64-gnu ;; \
+         *) echo "Unsupported arch: $(uname -m)" && exit 1 ;; \
+       esac \
+    && npm install --no-save --include=optional "$BINDING@$ROLLDOWN_VERSION"
 COPY . .
 RUN npm run build
 
