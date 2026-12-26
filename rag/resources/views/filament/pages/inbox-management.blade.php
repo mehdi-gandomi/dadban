@@ -18,8 +18,20 @@
 <div class="space-y-2">
 @foreach($this->messages() as $msg)
 <div class="dadban-message dadban-md"><strong>{{ ['user' => __('ui.desk.s1'), 'human' => __('ui.desk.supporter'), 'bot' => __('ui.desk.s2'), 'system' => __('ui.desk.s3')][$msg->role] ?? $msg->role }}:</strong>@if($msg->role==='user') {{ $msg->body }}@else {!! \App\Services\MarkdownRenderer::render($msg->body) !!}@endif</div>
+@if($msg->role==='bot')
+<div class="dadban-actions"><button type="button" wire:click="inspectMessage({{ $msg->id }})">{{ __('ui.muchat.retrieved') }}</button>
+<button type="button" wire:click="startImprove({{ $msg->id }})">{{ __('ui.muchat.improve') }}</button></div>
+@if($inspectId === $msg->id)
+<div class="dadban-card">@foreach($this->inspectedRefs() as $ref)<div class="dadban-chunk"><strong>{{ $ref['title'] ?? __('ui.muchat.chunk') }}</strong><div>{{ $ref['text'] ?? '' }}</div></div>@endforeach</div>
+@endif
+@endif
 @endforeach
 </div>
+@if($improveAnswer !== '')
+<div class="dadban-card"><label>{{ __('ui.muchat.improve_q') }}<textarea wire:model="improveQuestion" class="dadban-input" rows="2"></textarea></label>
+<label>{{ __('ui.muchat.improve_a') }}<textarea wire:model="improveAnswer" class="dadban-input" rows="4"></textarea></label>
+<button type="button" class="dadban-btn" wire:click="saveImprove">{{ __('ui.muchat.save_improve') }}</button></div>
+@endif
 <div>
 <label>{{ __('ui.desk.s58') }}<textarea wire:model="replyText" rows="3" class="dadban-input" style="width:100%"></textarea></label>
 <div class="dadban-actions">
