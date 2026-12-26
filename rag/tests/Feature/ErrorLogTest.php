@@ -38,3 +38,29 @@ test('ai service key is encrypted, hidden and rotatable', function () {
     $service->update(['api_key' => null]);
     expect($service->fresh()->api_key)->toBeNull();
 });
+
+test('long persian embedding error message is recorded, not lost to varchar overflow', function () {
+    $long = str_repeat('خطا در بردارسازی منبع با سرویس AvalAI و مدل embedding؛ علت محتمل شبکه یا اعتبار است. ', 20);
+    expect(mb_strlen($long))->toBeGreaterThan(255);
+    app(ErrorRecorder::class)->record('embedding', new RuntimeException(str_repeat('cURL error 28 timeout ', 40)), null, null, ['source_id' => 1, 'message' => $long]);
+    $log = ErrorLog::first();
+    expect($log)->not->toBeNull()
+        ->and($log->area)->toBe('embedding')
+        ->and(mb_strlen($log->message))->toBeGreaterThan(255)
+        ->and($log->context['source_id'])->toBe(1);
+});
+
+test('widen migration is idempotent and message column becomes text', function () {
+    $migration = require database_path('migrations/2027_01_10_010000_widen_error_message_columns.php');
+    $migration->up();
+    $migration->up();
+    expect(\Illuminate\Support\Facades\Schema::getColumnType('error_logs', 'message'))->toBe('text');
+});
+
+test('error recorder falls back to a minimal row when full insert fails', function () {
+    // A bot_id that violates the foreign key makes the full insert fail;
+    // the fallback minimal row must still land in the panel log.
+    app(ErrorRecorder::class)->record('queue', new RuntimeException('boom'), 999999, null, ['message' => 'خطای صف']);
+    $log = ErrorLog::first();
+    expect($log)->not->toBeNull()->and($log->area)->toBe('queue')->and($log->detail)->toContain('boom');
+});

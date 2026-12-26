@@ -36,6 +36,13 @@ class AppServiceProvider extends ServiceProvider
         };
         \Illuminate\Support\Facades\Queue::before(fn ($e) => $record('running', $e));
         \Illuminate\Support\Facades\Queue::after(fn ($e) => $record('done', $e));
-        \Illuminate\Support\Facades\Queue::failing(fn ($e) => $record('failed', $e));
+        \Illuminate\Support\Facades\Queue::failing(function ($e) use ($record) {
+            $record('failed', $e);
+            // Every queue failure lands in the panel error log too (IndexSource
+            // already records its own embedding error, so skip the duplicate).
+            if (isset($e->exception) && ! str_contains($e->job->resolveName(), 'IndexSource')) {
+                app(\App\Services\ErrorRecorder::class)->record('queue', $e->exception, null, null, ['job' => $e->job->resolveName()]);
+            }
+        });
     }
 }
