@@ -26,7 +26,7 @@ const mark=chat+'-'+data.messages.at(-1)?.id;
 if(mark===last)return;last=mark;greet();
 for(const m of data.messages){
 const a=node('article',(m.role==='human'?'پشتیبان • ':'')+m.body,box);a.className=m.role;
-(m.refs||[]).forEach((r,i)=>{const d=node('details','',a);node('summary','['+(i+1)+'] '+r.title,d);node('p',r.text,d);const link=node('a','مشاهدهٔ منبع ↗',d);link.href=r.url;link.target='_blank';link.rel='noopener noreferrer'})
+(m.refs||[]).forEach((r,i)=>{const d=node('details','',a);node('summary','منبع ['+(i+1)+']: '+r.title+(r.source?' — '+r.source:''),d);node('p',r.text,d);if(r.url){const link=node('a','مشاهدهٔ منبع ↗',d);link.href=r.url;link.target='_blank';link.rel='noopener noreferrer'}})
 }
 const end=box.lastElementChild;
 box.scrollTop=end.offsetHeight>box.clientHeight-30?end.offsetTop-box.offsetTop-10:box.scrollHeight

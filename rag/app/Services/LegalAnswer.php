@@ -31,7 +31,12 @@ class LegalAnswer
         $emit ??= static function (string $delta) {};
         $intent = $this->intent($q);
         if ($intent === 'greeting') {
-            return ['body' => 'سلام! من ربات پاسخگوی '.$settings->name.' هستم. سؤالتان را بپرسید تا بر اساس منابع پاسخ بدهم.', 'refs' => []];
+            $body = 'سلام! من ربات پاسخگوی '.$settings->name.' هستم. سؤالتان را بپرسید تا بر اساس منابع پاسخ بدهم.';
+            foreach (preg_split('/(?<=\s)/u', $body) as $word) {
+                $emit($word);
+            }
+
+            return ['body' => $body, 'refs' => []];
         }
         if ($intent === 'about') {
             return ['body' => 'من ربات پاسخگوی '.$settings->name.' هستم؛ بر اساس منابع و اسنادی که برایم ثبت شده به سؤال‌ها پاسخ می‌دهم و منبع هر پاسخ را نشان می‌دهم. اگر پاسخ را در منابع پیدا نکنم، حدس نمی‌زنم و می‌توانم شما را به پشتیبان انسانی وصل کنم. سؤالتان را بپرسید.', 'refs' => []];
@@ -86,6 +91,11 @@ class LegalAnswer
             $warning .= "پاسخ مستند مدل دریافت نشد. متن بازیابی‌شده را ببینید.\n";
         }
 
-        return ['body' => $warning."نزدیک‌ترین نتیجهٔ جست‌وجو [1]\n".$refs[0]['title']."\n".$refs[0]['text'], 'refs' => $refs];
+        $body = $warning.'بر اساس منبع «'.$refs[0]['title'].'» [1]: '.$refs[0]['text'];
+        foreach (preg_split('/(?<=\s)/u', $body) as $word) {
+            $emit($word);
+        }
+
+        return ['body' => $body, 'refs' => $refs];
     }
 }
