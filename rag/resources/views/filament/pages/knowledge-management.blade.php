@@ -66,6 +66,9 @@
                     <td>{{ ['pending' => 'در صف آموزش', 'chunking' => 'در حال قطعه‌بندی', 'embedding' => 'در حال embed', 'done' => 'تمام شد', 'ready' => 'آماده برای پاسخ‌گویی', 'off' => 'خاموش (مدل embedding ندارد)', 'error' => 'خطا', 'failed' => 'خطا؛ ایندکس دوباره بزن'][$source->index_state] ?? $source->index_state }}
                         <div style="background:#e5e7eb;border-radius:999px;height:8px;margin-top:6px;min-width:120px"><div style="background:#059669;border-radius:999px;height:8px;width:{{ $source->progress }}%"></div></div>
                         <small>{{ $source->progress }}٪ · قطعه آماده: {{ number_format($source->chunk_count) }} از حدود {{ number_format($source->total_chunks) }}</small>
+                        @if ($source->index_state === 'failed' && $source->index_error)
+                            <details><summary>جزئیات فنی خطای اتصال</summary><p dir="auto">{{ $source->index_error }}</p><p>قدم بعدی: کلید و مدل embedding ربات را در «مدیریت LLM» تست کن، بعد «ایندکس دوباره» بزن.</p></details>
+                        @endif
                         @if ($source->synced_at) <br><small>آخرین همگام‌سازی: {{ $source->synced_at }}</small>@endif</td>
                     <td dir="ltr">{{ number_format($source->chunk_count) }}</td>
                     <td class="dadban-actions">
