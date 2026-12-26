@@ -27,11 +27,18 @@ class SourcesRelationManager extends RelationManager {
         ]);
     }
     public function table(Table $table): Table {
-        return $table->columns([
+        return $table->poll('3s')->columns([
             TextColumn::make('title')->label(__('ui.legal_settings_relation_managers_sources_relation_manager.s1'))->searchable()->wrap(),
             TextColumn::make('index_state')->label(__('ui.legal_settings_relation_managers_sources_relation_manager.s5'))->badge()
                 ->formatStateUsing(fn (?string $state) => ['pending' => __('ui.legal_settings_relation_managers_sources_relation_manager.s6'), 'chunking' => __('ui.legal_settings_relation_managers_sources_relation_manager.s7'), 'embedding' => __('ui.legal_settings_relation_managers_sources_relation_manager.s8'), 'ready' => __('ui.legal_settings_relation_managers_sources_relation_manager.s9'), 'off' => __('ui.legal_settings_relation_managers_sources_relation_manager.s10'), 'failed' => __('ui.legal_settings_relation_managers_sources_relation_manager.s11')][$state] ?? $state)
                 ->color(fn (?string $state) => match ($state) { 'ready' => 'success', 'failed' => 'danger', 'pending', 'chunking', 'embedding' => 'warning', default => 'gray' }),
+            TextColumn::make('index_progress')->label(__('ui.legal_settings_relation_managers_sources_relation_manager.s23'))->html()
+                ->state(function (LegalSource $record): string {
+                    $progress = $record->indexProgress();
+                    $color = $record->index_state === 'failed' ? '#dc2626' : '#059669';
+                    return '<div style="min-width:140px"><div style="background:#e5e7eb;border-radius:999px;height:8px"><div style="background:'.$color.';border-radius:999px;height:8px;width:'.$progress.'%"></div></div>'
+                        .'<small>'.$progress.__('ui.knowledge_management.s76').' '.number_format($record->readyChunkCount()).' '.__('ui.knowledge_management.s77').' '.number_format($record->totalChunkEstimate()).'</small></div>';
+                }),
             TextColumn::make('index_error')->label(__('ui.legal_settings_relation_managers_sources_relation_manager.s12'))->wrap()->placeholder('—')->toggleable(),
             IconColumn::make('active')->label(__('ui.legal_settings_relation_managers_sources_relation_manager.s4'))->boolean(),
             TextColumn::make('updated_at')->label(__('ui.legal_settings_relation_managers_sources_relation_manager.s13'))->dateTime(),

@@ -58,7 +58,23 @@ class ModelGateway
                 continue;
             }
 
-            return $response->throw();
+            if ($response->failed()) {
+                $safe = $body;
+                if (isset($safe['input'])) {
+                    $inputs = is_array($safe['input']) ? $safe['input'] : [$safe['input']];
+                    $safe['input'] = ['count' => count($inputs), 'lengths' => array_map(fn ($t) => mb_strlen((string) $t), $inputs)];
+                }
+                if (isset($safe['messages'])) {
+                    $safe['messages'] = ['count' => count($safe['messages'])];
+                }
+                throw new RuntimeException(
+                    'HTTP '.$response->status().' from provider='.$provider.' path='.$path
+                    .' model='.($body['model'] ?? '-')
+                    .' request='.json_encode($safe, JSON_UNESCAPED_UNICODE)
+                    .' response_body='.$response->body()
+                );
+            }
+            return $response;
         }
     }
 

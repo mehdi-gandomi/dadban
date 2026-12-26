@@ -69,7 +69,10 @@ class LegalSettingResource extends Resource
                 $serviceId = $get(str_replace('_provider', '_service_id', $providerField) === $providerField ? 'chat_service_id' : str_replace('_provider', '_service_id', $providerField));
                 $service = ($serviceId && $get($providerField) === 'custom') ? \App\Models\AiService::find($serviceId) : null;
                 $result = $service ? app(LlmAdminService::class)->modelsForService($service) : app(LlmAdminService::class)->models((string) ($get($providerField) ?: 'avalai'));
-                $options = collect($result['models'])->mapWithKeys(fn (string $id) => [$id => str_contains(strtolower($id), 'embed') ? $id.' (embedding)' : $id])->all();
+                $isEmbeddingField = $field === 'embedding_model';
+                $models = collect($result['models'])->filter(fn (string $id) => LlmAdminService::isEmbeddingModel($id) === $isEmbeddingField);
+                if ($models->isEmpty()) { $models = collect($result['models']); }
+                $options = $models->mapWithKeys(fn (string $id) => [$id => LlmAdminService::isEmbeddingModel($id) ? $id.' (embedding)' : $id])->all();
                 $current = $get($field);
                 if (is_string($current) && $current !== '' && ! isset($options[$current])) {
                     $options = [$current => $current] + $options;
@@ -77,10 +80,12 @@ class LegalSettingResource extends Resource
 
                 return $options;
             })
-            ->helperText(function (Get $get) use ($providerField, $help): string {
+            ->helperText(function (Get $get) use ($field, $providerField, $help): string {
                 $result = app(LlmAdminService::class)->models((string) ($get($providerField) ?: 'avalai'));
-
-                return $result['ok'] ? $help.' ('.$result['message'].')' : $help.' '.$result['message'].($result['detail'] ? __('ui.legal_settings_legal_setting_resource.s21').$result['detail'] : '');
+                $current = (string) ($get($field) ?? '');
+                $warning = ($field === 'embedding_model' && $current !== '' && ! LlmAdminService::isEmbeddingModel($current))
+                    ? ' '.__('ui.legal_settings_legal_setting_resource.s32') : '';
+                return ($result['ok'] ? $help.' ('.$result['message'].')' : $help.' '.$result['message'].($result['detail'] ? __('ui.legal_settings_legal_setting_resource.s21').$result['detail'] : '')).$warning;
             })
             ->createOptionForm([TextInput::make('name')->label(__('ui.legal_settings_legal_setting_resource.s22'))->required()->maxLength(120)])
             ->createOptionUsing(fn (array $data): string => trim((string) $data['name']));
