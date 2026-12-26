@@ -161,7 +161,7 @@ test('usage report aggregates by bot provider model and channel', function () {
     $recorder->record($bot, 'embedding', 'ollama', 'bge-m3', 0, 0, 200, 0);
     $recorder->record($bot, 'voice', 'vajlabs', 'shur-sync-stt', 0, 0, 0, 200);
     $page = Livewire::test(\App\Filament\Pages\UsageReport::class)->call('setDays', 7);
-    expect($page->instance()->getTotals()['calls'])->toBe(3)
+    expect((int) $page->instance()->getTotals()['calls'])->toBe(3)
         ->and($page->instance()->getBreakdown())->toHaveCount(3)
         ->and($page->instance()->getRecent())->toHaveCount(3)
         ->and($page->instance()->priceConfigured('avalai'))->toBeFalse();
