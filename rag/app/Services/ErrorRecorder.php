@@ -26,6 +26,7 @@ class ErrorRecorder {
             'consultation_id' => $consultationId !== null ? mb_substr($consultationId, 0, 255) : null,
             'context' => $context ? json_decode($this->scrub(json_encode($context, JSON_UNESCAPED_UNICODE) ?: '{}'), true) : null,
         ];
+        try { Log::error('[dadban] '.$row['area'].': '.$row['message'].' | '.$row['detail']); } catch (Throwable) {}
         try {
             if (! Schema::hasTable('error_logs')) { throw new \RuntimeException('error_logs table missing'); }
             ErrorLog::create($row);

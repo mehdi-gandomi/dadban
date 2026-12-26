@@ -64,3 +64,10 @@ test('error recorder falls back to a minimal row when full insert fails', functi
     $log = ErrorLog::first();
     expect($log)->not->toBeNull()->and($log->area)->toBe('queue')->and($log->detail)->toContain('boom');
 });
+
+
+test('default log channel is daily and timezone is Tehran', function () {
+    expect(config('logging.default'))->toBe('daily')
+        ->and(config('app.timezone'))->toBe('Asia/Tehran')
+        ->and(config('logging.channels.daily.driver'))->toBe('daily');
+});
