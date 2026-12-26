@@ -124,9 +124,18 @@ class LlmAdminService
         finally { config(['legal.providers.'.$service->type => $original]); }
     }
 
+    /** Known AvalAI/OpenAI-compatible embedding model ids (docs.avalai.ir). */
+    public const KNOWN_EMBEDDING_MODELS = [
+        'text-embedding-3-small', 'text-embedding-3-large', 'text-embedding-ada-002',
+        'text-embedding-v3', 'text-embedding-v4', 'nvidia_nim.bge-m3', 'bge-m3',
+        'cohere-embed-v5-pro', 'cohere-embed-v5-fast', 'tongyi-embedding-vision-plus',
+        'tongyi-embedding-vision-flash',
+    ];
+
     public static function isEmbeddingModel(string $id): bool
     {
-        return (bool) preg_match('/embed|bge-|bge_|\/bge|e5-|gte-|nomic|mxbai|jina|voyage|cohere-embed|tongyi/i', $id);
+        return in_array(strtolower($id), self::KNOWN_EMBEDDING_MODELS, true)
+            || (bool) preg_match('/embed|bge[-_.]|e5-|gte-|nomic|mxbai|jina|voyage|tongyi|gemini.*embedding/i', $id);
     }
 
     /** Usage and cost grouped by provider/model for the panel. */
