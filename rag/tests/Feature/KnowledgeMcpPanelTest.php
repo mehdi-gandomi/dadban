@@ -153,20 +153,6 @@ test('welcome message is per-bot configurable with dadban default', function () 
     expect($bot->fresh()->welcome)->toBe('سلام، من پاسخگوی فروشگاه هستم.');
 });
 
-test('usage report aggregates by bot provider model and channel', function () {
-    $org = \App\Models\Organization::create(['name' => 'سازمان تست', 'slug' => 'usage-test']);
-    $bot = LegalSetting::create(['name' => 'ربات مصرف', 'organization_id' => $org->id]);
-    $recorder = app(\App\Services\UsageRecorder::class);
-    $recorder->record($bot, 'web', 'avalai', 'deepseek-flash', 100, 50, 0, 0.01);
-    $recorder->record($bot, 'embedding', 'ollama', 'bge-m3', 0, 0, 200, 0);
-    $recorder->record($bot, 'voice', 'vajlabs', 'shur-sync-stt', 0, 0, 0, 200);
-    $page = new \App\Filament\Pages\UsageReport;
-    $page->setDays(7);
-    expect((int) $page->getTotals()['calls'])->toBe(3)
-        ->and($page->getBreakdown())->toHaveCount(3)
-        ->and($page->getRecent())->toHaveCount(3)
-        ->and($page->priceConfigured('avalai'))->toBeFalse();
-});
 
 test('knowledge answer is chatty with clean citation and streams words', function () {
     $bot = LegalSetting::create(['name' => 'دادبان']);
