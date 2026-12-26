@@ -75,7 +75,7 @@ class LegalAnswer
                 } catch (\Throwable) {
                 }
             } catch (Throwable $e) {
-                app(ErrorRecorder::class)->record('mcp', $e, $settings->id);
+                app(ErrorRecorder::class)->record('mcp', $e, $settings->id));
                 $warning = "ارتباط با دادرس برقرار نشد. فقط منابع داخلی بررسی شدند.\n";
             }
         }
