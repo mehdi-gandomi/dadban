@@ -1,7 +1,9 @@
 <?php
 namespace App\Filament\Pages;
 use App\Models\Consultation;
+use App\Models\LegalMessage;
 use App\Models\LegalSetting;
+use App\Models\LegalSource;
 use App\Services\ChatSocket;
 use BackedEnum;
 use Filament\Notifications\Notification;
@@ -22,6 +24,9 @@ class InboxManagement extends Page
     public ?string $chatId = null;
     public string $search = '';
     public string $replyText = '';
+    public ?int $inspectId = null;
+    public string $improveQuestion = '';
+    public string $improveAnswer = '';
 
     public function mount(): void
     {
@@ -109,6 +114,33 @@ class InboxManagement extends Page
         });
         ChatSocket::publish($updated, $id - 1);
         Notification::make()->title(__('ui.nav.inbox_sent'))->success()->send();
+    }
+
+
+    public function inspectMessage(int $id): void { $this->inspectId = $this->inspectId === $id ? null : $id; }
+
+    public function inspectedRefs(): array
+    {
+        if (! $this->inspectId) { return []; }
+        $message = LegalMessage::find($this->inspectId);
+        return is_array($message?->refs) ? $message->refs : [];
+    }
+
+    public function startImprove(int $id): void
+    {
+        $message = LegalMessage::find($id);
+        $previous = LegalMessage::where('consultation_id', $message?->consultation_id)->where('id', '<', $id)->where('role', 'user')->latest('id')->first();
+        $this->improveQuestion = $previous?->body ?? '';
+        $this->improveAnswer = $message?->body ?? '';
+    }
+
+    public function saveImprove(): void
+    {
+        \Illuminate\Support\Facades\Validator::make(['improveQuestion'=>$this->improveQuestion,'improveAnswer'=>$this->improveAnswer], ['improveQuestion' => 'required|string|max:2000', 'improveAnswer' => 'required|string|max:10000'])->validate();
+        LegalSource::create(['bot_id' => $this->botId, 'title' => mb_substr($this->improveQuestion, 0, 180),
+            'body' => $this->improveQuestion."\n".$this->improveAnswer, 'url' => '', 'active' => true, 'source_type' => 'qa']);
+        $this->improveQuestion = $this->improveAnswer = '';
+        Notification::make()->title(__('ui.muchat.improve_done'))->success()->send();
     }
 
     public static function getNavigationGroup(): ?string { return __('ui.muchat.group_bot'); }

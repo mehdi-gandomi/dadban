@@ -3,7 +3,15 @@
         <p><strong>{{ __('ui.knowledge_management.s46') }}</strong> {{ __('ui.knowledge_management.s47') }}</p>
         <p>{{ __('ui.knowledge_management.s48') }}</p>
 
-        <div class="dadban-card space-y-4">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px">
+@foreach(['file'=>'src_file','link'=>'src_website','text'=>'src_text'] as $m=>$label)
+<button type="button" class="dadban-card" wire:click="setMode('{{ $m }}')"><strong>{{ __('ui.muchat.'.$label) }}</strong></button>
+@endforeach
+<div class="dadban-card"><strong>{{ __('ui.muchat.src_qa') }}</strong></div>
+<div class="dadban-card"><strong>{{ __('ui.muchat.src_wordpress') }}</strong></div>
+<div class="dadban-card"><strong>{{ __('ui.muchat.src_api') }}</strong></div>
+</div>
+<div class="dadban-card space-y-4">
             <label>{{ __('ui.knowledge_management.s1') }}
                 <select wire:model.live="botId" class="dadban-input">
                     @foreach ($this->getBots() as $bot)
