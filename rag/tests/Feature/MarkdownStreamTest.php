@@ -3,7 +3,10 @@
 use App\Models\LegalSetting;
 use App\Services\MarkdownRenderer;
 use App\Services\ModelGateway;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+
+uses(RefreshDatabase::class);
 
 test('markdown renders headings lists bold code tables and links safely', function () {
     $html = MarkdownRenderer::render("# تیتر\n\n- **مهم** و `کد`\n\n| الف | ب |\n|---|---|\n| ۱ | ۲ |\n\n[لینک](https://example.com)");
