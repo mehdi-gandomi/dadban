@@ -41,6 +41,7 @@ return new class extends Migration
         'invoices' => ['organization_id' => 'foreignId', 'plan' => 'string', 'amount' => 'decimal', 'status' => 'string', 'period_start' => 'timestamp', 'period_end' => 'timestamp'],
         'app_settings' => ['key' => 'string', 'value' => 'string'],
         'mcp_servers' => ['bot_id' => 'foreignId', 'name' => 'string', 'url' => 'text', 'command' => 'text', 'enabled' => 'boolean', 'tools' => 'json', 'last_tested_at' => 'timestamp', 'last_status' => 'string'],
+        'job_events' => ['job' => 'string', 'queue' => 'string', 'status' => 'string', 'attempts' => 'unsignedInteger', 'error' => 'text'],
         'error_logs' => ['level' => 'string', 'area' => 'string', 'message' => 'string', 'detail' => 'text', 'bot_id' => 'foreignId', 'consultation_id' => 'string', 'context' => 'json'],
     ];
 
