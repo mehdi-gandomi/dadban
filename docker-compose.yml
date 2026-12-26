@@ -20,6 +20,10 @@ x-dadban: &dadban
   # `artisan serve --no-reload` (see rag/docker/entrypoint.sh).
   environment:
     APP_URL: http://localhost:8077
+    APP_TIMEZONE: Asia/Tehran
+    TZ: Asia/Tehran
+    LOG_CHANNEL: daily
+    LOG_DAILY_DAYS: "14"
     DB_CONNECTION: pgsql
     DB_HOST: db
     DB_PORT: "5432"

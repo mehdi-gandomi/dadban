@@ -61,6 +61,7 @@ class ErrorLogManagement extends Page {
         if (! $time) {
             return '—';
         }
+        $time = $time->copy()->setTimezone(config('app.timezone', 'Asia/Tehran'));
         [$jy, $jm, $jd] = self::gregorianToJalali((int) $time->format('Y'), (int) $time->format('n'), (int) $time->format('j'));
         $text = sprintf('%04d/%02d/%02d - %s', $jy, $jm, $jd, $time->format('H:i:s'));
 
