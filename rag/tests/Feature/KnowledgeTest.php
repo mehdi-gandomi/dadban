@@ -44,7 +44,7 @@ test('external engines support streaming and blocking without local knowledge', 
     $result = app(LegalAnswer::class)->answer('پرسش', true, $bot, function ($text) use (&$chunks) {
         $chunks[] = $text;
     });
-    expect($result['body'])->toBe('سلام')->and($chunks)->toBe($stream ? ['سلام'] : []);
+    expect($result['body'])->toBe('سلام')->and($chunks)->toBe(['سلام']); // blocking answers are emitted word by word as typing fallback
     Http::assertSent(fn ($r) => $dify ? $r['response_mode'] === ($stream ? 'streaming' : 'blocking') : $r['stream'] === $stream && $r['model'] === 'hoghooghi');
 })->with([['openwebui', true], ['openwebui', false], ['dify', true], ['dify', false]]);
 test('no credential goes to a remote cleartext endpoint', function () {
