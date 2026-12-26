@@ -121,3 +121,13 @@ test('adding a new source indexes only itself and keeps previous chunks', functi
     Queue::assertPushed(\App\Jobs\IndexSource::class, 1);
     Queue::assertPushed(\App\Jobs\IndexSource::class, fn ($job) => $job->id === $new->id);
 });
+
+test('knowledge page bot test answers from sources with refs', function () {
+    $bot = LegalSetting::create(['name' => 'ربات تست پاسخ']);
+    LegalSource::create(['bot_id' => $bot->id, 'title' => 'فسخ قرارداد', 'url' => '', 'active' => true,
+        'body' => 'شرایط فسخ قرارداد شامل خیار شرط و تخلف از شرط است و باید در مهلت مقرر اعمال شود.']);
+    Livewire::test(KnowledgeManagement::class)
+        ->set('botId', $bot->id)->set('testQuestion', 'شرایط فسخ قرارداد چیست؟')
+        ->call('askBot')->assertHasNoErrors()
+        ->assertSet('testResult.refs.0.title', 'فسخ قرارداد');
+});

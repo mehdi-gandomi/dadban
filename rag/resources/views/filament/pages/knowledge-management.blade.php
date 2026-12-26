@@ -63,7 +63,10 @@
                     <td>{{ $source->title }}@if ($source->url) <br><small dir="ltr">{{ $source->url }}</small>@endif</td>
                     <td>{{ ['text' => 'متن', 'web' => 'پیوند', 'pdf' => 'PDF', 'docx' => 'Word', 'xlsx' => 'Excel', 'txt' => 'متن فایل', 'md' => 'Markdown', 'csv' => 'CSV'][$source->source_type] ?? ($source->source_type ?: '—') }}</td>
                     <td>{{ $source->active ? 'بله' : 'نه' }}</td>
-                    <td>{{ ['pending' => 'در صف آموزش', 'chunking' => 'در حال قطعه‌بندی', 'embedding' => 'در حال embed', 'done' => 'تمام شد', 'ready' => 'آماده برای پاسخ‌گویی', 'off' => 'خاموش (مدل embedding ندارد)', 'error' => 'خطا', 'failed' => 'خطا؛ ایندکس دوباره بزن'][$source->index_state] ?? $source->index_state }}@if ($source->synced_at) <br><small>آخرین همگام‌سازی: {{ $source->synced_at }}</small>@endif</td>
+                    <td>{{ ['pending' => 'در صف آموزش', 'chunking' => 'در حال قطعه‌بندی', 'embedding' => 'در حال embed', 'done' => 'تمام شد', 'ready' => 'آماده برای پاسخ‌گویی', 'off' => 'خاموش (مدل embedding ندارد)', 'error' => 'خطا', 'failed' => 'خطا؛ ایندکس دوباره بزن'][$source->index_state] ?? $source->index_state }}
+                        <div style="background:#e5e7eb;border-radius:999px;height:8px;margin-top:6px;min-width:120px"><div style="background:#059669;border-radius:999px;height:8px;width:{{ $source->progress }}%"></div></div>
+                        <small>{{ $source->progress }}٪ · قطعه آماده: {{ number_format($source->chunk_count) }} از حدود {{ number_format($source->total_chunks) }}</small>
+                        @if ($source->synced_at) <br><small>آخرین همگام‌سازی: {{ $source->synced_at }}</small>@endif</td>
                     <td dir="ltr">{{ number_format($source->chunk_count) }}</td>
                     <td class="dadban-actions">
                         <button type="button" wire:click="showChunks({{ $source->id }})">قطعه‌ها</button>
@@ -87,5 +90,26 @@
             @endforelse
             </tbody>
         </table>
+
+        <form wire:submit="askBot" class="dadban-card space-y-4">
+            <h3>تست ربات</h3>
+            <p>همین‌جا از ربات انتخاب‌شده سؤال بپرس؛ لازم نیست به لندینگ سایت بروی. پاسخ و قطعه‌های بازیابی‌شده از منابع را می‌بینی. اگر منبع هنوز «آماده» نشده، اول صبر کن آموزشش تمام شود.</p>
+            <label>سؤال
+                <input type="text" wire:model="testQuestion" class="dadban-input" placeholder="مثلاً شرایط فسخ قرارداد چیست؟">
+            </label>
+            @error('testQuestion') <p class="dadban-error">{{ $message }}</p> @enderror
+            <button type="submit" class="dadban-btn" wire:loading.attr="disabled">بپرس</button>
+            <span wire:loading wire:target="askBot">در حال جستجو و پاسخ…</span>
+            @if ($testResult)
+                <div>
+                    <p style="white-space:pre-wrap">{{ $testResult['body'] }}</p>
+                    @forelse ($testResult['refs'] as $i => $ref)
+                        <p class="dadban-chunk">[{{ $i + 1 }}] {{ $ref['title'] }}<br>{{ $ref['text'] }}</p>
+                    @empty
+                        <p>قطعه‌ای از منابع بازیابی نشد.</p>
+                    @endforelse
+                </div>
+            @endif
+        </form>
     </div>
 </x-filament-panels::page>

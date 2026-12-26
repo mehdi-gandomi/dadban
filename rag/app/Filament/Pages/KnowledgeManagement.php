@@ -7,6 +7,7 @@ use App\Models\LegalSetting;
 use App\Models\LegalSource;
 use App\Services\DocumentExtractor;
 use App\Services\KnowledgeSync;
+use App\Services\LegalAnswer;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +42,10 @@ class KnowledgeManagement extends Page
 
     public bool $active = true;
 
+    public string $testQuestion = '';
+
+    public ?array $testResult = null;
+
     public function mount(): void
     {
         $requested = (int) request('bot');
@@ -60,7 +65,17 @@ class KnowledgeManagement extends Page
         $counts = DB::table('knowledge_chunks')->selectRaw('source_id, count(*) as c')->groupBy('source_id')->pluck('c', 'source_id');
 
         return LegalSource::where('bot_id', $this->botId)->latest('updated_at')->get()
-            ->each(fn ($source) => $source->chunk_count = (int) ($counts[$source->id] ?? 0));
+            ->each(function ($source) use ($counts) {
+                $source->chunk_count = (int) ($counts[$source->id] ?? 0);
+                $source->total_chunks = max(1, (int) ceil(mb_strlen($source->body) / 1050));
+                $source->progress = match ($source->index_state) {
+                    'ready' => 100,
+                    'embedding' => 70,
+                    'chunking' => 35,
+                    'pending' => 10,
+                    default => 0,
+                };
+            });
     }
 
     public function getChunks(): array
@@ -166,6 +181,14 @@ class KnowledgeManagement extends Page
         } catch (\Throwable $e) {
             Notification::make()->title('همگام‌سازی ناموفق بود: '.$e->getMessage())->danger()->send();
         }
+    }
+
+    public function askBot(): void
+    {
+        $this->validate(['botId' => 'required|exists:legal_settings,id', 'testQuestion' => 'required|string|max:500'],
+            [], ['botId' => 'ربات', 'testQuestion' => 'سؤال']);
+        $bot = LegalSetting::findOrFail($this->botId);
+        $this->testResult = app(LegalAnswer::class)->answer($this->testQuestion, true, $bot, null, 'panel-test');
     }
 
     public function reindex(int $id): void
