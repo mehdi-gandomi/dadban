@@ -1,8 +1,8 @@
 <x-filament-panels::page>
-    <div dir="rtl" class="space-y-6">
+    <div dir="rtl" class="dadban-rtl space-y-6">
         <p>کلیدها فقط در <code>rag/.env</code> هستند و اینجا نمایش داده نمی‌شوند؛ فقط وضعیت تنظیم‌شدن دیده می‌شود. مدل هر ربات و مدل embedding از بخش ربات‌ها انتخاب می‌شود.</p>
 
-        <table class="w-full text-sm">
+        <table class="dadban-table">
             <thead><tr><th>ارائه‌دهنده</th><th>آدرس</th><th>وضعیت کلید</th></tr></thead>
             <tbody>
             @foreach ($this->getProviders() as $provider)
@@ -16,7 +16,7 @@
         </table>
 
         <h2 class="font-bold">مصرف و هزینه ۳۰ روز اخیر به تفکیک مدل</h2>
-        <table class="w-full text-sm">
+        <table class="dadban-table">
             <thead><tr><th>ارائه‌دهنده</th><th>مدل</th><th>فراخوانی</th><th>توکن ورودی</th><th>توکن خروجی</th><th>هزینه</th></tr></thead>
             <tbody>
             @forelse ($this->getUsage() as $row)

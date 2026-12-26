@@ -1,8 +1,8 @@
 <x-filament-panels::page>
-    <div dir="rtl" class="space-y-6">
+    <div dir="rtl" class="dadban-rtl space-y-6">
         <p>کلیدها فقط در <code>rag/.env</code> هستند و اینجا نمایش داده نمی‌شوند؛ فقط وضعیت تنظیم‌شدن دیده می‌شود. ارائه‌دهندهٔ فعال از همین صفحه انتخاب می‌شود و <code>STT_PROVIDER</code> در .env نقش fallback دارد. TinyASR محلی و رایگان است؛ واج‌لبز به‌ازای هر دقیقه هزینه دارد.</p>
 
-        <table class="w-full text-sm">
+        <table class="dadban-table">
             <thead><tr><th>ارائه‌دهندهٔ STT</th><th>آدرس</th><th>وضعیت کلید/آدرس</th><th>هزینه هر دقیقه</th><th>فعال</th></tr></thead>
             <tbody>
             @foreach ($this->getProviders() as $provider)
@@ -25,7 +25,7 @@
         </table>
 
         <h2 class="font-bold">مصرف ویس ۳۰ روز اخیر به تفکیک ارائه‌دهنده</h2>
-        <table class="w-full text-sm">
+        <table class="dadban-table">
             <thead><tr><th>ارائه‌دهنده</th><th>مدل</th><th>فراخوانی</th><th>هزینه (تومان)</th></tr></thead>
             <tbody>
             @forelse ($this->getUsage() as $row)

@@ -7,6 +7,8 @@ use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
+use Filament\View\PanelsRenderHook;
+use Illuminate\Support\Facades\Blade;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -24,7 +26,24 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->login()->brandName('دادبان')->font(null)
+            ->login()->brandName('دادبان')
+            ->renderHook(PanelsRenderHook::HEAD_END, fn () => Blade::render(<<<'HTML'
+                <style>
+                @font-face{font-family:Vazirmatn;src:url('/fonts/vazir.woff2') format('woff2');font-display:swap}
+                html{direction:rtl} body,.fi-body{font-family:Vazirmatn,Tahoma,sans-serif}
+                .dadban-rtl{text-align:right;line-height:1.9}
+                .dadban-table{width:100%;border-collapse:collapse;font-size:14px;background:rgba(127,127,127,.06);border-radius:12px;overflow:hidden}
+                .dadban-table th,.dadban-table td{padding:10px 14px;text-align:right;border-bottom:1px solid rgba(127,127,127,.25);vertical-align:top;word-break:break-word}
+                .dadban-table td[dir=ltr],.dadban-table th[dir=ltr]{text-align:left;direction:ltr;unicode-bidi:isolate}
+                .dadban-card{border:1px solid rgba(127,127,127,.3);border-radius:14px;padding:18px;display:grid;gap:14px}
+                .dadban-card label{display:grid;gap:6px;font-size:14px}
+                .dadban-input{width:100%;border:1px solid rgba(127,127,127,.45);border-radius:10px;padding:9px 12px;background:transparent;color:inherit}
+                .dadban-btn{background:#059669;color:#fff;border:0;border-radius:10px;padding:10px 22px;font-weight:700;cursor:pointer;justify-self:start}
+                .dadban-actions{white-space:nowrap}.dadban-actions button{border:1px solid rgba(127,127,127,.45);background:transparent;color:inherit;border-radius:8px;padding:5px 10px;margin-inline-end:6px;cursor:pointer}
+                .dadban-error{color:#f87171}.dadban-chunk{border-inline-start:3px solid #059669;padding:6px 12px;margin:8px 0;white-space:pre-wrap}
+                code{direction:ltr;unicode-bidi:isolate}
+                </style>
+                HTML))
             ->colors([
                 'primary' => Color::Emerald,
             ])

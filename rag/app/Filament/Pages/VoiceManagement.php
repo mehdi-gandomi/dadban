@@ -11,6 +11,8 @@ class VoiceManagement extends Page
 {
     protected static ?string $navigationLabel = 'مدیریت ویس';
 
+    protected static ?int $navigationSort = 3;
+
     protected static ?string $title = 'مدیریت ویس و تبدیل صدا به متن';
 
     protected string $view = 'filament.pages.voice-management';
