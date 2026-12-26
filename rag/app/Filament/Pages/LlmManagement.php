@@ -4,11 +4,15 @@ namespace App\Filament\Pages;
 
 use App\Services\LlmAdminService;
 use Filament\Actions\Action;
+use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
 
 class LlmManagement extends Page
 {
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCpuChip;
+
     protected static ?string $navigationLabel = 'مدیریت LLM';
 
     protected static ?int $navigationSort = 2;

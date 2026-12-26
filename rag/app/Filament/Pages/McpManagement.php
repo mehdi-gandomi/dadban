@@ -5,11 +5,15 @@ namespace App\Filament\Pages;
 use App\Models\LegalSetting;
 use App\Models\McpServer;
 use App\Services\McpClient;
+use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
 
 class McpManagement extends Page
 {
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedServerStack;
+
     protected static ?string $navigationLabel = 'سرورهای MCP';
 
     protected static ?string $title = 'سرورهای MCP و ابزارهای ربات';
