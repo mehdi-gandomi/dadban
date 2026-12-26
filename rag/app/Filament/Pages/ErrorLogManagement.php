@@ -89,4 +89,6 @@ class ErrorLogManagement extends Page {
 
         return [$jy, 7 + intdiv($days, 30), 1 + ($days % 30)];
     }
+
+    public static function getNavigationGroup(): ?string { return __('ui.muchat.group_system'); }
 }

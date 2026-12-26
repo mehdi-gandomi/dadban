@@ -119,4 +119,6 @@ class LegalSettingResource extends Resource
             'edit' => EditLegalSetting::route('/{record}/edit'),
         ];
     }
+
+    public static function getNavigationGroup(): ?string { return __('ui.muchat.group_bot'); }
 }

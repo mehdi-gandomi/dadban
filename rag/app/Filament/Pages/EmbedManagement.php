@@ -41,4 +41,6 @@ class EmbedManagement extends Page
     {
         return '<script async src="'.url('/embed/'.$this->botId.'/widget.js').'"></script>';
     }
+
+    public static function getNavigationGroup(): ?string { return __('ui.muchat.group_publish'); }
 }
