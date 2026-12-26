@@ -48,6 +48,6 @@ class ErrorRecorder {
     private function scrub(string $text): string {
         $text = preg_replace('/(Bearer\s+)[A-Za-z0-9._-]+/i', __('ui.error_recorder.s7'), $text);
         $text = preg_replace('/\b(sk-[A-Za-z0-9_-]{8,}|[A-Za-z0-9_-]*api[_-]?key[A-Za-z0-9_-]*\s*[:=]\s*)\S+/i', __('ui.error_recorder.s8'), $text);
-        return mb_substr($text, 0, 4000);
+        return mb_substr($text, 0, 50000);
     }
 }

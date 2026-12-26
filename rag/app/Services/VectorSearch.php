@@ -17,7 +17,36 @@ class VectorSearch
 
     public function embed(LegalSetting $bot, array $texts): array
     {
-        $response = $this->api->request($bot->embedding_provider, '/embeddings', ['model' => $bot->embedding_model, 'input' => $texts], false, $bot->embeddingService);
+        $texts = array_values(array_map(fn ($t) => trim((string) $t) !== '' ? (string) $t : ' ', $texts));
+        try {
+            return $this->embedOnce($bot, $texts);
+        } catch (RuntimeException $e) {
+            // AvalAI/OpenAI-compatible providers return 400 when a batch or a
+            // single input exceeds the model limit (some embedding models cap
+            // input at 1024 tokens): split the batch, then the text itself.
+            if (! str_contains($e->getMessage(), 'HTTP 400')) {
+                throw $e;
+            }
+            if (count($texts) > 1) {
+                $half = (int) ceil(count($texts) / 2);
+                return array_merge($this->embed($bot, array_slice($texts, 0, $half)), $this->embed($bot, array_slice($texts, $half)));
+            }
+            $text = $texts[0];
+            if (mb_strlen($text) > 200) {
+                $mid = (int) (mb_strlen($text) / 2);
+                $parts = $this->embed($bot, [mb_substr($text, 0, $mid), mb_substr($text, $mid)]);
+                $avg = [];
+                foreach ($parts[0] as $i => $v) { $avg[$i] = ($v + $parts[1][$i]) / 2; }
+                $norm = sqrt(array_sum(array_map(fn ($n) => $n * $n, $avg))) ?: 1;
+                return [array_map(fn ($n) => $n / $norm, $avg)];
+            }
+            throw $e;
+        }
+    }
+
+    private function embedOnce(LegalSetting $bot, array $texts): array
+    {
+        $response = $this->api->request($bot->embedding_provider, '/embeddings', ['model' => $bot->embedding_model, 'input' => $texts, 'encoding_format' => 'float'], false, $bot->embeddingService);
         $rows = $response->json('data');
         try {
             $tokens = (int) ($response->json('usage.total_tokens') ?? $response->json('usage.prompt_tokens') ?? 0);

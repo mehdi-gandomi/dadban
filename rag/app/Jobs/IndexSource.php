@@ -43,15 +43,15 @@ class IndexSource implements ShouldQueue
         try {
             $chunks = [];
             $text = $source->body;
-            for ($i = 0,$len = mb_strlen($text); $i < $len; $i += 1050) {
-                $chunks[] = mb_substr($text, $i, 1200);
-                if ($i + 1200 >= $len) {
+            for ($i = 0,$len = mb_strlen($text); $i < $len; $i += 700) {
+                $chunks[] = mb_substr($text, $i, 800);
+                if ($i + 800 >= $len) {
                     break;
                 }
             }
             $records = [];
             LegalSource::where('revision', $this->revision)->whereKey($this->id)->update(['index_state' => 'embedding']);
-            foreach (array_chunk($chunks, 32) as $batch) {
+            foreach (array_chunk($chunks, 8) as $batch) {
                 $embeddings = $vectors->embed($bot, array_map(fn ($part) => $source->title."\n".$part, $batch));
                 foreach ($batch as $n => $part) {
                     $records[] = ['source_id' => $source->id, 'profile' => $vectors->profile($bot), 'excerpt' => $part, 'embedding' => json_encode($embeddings[$n])];
@@ -92,11 +92,12 @@ class IndexSource implements ShouldQueue
         $who = __('ui.index_source.s3').$service.($bot?->embedding_provider ? ' ('.$bot->embedding_provider.')' : '')
             .($bot?->embedding_model ? __('ui.index_source.s4').$bot->embedding_model : '');
         $detail = $e ? $e->getMessage() : __('ui.index_source.s5');
-        $status = $e instanceof \Illuminate\Http\Client\RequestException ? $e->response->status() : null;
+        $status = $e instanceof \Illuminate\Http\Client\RequestException ? $e->response->status() : (preg_match('/HTTP (\d{3})/', $detail, $m) ? (int) $m[1] : null);
         $cause = match (true) {
             $e instanceof \Illuminate\Http\Client\ConnectionException || str_contains($detail, 'cURL error 28') =>
                 __('ui.index_source.s6').\App\Services\ModelGateway::embeddingTimeout().__('ui.index_source.s7'),
             in_array($status, [401, 403], true) => __('ui.index_source.s8'),
+            $status === 400 => __('ui.index_source.s16'),
             $status === 404 => __('ui.index_source.s9'),
             $status === 429 => __('ui.index_source.s10'),
             $status !== null && $status >= 500 => __('ui.index_source.s11'),

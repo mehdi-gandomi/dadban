@@ -124,6 +124,11 @@ class LlmAdminService
         finally { config(['legal.providers.'.$service->type => $original]); }
     }
 
+    public static function isEmbeddingModel(string $id): bool
+    {
+        return (bool) preg_match('/embed|bge-|bge_|\/bge|e5-|gte-|nomic|mxbai|jina|voyage|cohere-embed|tongyi/i', $id);
+    }
+
     /** Usage and cost grouped by provider/model for the panel. */
     public function usageByModel(int $days = 30): array
     {
