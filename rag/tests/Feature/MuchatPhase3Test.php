@@ -17,6 +17,7 @@ test('chunk inspector shows retrieved refs and improve answer saves qa source', 
     $answer = $chat->messages()->create(['role' => 'bot', 'body' => 'یک هفته',
         'refs' => [['title' => 'ماده ۳', 'text' => 'تخلیه ظرف یک هفته انجام می‌شود.']]]);
     Livewire::test(InboxManagement::class)
+        ->set('botId', $bot->id)
         ->call('selectChat', $chat->id)
         ->call('inspectMessage', $answer->id)
         ->assertSee('تخلیه ظرف یک هفته')
