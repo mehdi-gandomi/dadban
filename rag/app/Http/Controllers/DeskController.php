@@ -33,21 +33,18 @@ class DeskController extends Controller
         abort_unless($this->visibleBots($r)->whereKey($bot->id)->exists(), 404);
     }
 
+    /** Old Blade workspace is gone: every tab redirects to its Filament page. */
     public function index(Request $r)
     {
-        if ($r->query('tab') === 'sources') { return redirect('/admin/knowledge-management?bot='.$r->integer('bot', 1)); }
-        if ($r->query('tab') === 'settings') { return redirect('/admin/legal-settings/'.$r->integer('bot', 1).'/edit'); }
-        $bots = $this->visibleBots($r)->get();
-        $bot = $bots->find($r->integer('bot', 1)) ?? abort(404);
-        $sources = LegalSource::where('bot_id', $bot->id)->latest('updated_at')->get();
-        $threads = Consultation::where('bot_id', $bot->id)->when($r->query('q'), fn ($q, $term) => $q->where(fn ($w) => $w->where('title', 'like', "%$term%")->orWhereHas('messages', fn ($m) => $m->where('body', 'like', "%$term%"))))->when($r->query('status'), fn ($q, $s) => $q->where('status', $s))->orderByRaw("case when state='waiting' then 0 when state='human' then 1 else 2 end")->latest('updated_at')->paginate(20)->withQueryString();
-        $chat = $r->query('chat') ? Consultation::where('bot_id', $bot->id)->findOrFail($r->query('chat')) : null;
-        $messages = $chat?->messages()->get();
-        if ($r->expectsJson()) {
-            return ['threads' => $threads->getCollection()->map->only(['id', 'title', 'state']), 'messages' => $messages, 'state' => $chat?->state];
-        }
+        $bot = $r->integer('bot', 1);
+        $chat = $r->query('chat') ? '&chat='.$r->query('chat') : '';
 
-        return view('desk', compact('bots', 'bot', 'sources', 'threads', 'chat', 'messages'));
+        return redirect(match ($r->query('tab', 'settings')) {
+            'sources' => '/admin/knowledge-management?bot='.$bot,
+            'inbox' => '/admin/inbox-management?bot='.$bot.$chat,
+            'embed' => '/admin/embed-management?bot='.$bot,
+            default => '/admin/legal-settings/'.$bot.'/edit',
+        });
     }
 
     public function create(Request $r)
@@ -56,7 +53,7 @@ class DeskController extends Controller
         $bot = LegalSetting::create($r->validate(['name' => 'required|string|max:60']) + ['dadras' => false, 'welcome' => __('ui.desk_controller.s1'), 'organization_id' => $org->id]);
         AuditLog::record('bot.created', $org->id, $bot);
 
-        return redirect('/admin/workspace?bot='.$bot->id);
+        return redirect('/admin/legal-settings/'.$bot->id.'/edit');
     }
 
     public function settings(Request $r, LegalSetting $bot)

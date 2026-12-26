@@ -17,10 +17,11 @@ function deskAdmin(): User
 test('only administrators manage bots and their individual sources', function () {
     $this->get('/admin/legal-settings')->assertRedirect('/admin/login');
     $this->actingAs(User::factory()->create())->get('/admin/legal-settings')->assertForbidden();
-    $this->actingAs(deskAdmin())->post('/admin/bots', ['name' => 'فروشگاه'])->assertRedirect('/admin/workspace?bot=2');
-    foreach (['inbox', 'embed'] as $page) {
-        $this->get('/admin/workspace?bot=2&tab='.$page)->assertOk()->assertSee('فروشگاه');
-    }
+    $this->actingAs(deskAdmin())->post('/admin/bots', ['name' => 'فروشگاه'])->assertRedirect('/admin/legal-settings/2/edit');
+    $this->get('/admin/workspace?bot=2&tab=inbox')->assertRedirect('/admin/inbox-management?bot=2');
+    $this->get('/admin/workspace?bot=2&tab=embed')->assertRedirect('/admin/embed-management?bot=2');
+    $this->get('/admin/inbox-management?bot=2')->assertOk()->assertSee('فروشگاه');
+    $this->get('/admin/embed-management?bot=2')->assertOk()->assertSee('فروشگاه');
     $this->get('/admin/workspace?bot=2&tab=sources')->assertRedirect('/admin/knowledge-management?bot=2');
     $this->get('/admin/workspace?bot=2&tab=settings')->assertRedirect('/admin/legal-settings/2/edit');
     $this->post('/admin/2/sources', ['title' => 'ارسال', 'body' => 'ارسال رایگان', 'url' => 'https://example.org', 'active' => 1])->assertRedirect();
@@ -54,7 +55,7 @@ test('handoff invalidates late answers and isolates visitors', function () {
         return true;
     });
     $this->actingAs(deskAdmin())->post('/admin/desk/'.$id, ['text' => 'سلام'])->assertRedirect();
-    $this->get('/admin/workspace?tab=inbox&chat='.$id)->assertOk()->assertSee('سلام');
+    $this->get('/admin/inbox-management?bot=1&chat='.$id)->assertOk()->assertSee('سلام');
     $this->getJson($url)->assertJsonPath('messages.3.role', 'human')->assertJsonCount(4, 'messages');
     $this->withToken(str_repeat('c', 64))->getJson($url)->assertJsonCount(0, 'messages');
     $this->postJson($url, ['chat' => $id, 'text' => 'تست', 'external' => false])->assertNotFound();

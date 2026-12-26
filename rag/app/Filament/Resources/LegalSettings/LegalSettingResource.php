@@ -48,13 +48,14 @@ class LegalSettingResource extends Resource
                 ->visible(fn (Get $get): bool => $get('provider') === 'custom')
                 ->helperText(__('ui.legal_settings_legal_setting_resource.s7')),
             self::modelSelect('model', 'provider', __('ui.legal_settings_legal_setting_resource.s10'), __('ui.legal_settings_legal_setting_resource.s11')),
-            Textarea::make('instructions')->label(__('ui.legal_settings_legal_setting_resource.s12'))->maxLength(3000)->columnSpanFull(),
+            Textarea::make('instructions')->label(__('ui.legal_settings_legal_setting_resource.s12'))->helperText(__('ui.legal_settings_legal_setting_resource.s33'))->placeholder(__('ui.legal_settings_legal_setting_resource.s34'))->rows(4)->maxLength(3000)->columnSpanFull(),
             Toggle::make('stream')->label(__('ui.legal_settings_legal_setting_resource.s13'))->default(false),
             Select::make('embedding_provider')->options(['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => __('ui.bot.custom_service'), 'ollama' => __('ui.legal_settings_legal_setting_resource.s8')])->label(__('ui.legal_settings_legal_setting_resource.s15'))->default('avalai')->required()->live()
                 ->afterStateUpdated(fn (Set $set, $state) => $state === 'custom' ? null : $set('embedding_service_id', null)),
             Select::make('embedding_service_id')->label(__('ui.legal_settings_legal_setting_resource.s14'))->options(fn () => \App\Models\AiService::where('enabled', true)->pluck('name', 'id'))->searchable()->live()
                 ->visible(fn (Get $get): bool => $get('embedding_provider') === 'custom'),
             self::modelSelect('embedding_model', 'embedding_provider', __('ui.legal_settings_legal_setting_resource.s16'), __('ui.legal_settings_legal_setting_resource.s17')),
+            Textarea::make('origins')->label(__('ui.desk.s39'))->helperText(__('ui.desk.s40'))->placeholder('https://example.com')->rows(2)->maxLength(2000)->columnSpanFull(),
             Toggle::make('enabled')->label(__('ui.legal_settings_legal_setting_resource.s18'))->default(true),
             Toggle::make('dadras')->label(__('ui.legal_settings_legal_setting_resource.s19'))->default(false),
         ]);
@@ -100,7 +101,8 @@ class LegalSettingResource extends Resource
             IconColumn::make('enabled')->label(__('ui.legal_settings_legal_setting_resource.s18'))->boolean(),
         ])->recordActions([
             EditAction::make()->label(__('ui.legal_settings_legal_setting_resource.s27')),
-            ...collect(['inbox' => __('ui.legal_settings_legal_setting_resource.s28'), 'settings' => __('ui.legal_settings_legal_setting_resource.s29'), 'embed' => __('ui.legal_settings_legal_setting_resource.s30')])->map(fn ($label, $tab) => Action::make($tab)->label($label)->url(fn (LegalSetting $record) => url('/admin/workspace').'?bot='.$record->id.'&tab='.$tab))->values()->all(),
+            Action::make('inbox')->label(__('ui.legal_settings_legal_setting_resource.s28'))->url(fn (LegalSetting $record) => url('/admin/inbox-management').'?bot='.$record->id),
+            Action::make('embed')->label(__('ui.legal_settings_legal_setting_resource.s30'))->url(fn (LegalSetting $record) => url('/admin/embed-management').'?bot='.$record->id),
             Action::make('sources')->label(__('ui.legal_settings_legal_setting_resource.s31'))->url(fn (LegalSetting $record) => url('/admin/knowledge-management').'?bot='.$record->id),
         ]);
     }

@@ -12,7 +12,7 @@ test('errors are recorded for the panel with secrets scrubbed', function () {
 });
 test('workspace sources tab goes straight to Filament knowledge management', function () {
     $controller = file_get_contents(app_path('Http/Controllers/DeskController.php'));
-    expect($controller)->toContain("redirect('/admin/knowledge-management?bot='");
+    expect($controller)->toContain("'/admin/knowledge-management?bot='");
 });
 
 test('index_error column exists after migrations', function () {
