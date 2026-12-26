@@ -35,6 +35,7 @@ class DeskController extends Controller
 
     public function index(Request $r)
     {
+        if ($r->query('tab') === 'sources') { return redirect('/admin/knowledge-management?bot='.$r->integer('bot', 1)); }
         $bots = $this->visibleBots($r)->get();
         $bot = $bots->find($r->integer('bot', 1)) ?? abort(404);
         $sources = LegalSource::where('bot_id', $bot->id)->latest('updated_at')->get();

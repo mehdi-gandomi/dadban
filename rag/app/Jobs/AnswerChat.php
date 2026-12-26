@@ -41,7 +41,11 @@ class AnswerChat implements ShouldQueue
 
     public function failed(?\Throwable $e): void
     {
-        $this->store(['body' => 'پاسخ‌گویی موقتاً در دسترس نیست. دوباره تلاش کنید یا پشتیبان را انتخاب کنید.']);
+        if ($e) {
+            $botId = Consultation::whereKey($this->chatId)->value('bot_id');
+            app(\App\Services\ErrorRecorder::class)->record('queue', $e, $botId ? (int) $botId : null, $this->chatId);
+        }
+        $this->store(['body' => 'خطایی رخ داد، دوباره تلاش کنید.']);
     }
 
     private function store(array $answer): void

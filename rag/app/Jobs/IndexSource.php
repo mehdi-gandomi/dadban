@@ -75,6 +75,7 @@ class IndexSource implements ShouldQueue
     public function failed(?\Throwable $e = null): void
     {
         $bot = LegalSetting::find(LegalSource::where('revision', $this->revision)->value('bot_id'));
+        if ($e) { app(\App\Services\ErrorRecorder::class)->record('embedding', $e, $bot?->id, null, ['source_id' => $this->id]); }
         $detail = $e ? $e->getMessage() : 'خطای نامشخص';
         LegalSource::where('revision', $this->revision)->update([
             'index_state' => 'failed',

@@ -50,10 +50,11 @@ class LegalAnswer
                 if (trim($body) !== '') {
                     return ['body' => $body, 'refs' => []];
                 }
-            } catch (Throwable) {
+            } catch (Throwable $e) {
+                app(ErrorRecorder::class)->record('llm', $e, $settings->id);
             }
 
-            return ['body' => 'موتور بیرونی پاسخ نداد. تنظیمات اتصال را بررسی کنید یا از پشتیبان کمک بگیرید.', 'refs' => []];
+            return ['body' => 'خطایی رخ داد، دوباره تلاش کنید. تنظیمات اتصال را بررسی کنید یا از پشتیبان کمک بگیرید.', 'refs' => []];
         }
         $refs = $this->search->local($q, $settings->id);
         $warning = '';
@@ -62,7 +63,8 @@ class LegalAnswer
                 $semantic = $this->vectors->find($settings, $q);
                 $refs = collect([$refs[0] ?? null, ...$semantic, ...array_slice($refs, 1)])->filter()->unique('text')->take(4)->values()->all();
             } catch (Throwable $e) {
-                $warning = 'به ارائه‌دهندهٔ embedding ('.$settings->embedding_provider.' / '.$settings->embedding_model.') وصل نشدم؛ نتایج متنی نمایش داده می‌شوند. جزئیات فنی: '.$e->getMessage()."\n";
+                app(ErrorRecorder::class)->record('embedding', $e, $settings->id);
+                $warning = 'به ارائه‌دهندهٔ embedding ('.$settings->embedding_provider.' / '.$settings->embedding_model.') وصل نشدم؛ نتایج متنی نمایش داده می‌شوند.\n";
             }
         }
         if ($external && $settings->dadras) {
@@ -72,7 +74,8 @@ class LegalAnswer
                     app(UsageRecorder::class)->record($settings, 'mcp', 'dadras', 'search_iranian_law');
                 } catch (\Throwable) {
                 }
-            } catch (Throwable) {
+            } catch (Throwable $e) {
+                app(ErrorRecorder::class)->record('mcp', $e, $settings->id);
                 $warning = "ارتباط با دادرس برقرار نشد. فقط منابع داخلی بررسی شدند.\n";
             }
         }
@@ -86,7 +89,8 @@ class LegalAnswer
                 if (is_string($answer) && preg_match_all('/\[(\d+)\]/', $answer, $ids) && min($ids[1]) >= 1 && max($ids[1]) <= count($refs)) {
                     return ['body' => $warning.$answer, 'refs' => $refs];
                 }
-            } catch (Throwable) {
+            } catch (Throwable $e) {
+                app(ErrorRecorder::class)->record('llm', $e, $settings->id);
             }
             $warning .= "پاسخ مستند مدل دریافت نشد. متن بازیابی‌شده را ببینید.\n";
         }

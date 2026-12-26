@@ -63,7 +63,8 @@ class WidgetController extends Controller
         try {
             $result = $speechToText->transcribe((string) file_get_contents($data['audio']->getRealPath()), $bot);
         } catch (SpeechToTextException $exception) {
-            return response()->json(['message' => $exception->getMessage()], $exception->status);
+            app(\App\Services\ErrorRecorder::class)->record('widget', $exception);
+            return response()->json(['message' => 'خطایی رخ داد، دوباره تلاش کنید.'], $exception->status);
         }
 
         // Voice transcripts may be longer than typed messages (body is text);

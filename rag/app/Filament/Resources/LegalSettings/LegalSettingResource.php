@@ -85,7 +85,8 @@ class LegalSettingResource extends Resource
             IconColumn::make('enabled')->label('فعال')->boolean(),
         ])->recordActions([
             EditAction::make()->label('ویرایش'),
-            ...collect(['inbox' => 'گفتگوها', 'sources' => 'منابع', 'settings' => 'تنظیمات', 'embed' => 'نصب'])->map(fn ($label, $tab) => Action::make($tab)->label($label)->url(fn (LegalSetting $record) => url('/admin/workspace').'?bot='.$record->id.'&tab='.$tab))->values()->all(),
+            ...collect(['inbox' => 'گفتگوها', 'settings' => 'تنظیمات', 'embed' => 'نصب'])->map(fn ($label, $tab) => Action::make($tab)->label($label)->url(fn (LegalSetting $record) => url('/admin/workspace').'?bot='.$record->id.'&tab='.$tab))->values()->all(),
+            Action::make('sources')->label('منابع')->url(fn (LegalSetting $record) => url('/admin/knowledge-management').'?bot='.$record->id),
         ]);
     }
 
