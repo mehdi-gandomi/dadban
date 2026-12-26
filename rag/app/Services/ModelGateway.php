@@ -112,7 +112,16 @@ class ModelGateway
                 }
             }
 
-            return (string) $response->json($dify ? 'answer' : 'choices.0.message.content');
+            $answer = (string) $response->json($dify ? 'answer' : 'choices.0.message.content');
+            // Provider gave no stream: emit word by word so the widget
+            // still types the answer gradually like a chat stream.
+            foreach (preg_split('/(?<=\s)/u', $answer) ?: [] as $word) {
+                if ($word !== '') {
+                    $emit($word);
+                }
+            }
+
+            return $answer;
         }
         $body = $response->toPsrResponse()->getBody();
         $answer = '';

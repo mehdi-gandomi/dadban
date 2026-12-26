@@ -17,7 +17,7 @@
 <h3>{{ $this->chat()->title }}</h3>
 <div class="space-y-2">
 @foreach($this->messages() as $msg)
-<p class="dadban-message"><strong>{{ ['user' => __('ui.desk.s1'), 'human' => __('ui.desk.supporter'), 'bot' => __('ui.desk.s2'), 'system' => __('ui.desk.s3')][$msg->role] ?? $msg->role }}:</strong> {{ $msg->body }}</p>
+<div class="dadban-message dadban-md"><strong>{{ ['user' => __('ui.desk.s1'), 'human' => __('ui.desk.supporter'), 'bot' => __('ui.desk.s2'), 'system' => __('ui.desk.s3')][$msg->role] ?? $msg->role }}:</strong>@if($msg->role==='user') {{ $msg->body }}@else {!! \App\Services\MarkdownRenderer::render($msg->body) !!}@endif</div>
 @endforeach
 </div>
 <div>
