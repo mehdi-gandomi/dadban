@@ -44,7 +44,7 @@ class AdminPanelProvider extends PanelProvider
                 .dadban-table-wrap{overflow-x:auto;border-radius:12px}
                 .dadban-error-table{min-width:1020px;table-layout:fixed}
                 .dadban-nowrap{white-space:nowrap}
-                .dadban-message{white-space:normal;overflow-wrap:break-word;line-height:1.9}
+                .dadban-message{white-space:normal;overflow-wrap:break-word;line-height:1.9}.dadban-md p{margin:0 0 8px}.dadban-md ul,.dadban-md ol{margin:4px 0;padding-inline-start:22px}.dadban-md code{background:rgba(127,127,127,.18);padding:1px 5px;border-radius:6px;font-size:12px}.dadban-md pre{overflow:auto;text-align:left;direction:ltr}.dadban-md table{border-collapse:collapse}.dadban-md th,.dadban-md td{border:1px solid rgba(127,127,127,.35);padding:5px 8px}
                 .dadban-badge{display:inline-block;white-space:nowrap;border:1px solid rgba(127,127,127,.5);border-radius:999px;padding:2px 12px;font-size:13px}
                 .dadban-badge-danger{color:#f87171;border-color:rgba(248,113,113,.6)}
                 .dadban-detail-btn{border:1px solid rgba(127,127,127,.5);background:transparent;color:inherit;border-radius:8px;padding:5px 14px;cursor:pointer;white-space:nowrap;font-family:inherit}
