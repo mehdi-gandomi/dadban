@@ -20,12 +20,35 @@
 <td><span class="dadban-badge">{{ $this->areaLabel($log->area) }}</span></td>
 <td class="dadban-message">{{ $log->message }}</td>
 <td>{{ $log->bot?->name ?? '—' }}@if($log->consultation_id)<br><code>{{ $log->consultation_id }}</code>@endif</td>
-<td>
-@if($log->detail)
-<details class="dadban-detail"><summary>{{ __('ui.error_log_management.s22') }}</summary><pre dir="ltr">{{ $log->detail }}</pre></details>
-@else — @endif
-</td></tr>
+<td><button type="button" class="dadban-detail-btn" wire:click="openDetail({{ $log->id }})">{{ __('ui.error_log_management.s22') }}</button></td>
+</tr>
 @empty<tr><td colspan="6">{{ __('ui.error_log_management.s23') }}</td></tr>@endforelse
 </tbody></table>
 </div>
+
+@if($selected = $this->getSelectedLog())
+<div class="dadban-modal-backdrop" wire:click.self="closeDetail" x-data="{ copied: false }" @keydown.escape.window="$wire.closeDetail()">
+<div class="dadban-modal" role="dialog" aria-modal="true" aria-label="{{ __('ui.error_log_management.detail_title') }}">
+<div class="dadban-modal-head">
+<strong>{{ __('ui.error_log_management.detail_title') }}</strong>
+<button type="button" class="dadban-detail-btn" wire:click="closeDetail">{{ __('ui.error_log_management.close') }}</button>
+</div>
+<div class="dadban-modal-meta">
+<span>{{ __('ui.error_log_management.s16') }}: {{ $this->jalali($selected->created_at) }}</span>
+<span>{{ __('ui.error_log_management.s18') }}: {{ $this->areaLabel($selected->area) }}</span>
+<span>{{ __('ui.error_log_management.s17') }}: {{ $this->levelLabel($selected->level) }}</span>
+<span>{{ __('ui.error_log_management.s20') }}: {{ $selected->bot?->name ?? '—' }}@if($selected->consultation_id) / <code>{{ $selected->consultation_id }}</code>@endif</span>
+</div>
+<p class="dadban-message">{{ $selected->message }}</p>
+<pre dir="ltr" x-ref="detail">{{ $selected->detail ?: __('ui.error_log_management.no_detail') }}</pre>
+<div class="dadban-modal-actions">
+<button type="button" class="dadban-btn" x-on:click="navigator.clipboard?.writeText($refs.detail.innerText).then(() => { copied = true; setTimeout(() => copied = false, 2000) })">
+<span x-show="!copied">{{ __('ui.error_log_management.copy') }}</span>
+<span x-show="copied" x-cloak>{{ __('ui.error_log_management.copied') }}</span>
+</button>
+<button type="button" class="dadban-detail-btn" wire:click="closeDetail">{{ __('ui.error_log_management.close') }}</button>
+</div>
+</div>
+</div>
+@endif
 </div></x-filament-panels::page>
