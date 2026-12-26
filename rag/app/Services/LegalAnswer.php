@@ -9,9 +9,33 @@ class LegalAnswer
 {
     public function __construct(private LawSearch $search, private VectorSearch $vectors, private ModelGateway $gateway) {}
 
+    /** Greeting/about questions must not trigger source retrieval or tools. */
+    public function intent(string $q): ?string
+    {
+        $text = trim(preg_replace('/[^\p{L}\p{N} ]+/u', ' ', PersianText::normalize($q)));
+        $text = trim(preg_replace('/\s+/u', ' ', $text));
+        if (in_array($text, ['سلام', 'سلام علیکم', 'درود', 'وقت بخیر', 'صبح بخیر', 'عصر بخیر', 'شب بخیر', 'خسته نباشید', 'سلام چطوری', 'سلام خوبی', 'چطوری', 'خوبی'], true)) {
+            return 'greeting';
+        }
+        foreach (['چه کاری می کنی', 'چه کاری میکنی', 'چیکار می کنی', 'چیکار میکنی', 'چه کارهایی می کنی', 'تو کی هستی', 'شما کی هستید', 'خودت را معرفی کن', 'خودتو معرفی کن', 'معرفی کن', 'قابلیت های تو', 'چه کمکی می توانی', 'چه کمکی میتونی', 'برای چه کاری هستی'] as $phrase) {
+            if (str_contains($text, $phrase)) {
+                return 'about';
+            }
+        }
+
+        return null;
+    }
+
     public function answer(string $q, bool $external, LegalSetting $settings, ?callable $emit = null, string $user = 'visitor'): array
     {
         $emit ??= static function (string $delta) {};
+        $intent = $this->intent($q);
+        if ($intent === 'greeting') {
+            return ['body' => 'سلام! من ربات پاسخگوی '.$settings->name.' هستم. سؤالتان را بپرسید تا بر اساس منابع پاسخ بدهم.', 'refs' => []];
+        }
+        if ($intent === 'about') {
+            return ['body' => 'من ربات پاسخگوی '.$settings->name.' هستم؛ بر اساس منابع و اسنادی که برایم ثبت شده به سؤال‌ها پاسخ می‌دهم و منبع هر پاسخ را نشان می‌دهم. اگر پاسخ را در منابع پیدا نکنم، حدس نمی‌زنم و می‌توانم شما را به پشتیبان انسانی وصل کنم. سؤالتان را بپرسید.', 'refs' => []];
+        }
         if ($external && $settings->organization?->capExceeded()) {
             $external = false;
         }
