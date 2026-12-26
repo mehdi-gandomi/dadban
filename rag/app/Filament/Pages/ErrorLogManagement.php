@@ -14,6 +14,7 @@ class ErrorLogManagement extends Page {
     protected string $view = 'filament.pages.error-log-management';
     public string $search = '';
     public string $area = '';
+    public ?int $selectedLogId = null;
 
     public static function areas(): array
     {
@@ -36,6 +37,12 @@ class ErrorLogManagement extends Page {
         return ErrorLog::with('bot')->when($this->area, fn ($q) => $q->where('area', $this->area))
             ->when($this->search, fn ($q) => $q->where(fn ($w) => $w->where('message', 'like', "%{$this->search}%")->orWhere('detail', 'like', "%{$this->search}%")))
             ->latest()->limit(200)->get();
+    }
+
+    public function openDetail(int $id): void { $this->selectedLogId = $id; }
+    public function closeDetail(): void { $this->selectedLogId = null; }
+    public function getSelectedLog(): ?ErrorLog {
+        return $this->selectedLogId ? ErrorLog::with('bot')->find($this->selectedLogId) : null;
     }
 
     public function areaLabel(?string $area): string

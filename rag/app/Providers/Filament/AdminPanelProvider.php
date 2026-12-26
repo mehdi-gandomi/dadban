@@ -47,8 +47,13 @@ class AdminPanelProvider extends PanelProvider
                 .dadban-message{white-space:normal;overflow-wrap:break-word;line-height:1.9}
                 .dadban-badge{display:inline-block;white-space:nowrap;border:1px solid rgba(127,127,127,.5);border-radius:999px;padding:2px 12px;font-size:13px}
                 .dadban-badge-danger{color:#f87171;border-color:rgba(248,113,113,.6)}
-                .dadban-detail summary{cursor:pointer;white-space:nowrap}
-                .dadban-detail pre{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:rgba(127,127,127,.12);border-radius:10px;padding:12px;font-size:12px;line-height:1.7}
+                .dadban-detail-btn{border:1px solid rgba(127,127,127,.5);background:transparent;color:inherit;border-radius:8px;padding:5px 14px;cursor:pointer;white-space:nowrap;font-family:inherit}
+                .dadban-modal-backdrop{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:20px}
+                .dadban-modal{width:min(920px,100%);max-height:90vh;overflow:auto;border-radius:16px;padding:24px;background:Canvas;color:CanvasText;box-shadow:0 24px 70px rgba(0,0,0,.5);display:grid;gap:16px}
+                .dadban-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+                .dadban-modal-meta{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px}
+                .dadban-modal pre{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;max-height:52vh;overflow:auto;background:rgba(127,127,127,.14);border-radius:12px;padding:16px;font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.75;margin:0}
+                .dadban-modal-actions{display:flex;gap:10px;justify-content:flex-start}
                 .dadban-btn-danger{background:#dc2626}.dadban-chunk{border-inline-start:3px solid #059669;padding:6px 12px;margin:8px 0;white-space:pre-wrap}
                 code{direction:ltr;unicode-bidi:isolate}
                 [role=switch]{direction:ltr;flex:none}
