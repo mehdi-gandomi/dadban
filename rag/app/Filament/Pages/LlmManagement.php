@@ -29,7 +29,12 @@ class LlmManagement extends Page
 
     protected function getHeaderActions(): array
     {
-        $actions = [];
+        $actions = [Action::make('refresh_models')->label('تازه‌سازی فهرست مدل‌ها')->action(function () {
+            foreach (array_keys(LlmAdminService::PROVIDERS) as $key) {
+                app(LlmAdminService::class)->models($key, true);
+            }
+            Notification::make()->title('فهرست مدل‌ها از API تازه شد')->success()->send();
+        })];
         foreach (LlmAdminService::PROVIDERS as $key => $label) {
             $actions[] = Action::make('test_'.$key)
                 ->label('تست '.$label)

@@ -44,3 +44,25 @@ test('usage is grouped by provider and model', function () {
         ->and((int) $rows[0]['calls'])->toBe(2)
         ->and((float) $rows[0]['cost'])->toBe(1.0);
 });
+
+test('model list is read from the provider API and cached', function () {
+    config(['legal.providers.avalai.key' => 'k']);
+    Http::fake(['api.avalai.ir/*' => Http::response(['data' => [['id' => 'gpt-x'], ['id' => 'embed-y']]], 200)]);
+
+    $result = app(LlmAdminService::class)->models('avalai');
+
+    expect($result['ok'])->toBeTrue()
+        ->and($result['models'])->toBe(['embed-y', 'gpt-x']);
+    expect(app(LlmAdminService::class)->models('avalai')['models'])->toBe(['embed-y', 'gpt-x']);
+});
+
+test('model list failure is explained in Persian with technical detail', function () {
+    config(['legal.providers.ollama.url' => 'http://host.docker.internal:11434/v1']);
+    Http::fake(['*' => Http::response([], 500)]);
+
+    $result = app(LlmAdminService::class)->models('ollama');
+
+    expect($result['ok'])->toBeFalse()
+        ->and($result['message'])->toContain('دستی')
+        ->and($result['detail'])->toContain('500');
+});

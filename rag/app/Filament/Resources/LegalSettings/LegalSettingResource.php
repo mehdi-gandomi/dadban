@@ -4,6 +4,7 @@ namespace App\Filament\Resources\LegalSettings;
 
 use App\Filament\Resources\LegalSettings\Pages\ManageLegalSettings;
 use App\Models\LegalSetting;
+use App\Services\LlmAdminService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -39,12 +40,12 @@ class LegalSettingResource extends Resource
             TextInput::make('name')->label('نام ربات')->required()->maxLength(60),
             ColorPicker::make('color')->label('رنگ ویجت')->default('#18564c')->required()->rules(['regex:/^#[a-f0-9]{6}$/iD']),
             TextInput::make('welcome')->label('پیام خوشامد')->default('سلام، من ربات پاسخگوی دادبان هستم. سؤالتان را بپرسید.')->helperText('متنی که هنگام باز شدن ویجت به کاربر نشان داده می‌شود؛ برای هر ربات جداگانه قابل تنظیم است.')->required()->maxLength(250)->columnSpanFull(),
-            Select::make('provider')->options(['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => 'OpenAI Compatible', 'openwebui' => 'Open WebUI', 'dify' => 'Dify'])->label('ارائه‌دهنده')->default('avalai')->required(),
-            TextInput::make('model')->label('شناسهٔ مدل')->maxLength(120)->placeholder('فقط جست‌وجو'),
+            Select::make('provider')->options(['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => 'OpenAI Compatible', 'openwebui' => 'Open WebUI', 'dify' => 'Dify', 'ollama' => 'Ollama محلی'])->label('ارائه‌دهنده')->default('avalai')->required(),
+            TextInput::make('model')->label('مدل چت')->maxLength(120)->helperText('در تنظیمات ربات فهرست مدل‌ها خودکار از API خوانده می‌شود و می‌توانید انتخاب یا دستی وارد کنید.'),
             Textarea::make('instructions')->label('دستور پاسخ‌گویی')->maxLength(3000)->columnSpanFull(),
             Toggle::make('stream')->label('پاسخ تدریجی (Stream)')->default(false),
             Select::make('embedding_provider')->options(['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => 'OpenAI Compatible', 'ollama' => 'Ollama محلی'])->label('سرویس بردارسازی')->default('avalai')->required(),
-            TextInput::make('embedding_model')->label('مدل بردارسازی')->maxLength(120)->helperText('با ثبت نام مدل، متن منابع فعال برای بردارسازی ارسال می‌شود. برای غیرفعال کردن خالی بگذارید.'),
+            TextInput::make('embedding_model')->label('مدل بردارسازی (embedding)')->maxLength(120)->helperText('⚠ اگر مدل embedding انتخاب نشود جست‌وجوی برداری خاموش است و منابع embed نمی‌شوند. در تنظیمات ربات فهرست از API خوانده می‌شود.'),
             Toggle::make('enabled')->label('فعال')->default(true),
             Toggle::make('dadras')->label('جست‌وجوی حقوقی دادرس')->default(false),
         ]);

@@ -15,6 +15,7 @@ Route::prefix('admin')->middleware(['auth', LegalAdmin::class])->controller(Desk
     Route::post('{bot}/socket', 'socket');
     Route::post('bots', 'create');
     Route::post('{bot}/settings', 'settings');
+    Route::get('models/{provider}', 'models');
     Route::post('{bot}/sources/{source?}', 'save');
     Route::delete('{bot}/sources/{source}', 'remove');
     Route::post('desk/{chat}', 'reply');
