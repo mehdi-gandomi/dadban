@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\AppSetting;
+use App\Models\LegalSetting;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -24,10 +26,12 @@ class SpeechToText
      *
      * @throws SpeechToTextException Persian message + HTTP status on any failure
      */
-    public function transcribe(string $wavBytes): array
+    public function transcribe(string $wavBytes, ?LegalSetting $bot = null): array
     {
         $wav = $this->parseWav($wavBytes);
-        $provider = strtolower(trim((string) config('legal.stt.provider', 'tinyasr'))) ?: 'tinyasr';
+        // Panel choice (app_settings) wins; STT_PROVIDER in .env is fallback.
+        $selected = app(VoiceAdminService::class)->activeProvider();
+        $provider = str_starts_with($selected, 'vajlabs') ? 'vajlabs' : 'tinyasr';
 
         $text = match ($provider) {
             'tinyasr' => $this->transcribeWithTinyAsr($wav),
@@ -36,6 +40,20 @@ class SpeechToText
         };
 
         $text = trim($text);
+        if ($text !== '' && $bot !== null) {
+            $seconds = strlen($wav['pcm']) / 2 / max(1, $wav['rate']);
+            $price = VoiceAdminService::PROVIDERS[$selected]['price_per_minute'] ?? 0;
+            try {
+                app(UsageRecorder::class)->record(
+                    $bot, 'voice', $provider,
+                    $selected === 'vajlabs-async' ? 'mahur-async-stt' : ($selected === 'vajlabs-sync' ? 'shur-sync-stt' : 'tinyasr'),
+                    0, 0, 0, round($seconds / 60 * $price, 2),
+                    ['seconds' => round($seconds, 2), 'currency' => 'IRT'],
+                );
+            } catch (\Throwable) {
+                // Usage recording must never break transcription.
+            }
+        }
         if ($text === '') {
             throw new SpeechToTextException('صدا واضح شنیده نشد؛ لطفاً دوباره ضبط کنید.', 422);
         }
@@ -149,7 +167,7 @@ class SpeechToText
         }
 
         $baseUrl = rtrim((string) config('legal.stt.vajlabs_base_url', 'https://api.vajlabs.ir/v1'), '/');
-        $mode = strtolower(trim((string) config('legal.stt.vajlabs_mode', 'sync')));
+        $mode = AppSetting::get('stt_provider') === 'vajlabs-async' ? 'async' : strtolower(trim((string) config('legal.stt.vajlabs_mode', 'sync')));
         $model = trim((string) config('legal.stt.vajlabs_model', ''));
         $timeout = max(5, (int) config('legal.stt.vajlabs_timeout', 60));
 

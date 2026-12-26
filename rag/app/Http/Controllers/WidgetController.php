@@ -61,7 +61,7 @@ class WidgetController extends Controller
         $data = $request->validate(['chat' => 'nullable|uuid', 'external' => 'required|boolean', 'audio' => 'required|file|max:10240']);
 
         try {
-            $result = $speechToText->transcribe((string) file_get_contents($data['audio']->getRealPath()));
+            $result = $speechToText->transcribe((string) file_get_contents($data['audio']->getRealPath()), $bot);
         } catch (SpeechToTextException $exception) {
             return response()->json(['message' => $exception->getMessage()], $exception->status);
         }
