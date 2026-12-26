@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <div dir="rtl" class="dadban-rtl space-y-6">
+    <div dir="rtl" class="dadban-rtl space-y-6" wire:poll.5s>
         <p>{{ __('ui.usage_report.s4') }} <span dir="ltr">rag/config/legal.php</span> {{ __('ui.usage_report.s5') }} <span dir="ltr">prices</span> {{ __('ui.usage_report.s6') }}</p>
         <div class="dadban-actions">
             <button type="button" wire:click="setDays(1)" @class(['dadban-btn' => $days === 1])>{{ __('ui.usage_report.s7') }}</button>

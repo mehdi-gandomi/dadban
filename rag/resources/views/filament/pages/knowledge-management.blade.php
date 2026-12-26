@@ -78,7 +78,7 @@
         </div>
 
         <div class="dadban-table-wrap">
-        <table class="dadban-table" wire:poll.5s>
+        <table class="dadban-table" wire:poll.3s>
             <thead><tr><th>{{ __('ui.knowledge_management.s71') }}</th><th>{{ __('ui.knowledge_management.s72') }}</th><th>{{ __('ui.knowledge_management.s43') }}</th><th>{{ __('ui.knowledge_management.s73') }}</th><th>{{ __('ui.knowledge_management.s74') }}</th><th>{{ __('ui.knowledge_management.s75') }}</th></tr></thead>
             <tbody>
             @forelse ($this->getSources() as $source)

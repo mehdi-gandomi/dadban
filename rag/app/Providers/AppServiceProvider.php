@@ -21,5 +21,21 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->make(\Illuminate\Contracts\Debug\ExceptionHandler::class)
             ->reportable(fn (\Throwable $e) => app(\App\Services\ErrorRecorder::class)->record('app', $e));
+        $record = function (string $status, $event) {
+            try {
+                if (\Illuminate\Support\Facades\Schema::hasTable('job_events')) {
+                    \Illuminate\Support\Facades\DB::table('job_events')->insert([
+                        'job' => $event->job->resolveName(), 'queue' => $event->job->getQueue(),
+                        'status' => $status, 'attempts' => $event->job->attempts(),
+                        'error' => isset($event->exception) ? mb_substr($event->exception->getMessage(), 0, 1000) : null,
+                        'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                }
+            } catch (\Throwable) {
+            }
+        };
+        \Illuminate\Support\Facades\Queue::before(fn ($e) => $record('running', $e));
+        \Illuminate\Support\Facades\Queue::after(fn ($e) => $record('done', $e));
+        \Illuminate\Support\Facades\Queue::failing(fn ($e) => $record('failed', $e));
     }
 }

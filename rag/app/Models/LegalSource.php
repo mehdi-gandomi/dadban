@@ -10,6 +10,6 @@ class LegalSource extends Model
 
     public function versions()
     {
-        return $this->hasMany(SourceVersion::class)->latest();
+        return $this->hasMany(SourceVersion::class, 'source_id')->latest();
     }
 }
