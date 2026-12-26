@@ -23,7 +23,7 @@ test('triage, notes, canned replies, presence and copilot', function () {
     $this->postJson('/admin/presence', ['available' => true, 'max_open' => 5])->assertOk();
     $this->postJson("/admin/desk/{$chat->id}/copilot", ['action' => 'summarize'])
         ->assertOk()->assertJsonPath('text', fn ($v) => str_contains($v, 'علت ارجاع'));
-    $this->getJson('/admin/workspace?bot=1&q=سفارش')->assertOk();
+    $this->get('/admin/inbox-management?bot=1')->assertOk()->assertSee('سفارش من');
 });
 
 test('round robin respects cap and presence', function () {

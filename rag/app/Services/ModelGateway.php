@@ -89,13 +89,15 @@ class ModelGateway
     {
         $dify = $bot->provider === 'dify';
         $stream = (bool) $bot->stream;
-        $messages = [['role' => 'system', 'content' => $bot->instructions ?: __('ui.model_gateway.s1')]];
+        $custom = trim((string) $bot->instructions);
+        $system = __('ui.model_gateway.s1').($custom !== '' ? "\n".$custom : '');
+        $messages = [['role' => 'system', 'content' => $system]];
         if ($refs) {
             $messages[] = ['role' => 'system', 'content' => __('ui.model_gateway.s2')];
             $question = json_encode(['question' => $question, 'sources' => array_combine(range(1, count($refs)), $refs)], JSON_UNESCAPED_UNICODE);
         }
         $messages[] = ['role' => 'user', 'content' => $question];
-        $payload = $dify ? ['query' => $question, 'inputs' => (object) [], 'user' => $user, 'response_mode' => $stream ? 'streaming' : 'blocking'] : ['model' => $bot->model ?: config('legal.webui_model'), 'messages' => $messages, 'stream' => $stream];
+        $payload = $dify ? ['query' => $system."\n\n".$question, 'inputs' => (object) ['custom_instruction' => $custom], 'user' => $user, 'response_mode' => $stream ? 'streaming' : 'blocking'] : ['model' => $bot->model ?: config('legal.webui_model'), 'messages' => $messages, 'stream' => $stream];
         $response = $this->request($bot->provider, $dify ? '/chat-messages' : '/chat/completions', $payload, $stream, $bot->chatService);
         if (! $stream || str_contains($response->header('Content-Type'), 'application/json')) {
             $usage = $response->json('usage') ?? [];

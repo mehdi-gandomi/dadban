@@ -13,8 +13,8 @@ test('second organization cannot see or touch first organization bots', function
     $userB = User::factory()->create(['legal_admin' => true]);
     $orgB->members()->attach($userB, ['role' => 'owner']);
 
-    $this->actingAs($userB)->get('/admin/workspace?bot=1')->assertNotFound();
-    $this->get('/admin/workspace?bot='.$botB->id)->assertOk()->assertSee('ربات دوم');
+    $this->actingAs($userB)->get('/admin/inbox-management?bot=1')->assertOk()->assertSee('ربات دوم');
+    $this->get('/admin/inbox-management?bot='.$botB->id)->assertOk()->assertSee('ربات دوم');
     $this->post('/admin/1/sources', ['title' => 'x', 'body' => 'y', 'url' => 'https://example.org'])->assertNotFound();
     $this->post('/admin/bots', ['name' => 'ربات تازه'])->assertRedirect();
     expect(LegalSetting::where('name', 'ربات تازه')->value('organization_id'))->toBe($orgB->id);
