@@ -11,6 +11,8 @@ class LlmManagement extends Page
 {
     protected static ?string $navigationLabel = 'مدیریت LLM';
 
+    protected static ?int $navigationSort = 2;
+
     protected static ?string $title = 'مدیریت LLM و مدل‌ها';
 
     protected string $view = 'filament.pages.llm-management';

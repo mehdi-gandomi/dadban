@@ -25,6 +25,8 @@ class LegalSettingResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
+    protected static ?int $navigationSort = 0;
+
     protected static ?string $modelLabel = 'ربات';
 
     protected static ?string $pluralModelLabel = 'ربات‌ها';
