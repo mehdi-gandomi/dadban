@@ -15,17 +15,28 @@ rm -f bootstrap/cache/packages.php bootstrap/cache/services.php \
   bootstrap/cache/events.php
 if [ ! -f .env ]; then cp .env.example .env; fi
 if ! grep -q '^APP_KEY=base64:' .env; then php artisan key:generate --force; fi
-mkdir -p database storage/logs
+mkdir -p database/sqlite-data storage/logs
 # Dev bind mount (docker-compose.dev.yml) can hide the image vendor/ behind
-# an empty named volume; install dependencies once into that volume.
-if [ ! -f vendor/autoload.php ]; then composer install --no-interaction --prefer-dist; fi
+# an empty named volume; install dependencies once into that volume. The
+# volume also survives image rebuilds, so reinstall when composer.lock
+# changes instead of silently running stale dependencies.
+lock_hash="$(md5sum composer.lock 2>/dev/null | cut -d' ' -f1)"
+# Only in dev (DADBAN_DEV=1 from docker-compose.dev.yml): the production
+# image vendor is --no-dev and must not be reinstalled on first boot.
+if [ ! -f vendor/autoload.php ] || { [ "$DADBAN_DEV" = "1" ] && [ "$(cat vendor/.dadban-lock-hash 2>/dev/null)" != "$lock_hash" ]; }; then
+  composer install --no-interaction --prefer-dist
+  printf '%s' "$lock_hash" > vendor/.dadban-lock-hash
+fi
+# The SQLite file lives in database/sqlite-data (the dadban-db volume).
+# database/ itself must stay code (migrations/factories/seeders) from the
+# image or the dev bind mount; a volume over it hid new migrations.
 if [ "$DB_CONNECTION" = "sqlite" ]; then
-  touch database/database.sqlite
-elif [ -f database/database.sqlite ]; then
+  touch database/sqlite-data/database.sqlite
+elif [ -f database/sqlite-data/database.sqlite ]; then
   # Keep the old SQLite database as a dated backup instead of deleting it,
   # so switching back to SQLite stays possible (see docs/local-run.md).
-  bak="database/database.sqlite.bak-$(date +%Y%m%d)"
-  if [ ! -f "$bak" ]; then mv database/database.sqlite "$bak"; fi
+  bak="database/sqlite-data/database.sqlite.bak-$(date +%Y%m%d)"
+  if [ ! -f "$bak" ]; then mv database/sqlite-data/database.sqlite "$bak"; fi
 fi
 # Workers must not touch the schema before app has migrated (a missing
 # index_error column crash-looped queue). Wait until no migration is pending.
