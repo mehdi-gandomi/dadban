@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Models\LegalSetting;
+use App\Services\ChannelGateway;
+use App\Services\WordPressSync;
+use BackedEnum;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
+
+class ChannelsManagement extends Page
+{
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedShare;
+
+    protected static ?int $navigationSort = 4;
+
+    protected string $view = 'filament.pages.channels-management';
+
+    public ?int $botId = null;
+
+    public string $wordpressUrl = '';
+
+    public function mount(): void
+    {
+        $this->botId = LegalSetting::orderBy('id')->value('id');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('ui.muchat.channels');
+    }
+
+    public function getTitle(): string
+    {
+        return __('ui.muchat.channels_title');
+    }
+
+    public static function getNavigationGroup(): ?string
+    {
+        return __('ui.muchat.group_publish');
+    }
+
+    /** @return array<int, array{name: string, connected: bool}> */
+    public function channels(): array
+    {
+        return collect(ChannelGateway::CHANNELS)->map(fn (string $channel): array => [
+            'name' => $channel,
+            'connected' => (bool) (config('legal.channels.'.$channel.'.token') ?? config('legal.channels.'.$channel.'.key')),
+        ])->all();
+    }
+
+    public function syncWordPress(): void
+    {
+        $this->validate(['wordpressUrl' => 'required|url|max:500']);
+        $bot = LegalSetting::findOrFail($this->botId);
+        app(WordPressSync::class)->sync($bot, $this->wordpressUrl);
+        Notification::make()->title(__('ui.muchat.wp_done'))->success()->send();
+    }
+}
