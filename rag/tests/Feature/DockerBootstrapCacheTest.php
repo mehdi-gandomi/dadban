@@ -51,3 +51,24 @@ test('docker image installs pcntl and sockets for reverb signal handling', funct
         ->toContain('pcntl')
         ->toContain('sockets');
 });
+
+test('pgadmin required password cannot break a normal compose up', function () {
+    $compose = file_get_contents(base_path('../docker-compose.yml'));
+    $pgadmin = file_get_contents(base_path('../docker-compose.pgadmin.yml'));
+
+    // Compose interpolates required variables even for inactive profiles,
+    // so pgAdmin lives in its own file: a normal `up` needs no
+    // PGADMIN_PASSWORD, and only the pgAdmin file demands it.
+    expect($compose)->not->toContain('PGADMIN_PASSWORD')
+        ->and($pgadmin)->toContain('PGADMIN_PASSWORD:?');
+});
+
+test('dev services each get a private bootstrap cache tmpfs', function () {
+    $devCompose = file_get_contents(base_path('../docker-compose.dev.yml'));
+
+    // app/queue/reverb/scheduler share the bind-mounted source in dev;
+    // a shared bootstrap/cache lets one entrypoint delete packages.php
+    // while another service is requiring it. tmpfs is per-container.
+    expect($devCompose)->toContain('tmpfs:')
+        ->toContain('/var/www/html/bootstrap/cache');
+});

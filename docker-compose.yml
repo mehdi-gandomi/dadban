@@ -188,26 +188,8 @@ services:
       - app
       - tinyasr
 
-  # Optional local DB browser: docker compose --profile pgadmin up pgadmin
-  # Set PGADMIN_EMAIL and PGADMIN_PASSWORD in the root .env first.
-  pgadmin:
-    profiles: ["pgadmin"]
-    image: dpage/pgadmin4:latest
-    environment:
-      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@dadban.local}
-      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?Set PGADMIN_PASSWORD in root .env}
-    ports:
-      - "127.0.0.1:${PGADMIN_FORWARD_PORT:-5050}:80"
-    volumes:
-      - dadban-pgadmin:/var/lib/pgadmin
-    depends_on:
-      db:
-        condition: service_healthy
-    restart: unless-stopped
-
 volumes:
   dadban-db:
-  dadban-pgadmin:
   dadban-pgdata:
   dadban-redis:
   dadban-storage:
