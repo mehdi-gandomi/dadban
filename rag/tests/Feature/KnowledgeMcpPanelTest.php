@@ -152,3 +152,17 @@ test('welcome message is per-bot configurable with dadban default', function () 
     $bot = LegalSetting::create(['name' => 'ربات سفارشی', 'welcome' => 'سلام، من پاسخگوی فروشگاه هستم.']);
     expect($bot->fresh()->welcome)->toBe('سلام، من پاسخگوی فروشگاه هستم.');
 });
+
+test('usage report aggregates by bot provider model and channel', function () {
+    $org = \App\Models\Organization::create(['name' => 'سازمان تست', 'slug' => 'usage-test']);
+    $bot = LegalSetting::create(['name' => 'ربات مصرف', 'organization_id' => $org->id]);
+    $recorder = app(\App\Services\UsageRecorder::class);
+    $recorder->record($bot, 'web', 'avalai', 'deepseek-flash', 100, 50, 0, 0.01);
+    $recorder->record($bot, 'embedding', 'ollama', 'bge-m3', 0, 0, 200, 0);
+    $recorder->record($bot, 'voice', 'vajlabs', 'shur-sync-stt', 0, 0, 0, 200);
+    $page = Livewire::test(\App\Filament\Pages\UsageReport::class)->call('setDays', 7);
+    expect($page->instance()->getTotals()['calls'])->toBe(3)
+        ->and($page->instance()->getBreakdown())->toHaveCount(3)
+        ->and($page->instance()->getRecent())->toHaveCount(3)
+        ->and($page->instance()->priceConfigured('avalai'))->toBeFalse();
+});

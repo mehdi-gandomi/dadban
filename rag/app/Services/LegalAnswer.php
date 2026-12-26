@@ -63,6 +63,10 @@ class LegalAnswer
         if ($external && $settings->dadras) {
             try {
                 $refs = array_slice(array_merge($refs, $this->search->dadras($q)), 0, 6);
+                try {
+                    app(UsageRecorder::class)->record($settings, 'mcp', 'dadras', 'search_iranian_law');
+                } catch (\Throwable) {
+                }
             } catch (Throwable) {
                 $warning = "ارتباط با دادرس برقرار نشد. فقط منابع داخلی بررسی شدند.\n";
             }
