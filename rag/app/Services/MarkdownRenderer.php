@@ -12,8 +12,6 @@ class MarkdownRenderer
         return Str::markdown((string) $markdown, [
             'html_input' => 'strip',
             'allow_unsafe_links' => false,
-        ], [
-            'extensions' => [new \League\CommonMark\Extension\Table\TableExtension],
-        ]);
+        ], [new \League\CommonMark\Extension\Table\TableExtension]);
     }
 }
