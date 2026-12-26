@@ -7,3 +7,5 @@ rag/storage/logs/*
 webui/.venv
 webui/lightrag/.venv
 webui/lightrag/rag_storage
+rag/bootstrap/cache/*
+!rag/bootstrap/cache/.gitignore
