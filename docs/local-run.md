@@ -197,10 +197,10 @@ Open WebUI اختیاری است و جای پنل دادبان را نمی‌گ�
 
 بردارها در جدول `knowledge_chunks` ستون `embedding` (نوع `vector`) هستند و هر ردیف یک قطعه از یک منبع است (`source_id` به `legal_sources` وصل است).
 
-pgAdmin پروفایل اختیاری است و فقط روی لوکال باز می‌شود. اول در `.env` ریشه `PGADMIN_PASSWORD` را خودت انتخاب کن (پیش‌فرض ناامن ندارد) و اگر خواستی `PGADMIN_EMAIL` و `PGADMIN_FORWARD_PORT` را عوض کن، بعد:
+pgAdmin در فایل جدا `docker-compose.pgadmin.yml` است و فقط روی لوکال باز می‌شود؛ اجرای عادی داکر بدون آن و بدون `PGADMIN_PASSWORD` کار می‌کند. فقط وقتی pgAdmin را می‌خواهی، اول در `.env` ریشه `PGADMIN_PASSWORD` را خودت انتخاب کن (پیش‌فرض ناامن ندارد) و اگر خواستی `PGADMIN_EMAIL` و `PGADMIN_FORWARD_PORT` را عوض کن، بعد:
 
 ```powershell
-docker compose --profile pgadmin up pgadmin
+docker compose -f docker-compose.yml -f docker-compose.pgadmin.yml up pgadmin
 ```
 
 سپس `http://127.0.0.1:5050` را باز کن، با همان ایمیل و رمز وارد شو و سرور جدید با Host برابر `db`، پورت `5432`، دیتابیس و کاربر و رمز همان مقادیر `DB_DATABASE` و `DB_USERNAME` و `DB_PASSWORD` بساز. جایگزین سبک‌تر: DBeaver یا افزونهٔ PostgreSQL در VS Code با اتصال به `127.0.0.1:5432`.

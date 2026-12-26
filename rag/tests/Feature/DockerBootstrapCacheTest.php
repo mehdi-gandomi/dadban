@@ -51,3 +51,14 @@ test('docker image installs pcntl and sockets for reverb signal handling', funct
         ->toContain('pcntl')
         ->toContain('sockets');
 });
+
+test('pgadmin required password cannot break a normal compose up', function () {
+    $compose = file_get_contents(base_path('../docker-compose.yml'));
+    $pgadmin = file_get_contents(base_path('../docker-compose.pgadmin.yml'));
+
+    // Compose interpolates required variables even for inactive profiles,
+    // so pgAdmin lives in its own file: a normal `up` needs no
+    // PGADMIN_PASSWORD, and only the pgAdmin file demands it.
+    expect($compose)->not->toContain('PGADMIN_PASSWORD')
+        ->and($pgadmin)->toContain('PGADMIN_PASSWORD:?');
+});
