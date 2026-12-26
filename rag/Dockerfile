@@ -1,15 +1,19 @@
 # Dadban (Laravel 13 / PHP 8.4) - local & server image
-FROM node:22-alpine AS assets
+# glibc (not alpine/musl): package-lock.json was generated on Windows and
+# lacks the optional @rolldown/binding-linux-x64-musl native binding, which
+# broke `npm run build` on alpine. The glibc binding resolves correctly.
+FROM node:22-bookworm-slim AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --include=optional
 COPY . .
 RUN npm run build
 
 FROM php:8.4-cli
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        git unzip libzip-dev libxml2-dev libsqlite3-dev libicu-dev libonig-dev \
-    && docker-php-ext-install pdo_sqlite mbstring xml zip intl bcmath \
+        git unzip postgresql-client libzip-dev libxml2-dev libsqlite3-dev libpq-dev libicu-dev libonig-dev \
+    && docker-php-ext-install pdo_sqlite pdo_pgsql mbstring xml zip intl bcmath \
+    && pecl install redis && docker-php-ext-enable redis \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /var/www/html

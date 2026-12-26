@@ -51,9 +51,25 @@ Artisan::command('dadban:backup {--path=}', function () {
         $this->info($dst);
         return 0;
     }
+    if ($driver === 'pgsql') {
+        $dst = $dir.'/dadban-'.now()->format('Ymd-His').'.sql';
+        $cmd = sprintf(
+            'PGPASSWORD=%s pg_dump -h %s -p %s -U %s -d %s -f %s',
+            escapeshellarg((string) config('database.connections.pgsql.password')),
+            escapeshellarg((string) config('database.connections.pgsql.host')),
+            escapeshellarg((string) config('database.connections.pgsql.port')),
+            escapeshellarg((string) config('database.connections.pgsql.username')),
+            escapeshellarg((string) config('database.connections.pgsql.database')),
+            escapeshellarg($dst)
+        );
+        exec($cmd.' 2>&1', $out, $code);
+        if ($code !== 0) { $this->error('pg_dump failed: '.implode(' ', $out)); return 1; }
+        $this->info($dst);
+        return 0;
+    }
     $this->error('For '.$driver.' use the provider backup tool; see docs/operations.md.');
     return 1;
-})->purpose('Backup the SQLite database with a timestamp');
+})->purpose('Backup the database (SQLite file copy or pg_dump) with a timestamp');
 
 Schedule::command('dadban:backup')->dailyAt('03:30');
 Schedule::command('dadban:health')->everyFiveMinutes();

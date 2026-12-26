@@ -23,16 +23,61 @@ powershell -ExecutionPolicy Bypass -File .\run-dadban.ps1
 
 اسکریپت پیش‌نیازها را چک می‌کند، `rag/.env` را از نمونه می‌سازد، وابستگی‌ها و مایگریشن و تست و بیلد را انجام می‌دهد و مرورگر را روی `http://localhost:8077` باز می‌کند. برای ردکردن تست‌ها: `.\run-dadban.ps1 -SkipTests`. فقط تست: `.\test-dadban.ps1`.
 
-سرویس‌ها: لندینگ و پنل روی 8077، Reverb روی 8087، صف پاسخ‌گویی همزمان با `rag/chat-dev.cmd`. Open WebUI و LightRAG جدا هستند (3090 و 3091) و برای شروع با AvalAI لازم نیستند.
+سرویس‌ها: لندینگ و پنل روی 8077، Reverb روی 8087، صف پاسخ‌گویی همزمان با `rag/chat-dev.cmd`. در این حالت دیتابیس SQLite است و embedding به‌صورت JSON در همان جدول `knowledge_chunks` ذخیره و شباهت در PHP حساب می‌شود؛ دیتابیس برداری pgvector مخصوص حالت داکر است. Open WebUI و LightRAG جدا هستند (3090 و 3091) و برای شروع با AvalAI لازم نیستند.
 
 ## حالت ۲: لوکال با داکر (پیشنهادی)
 
 ```powershell
 copy rag\.env.example rag\.env   # بعد AVALAI_API_KEY را داخلش بگذار
+copy .env.example .env             # رمز دیتابیس لوکال؛ روی سرور حتماً عوضش کن
 docker compose up --build
 ```
 
-چهار سرویس بالا می‌آید: `app` روی 8077، `queue`، `reverb` روی 8087 و `scheduler`. دادهٔ SQLite و فایل‌ها در volumeهای `dadban-db` و `dadban-storage` می‌مانند و با خاموش‌کردن کانتینر پاک نمی‌شوند. توقف: `Ctrl+C` و بعد `docker compose down` (بدون `-v` تا داده بماند).
+شش سرویس بالا می‌آید: `db` (PostgreSQL + افزونهٔ pgvector، دیتابیس برداری)، `redis` (صف، کش و سشن)، `app` روی 8077، `queue`، `reverb` روی 8087 و `scheduler`. مایگریشن هنگام بالا آمدن `app` خودکار اجرا می‌شود و افزونهٔ `vector` را فعال می‌کند؛ بقیهٔ سرویس‌ها منتظر سالم‌شدن دیتابیس می‌مانند. داده در volumeهای `dadban-pgdata` (دیتابیس و embeddingها) و `dadban-storage` (فایل‌ها) می‌ماند و با خاموش‌کردن کانتینر پاک نمی‌شود. توقف: `Ctrl+C` و بعد `docker compose down` (بدون `-v` تا داده بماند). پورت دیتابیس فقط روی `127.0.0.1:5432` باز است و با `DB_FORWARD_PORT` در `.env` ریشه عوض می‌شود.
+
+### embedding کجا ذخیره می‌شود؟
+
+در حالت داکر، بردار هر قطعهٔ سند در جدول `knowledge_chunks` دیتابیس PostgreSQL و ستون `embedding` از نوع `vector` (pgvector) ذخیره می‌شود و جستجوی شباهت کسینوسی با عملگر `<=>` داخل خود دیتابیس انجام می‌شود. ستون بدون بعد ثابت است تا مدل‌های مختلف (bge-m3 با ۱۰۲۴ بعد و مدل‌های AvalAI با بعدهای دیگر) در یک جدول جا شوند؛ ردیف‌های هر مدل با ستون `profile` جدا می‌شوند و روی آن ایندکس هست. ایندکس تقریبی HNSW/IVFFlat در pgvector بعد ثابت می‌خواهد، پس فعلاً جستجو دقیق است و اول با ایندکس پروفایل محدود می‌شود؛ برای حجم خیلی زیاد، بعداً می‌شود برای یک مدل ثابت ایندکس HNSW ساخت.
+
+تعویض embedding بین Ollama (bge-m3) و AvalAI از پنل انجام می‌شود و سیستم منابع ربات را خودکار دوباره ایندکس می‌کند. دادهٔ قبلی SQLite داکر به PostgreSQL منتقل نمی‌شود و فایلش هم پاک نمی‌شود: هنگام بالا آمدن اپ، فایل `database.sqlite` داخل volume به نام پشتیبان `database.sqlite.bak-YYYYMMDD` تغییر نام می‌دهد تا بعداً بتوانی برگردی؛ منابع را در حالت pgvector دوباره اضافه/ایندکس کن (دادهٔ بدون داکر روی SQLite سر جایش می‌ماند).
+
+### برگشت به SQLite
+
+حالت SQLite حذف نشده است. برای برگشت در داکر: در `docker-compose.yml` مقدار `DB_CONNECTION` را `sqlite` کن (یا با فایل override)، بعد فایل پشتیبان را برگردان:
+
+```powershell
+docker compose run --rm app sh -c "mv database/database.sqlite.bak-YYYYMMDD database/database.sqlite"
+docker compose up --build
+```
+
+تاریخ را با نام واقعی فایل پشتیبان جایگزین کن. اجرای بدون داکر هم مثل قبل با SQLite کار می‌کند و embedding در آن حالت JSON در همان جدول است.
+
+بکاپ دیتابیس برداری:
+
+```powershell
+docker compose exec db pg_dump -U dadban dadban > dadban-backup.sql
+```
+
+### هر داده کجا ذخیره می‌شود؟
+
+| داده | سرویس/نوع دیتابیس | volume یا مسیر | بکاپ و برگشت |
+| --- | --- | --- | --- |
+| کاربران پنل، سازمان‌ها و عضویت، ربات‌ها، گفتگوها و پیام‌ها، منابع دانش، usage و هزینه، تنظیمات | PostgreSQL (سرویس `db`) | `dadban-pgdata` | `docker compose exec app php artisan dadban:backup` (pg_dump در storage) یا pg_dump دستی پایین؛ برگشت با `psql` روی همان دیتابیس |
+| بردارهای embedding ‏(`knowledge_chunks.embedding`) | همان PostgreSQL + افزونهٔ pgvector | `dadban-pgdata` | همراه بکاپ بالا؛ یا ایندکس دوباره با تعویض مدل در پنل |
+| صف پاسخ‌گویی، کش، سشن | Redis (سرویس `redis`، در حالت داکر) | `dadban-redis` با AOF | دادهٔ گذراست و بکاپ جدا نمی‌خواهد؛ بدون داکر درایور database روی SQLite می‌ماند |
+| فایل‌های آپلودی، لاگ و بکاپ‌ها | فایل‌سیستم کانتینر اپ | `dadban-storage` | کپی volume یا پوشهٔ storage؛ برگشت با برگرداندن همان فایل‌ها |
+| فایل SQLite قبلی (حالت بدون داکر/برگشت) | SQLite | `dadban-db` با نام `database.sqlite.bak-YYYYMMDD` | بخش «برگشت به SQLite» پایین |
+| گراف و بردارهای LightRAG (اختیاری) | فایل‌های محلی LightRAG | `webui/lightrag/rag_storage` روی سیستم تو | کپی همان پوشه؛ حذفش یعنی ساخت دوبارهٔ گراف |
+| دادهٔ Open WebUI (اختیاری) | SQLite داخلی Open WebUI | `webui/data` روی سیستم تو | کپی همان پوشه |
+| مدل TinyASR (ویس) | فایل مدل، نه دیتابیس | `voice/tinyasr/` | دانلود دوباره با اسکریپت؛ در گیت نیست |
+
+ساخت کاربر مدیر پنل بعد از بالا آمدن داکر (رمز را همان‌جا می‌پرسد و در هیچ فایلی ذخیره نمی‌شود):
+
+```powershell
+docker compose exec app php artisan legal:admin you@example.com
+```
+
+بعد با همان ایمیل و رمز وارد پنل شو. اگر کاربر از قبل هست، ایمیل دیگری بده.
 
 درگاه صوتی ایزابل اختیاری است: `docker compose --profile voice up --build` (پورت AudioSocket: ‏9092، پیش‌فرض با ارائه‌دهندهٔ mock).
 

@@ -1,6 +1,11 @@
 # Dadban local stack:  docker compose up --build
 # Landing: http://localhost:8077   Reverb: 127.0.0.1:8087
+# Vector DB: PostgreSQL + pgvector (service "db", data in dadban-pgdata volume).
+# DB_PASSWORD comes from the shell / root .env; the default below is LOCAL ONLY
+# and must be changed on any server.
 # Put AVALAI_API_KEY (and any channel tokens) in rag/.env - never in Git.
+# One shared image for app/queue/reverb/scheduler: identical build context
+# and image name, so compose builds it once and reuses the cache.
 x-dadban: &dadban
   build:
     context: ./rag
@@ -10,8 +15,18 @@ x-dadban: &dadban
       required: false
   environment:
     APP_URL: http://localhost:8077
-    DB_CONNECTION: sqlite
-    QUEUE_CONNECTION: database
+    DB_CONNECTION: pgsql
+    DB_HOST: db
+    DB_PORT: "5432"
+    DB_DATABASE: ${DB_DATABASE:-dadban}
+    DB_USERNAME: ${DB_USERNAME:-dadban}
+    DB_PASSWORD: ${DB_PASSWORD:-dadban-local-only}
+    QUEUE_CONNECTION: redis
+    CACHE_STORE: redis
+    SESSION_DRIVER: redis
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    REDIS_PASSWORD: "null"
     BROADCAST_CONNECTION: reverb
     REVERB_HOST: 127.0.0.1
     REVERB_PORT: "8087"
@@ -33,11 +48,52 @@ x-dadban: &dadban
     VAJLABS_CONTEXT: ${VAJLABS_CONTEXT:-}
     VAJLABS_BASE_URL: ${VAJLABS_BASE_URL:-https://api.vajlabs.ir/v1}
   volumes:
+    # Keeps any previous SQLite file (renamed to database.sqlite.bak-YYYYMMDD
+    # by the entrypoint) so rolling back to SQLite stays possible.
     - dadban-db:/var/www/html/database
     - dadban-storage:/var/www/html/storage
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
   restart: unless-stopped
 
 services:
+  # Vector database: PostgreSQL with the pgvector extension. Embeddings live
+  # in knowledge_chunks.embedding (type vector); see docs/local-run.md.
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-dadban}
+      POSTGRES_USER: ${DB_USERNAME:-dadban}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-dadban-local-only}
+    ports:
+      - "127.0.0.1:${DB_FORWARD_PORT:-5432}:5432"
+    volumes:
+      - dadban-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-dadban} -d $${POSTGRES_DB:-dadban}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  # Queue, cache and sessions in Docker mode.
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${REDIS_FORWARD_PORT:-6379}:6379"
+    volumes:
+      - dadban-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
   app:
     <<: *dadban
     command: ["app"]
@@ -48,7 +104,12 @@ services:
     <<: *dadban
     command: ["queue"]
     depends_on:
-      - app
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      app:
+        condition: service_started
 
   reverb:
     <<: *dadban
@@ -56,13 +117,23 @@ services:
     ports:
       - "8087:8087"
     depends_on:
-      - app
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      app:
+        condition: service_started
 
   scheduler:
     <<: *dadban
     command: ["scheduler"]
     depends_on:
-      - app
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      app:
+        condition: service_started
 
   # Optional Issabel voice gateway (AudioSocket, mock providers by default):
   #   docker compose --profile voice up --build
@@ -112,4 +183,6 @@ services:
 
 volumes:
   dadban-db:
+  dadban-pgdata:
+  dadban-redis:
   dadban-storage:
