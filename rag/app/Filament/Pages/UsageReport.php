@@ -2,11 +2,15 @@
 
 namespace App\Filament\Pages;
 
+use BackedEnum;
 use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 
 class UsageReport extends Page
 {
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBar;
+
     protected static ?string $navigationLabel = 'گزارش مصرف';
 
     protected static ?string $title = 'گزارش مصرف LLM و سرویس‌ها';

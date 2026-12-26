@@ -66,3 +66,15 @@ test('model list failure is explained in Persian with technical detail', functio
         ->and($result['message'])->toContain('دستی')
         ->and($result['detail'])->toContain('500');
 });
+
+test('embedding model picker is fed from the provider API with manual entry kept', function () {
+    config(['legal.providers.avalai.key' => 'k']);
+    Http::fake(['api.avalai.ir/*' => Http::response(['data' => [['id' => 'text-embedding-x'], ['id' => 'gpt-x']]], 200)]);
+
+    expect(app(LlmAdminService::class)->models('avalai')['models'])->toContain('text-embedding-x');
+
+    $resource = file_get_contents(app_path('Filament/Resources/LegalSettings/LegalSettingResource.php'));
+    expect($resource)->toContain("modelSelect('embedding_model', 'embedding_provider'")
+        ->toContain('createOptionUsing')
+        ->toContain('searchable()');
+});

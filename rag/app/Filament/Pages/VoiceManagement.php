@@ -4,11 +4,15 @@ namespace App\Filament\Pages;
 
 use App\Services\VoiceAdminService;
 use Filament\Actions\Action;
+use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
 
 class VoiceManagement extends Page
 {
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMicrophone;
+
     protected static ?string $navigationLabel = 'مدیریت ویس';
 
     protected static ?int $navigationSort = 3;

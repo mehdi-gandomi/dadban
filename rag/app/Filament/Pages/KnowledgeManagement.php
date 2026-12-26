@@ -8,13 +8,17 @@ use App\Models\LegalSource;
 use App\Services\DocumentExtractor;
 use App\Services\KnowledgeSync;
 use App\Services\LegalAnswer;
+use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 use Livewire\WithFileUploads;
 
 class KnowledgeManagement extends Page
 {
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBookOpen;
+
     use WithFileUploads;
 
     protected static ?string $navigationLabel = 'منابع دانش';

@@ -42,6 +42,8 @@ class AdminPanelProvider extends PanelProvider
                 .dadban-actions{white-space:nowrap}.dadban-actions button{border:1px solid rgba(127,127,127,.45);background:transparent;color:inherit;border-radius:8px;padding:5px 10px;margin-inline-end:6px;cursor:pointer}
                 .dadban-error{color:#f87171}.dadban-chunk{border-inline-start:3px solid #059669;padding:6px 12px;margin:8px 0;white-space:pre-wrap}
                 code{direction:ltr;unicode-bidi:isolate}
+                [role=switch]{direction:ltr;flex:none}
+                .fi-fo-toggle .fi-fo-field-wrp-label,.fi-toggle{direction:ltr}
                 </style>
                 HTML))
             ->colors([
