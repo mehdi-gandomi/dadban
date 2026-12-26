@@ -60,6 +60,32 @@ class AdminPanelProvider extends PanelProvider
                 .fi-fo-toggle .fi-fo-field-wrp-label,.fi-toggle{direction:ltr}
                 </style>
                 HTML))
+
+            ->renderHook(PanelsRenderHook::BODY_END, fn () => Blade::render(<<<'HTML'
+                <div x-data="{open:false,q:'',items:[
+                    {t:@js(__('ui.muchat.home')),u:'/admin/bot-home'},
+                    {t:@js(__('ui.nav.bots_plural')),u:'/admin/legal-settings'},
+                    {t:@js(__('ui.nav.knowledge')),u:'/admin/knowledge-management'},
+                    {t:@js(__('ui.nav.inbox')),u:'/admin/inbox-management'},
+                    {t:@js(__('ui.nav.embed')),u:'/admin/embed-management'},
+                    {t:@js(__('ui.nav.usage')),u:'/admin/usage-report'},
+                    {t:@js(__('ui.nav.services')),u:'/admin/ai-services'},
+                    {t:@js(__('ui.nav.llm')),u:'/admin/llm-management'},
+                    {t:@js(__('ui.nav.voice')),u:'/admin/voice-management'},
+                    {t:@js(__('ui.nav.mcp')),u:'/admin/mcp-management'},
+                    {t:@js(__('ui.nav.error_log')),u:'/admin/error-log-management'},
+                    {t:@js(__('ui.nav.queue')),u:'/admin/queue-management'},
+                ]}" @keydown.window="if(($event.ctrlKey||$event.metaKey)&&$event.key.toLowerCase()==='k'){$event.preventDefault();open=true;$nextTick(()=>$refs.q.focus())} if($event.key==='Escape')open=false">
+                    <div x-show="open" x-cloak class="dadban-modal-backdrop" @click.self="open=false">
+                        <div class="dadban-modal" style="max-width:560px">
+                            <input x-ref="q" x-model="q" class="dadban-input" placeholder="{{ __('ui.muchat.search_hint') }}">
+                            <template x-for="item in items.filter(i=>i.t.includes(q))" :key="item.u">
+                                <a :href="item.u" x-text="item.t" style="padding:10px 12px;border-radius:10px;text-decoration:none;color:inherit"></a>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+                HTML))
             ->colors([
                 'primary' => Color::Emerald,
             ])
