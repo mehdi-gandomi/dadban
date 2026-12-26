@@ -83,6 +83,21 @@ docker compose exec app php artisan legal:admin you@example.com
 
 درگاه صوتی ایزابل اختیاری است: `docker compose --profile voice up --build` (پورت AudioSocket: ‏9092، پیش‌فرض با ارائه‌دهندهٔ mock).
 
+## حالت توسعه با داکر (بدون ریبیلد برای هر تغییر کد)
+
+پیش‌فرض (`docker compose up`) حالت تولیدی/پایدار است و کد داخل ایمیج است. برای توسعه، فایل `docker-compose.dev.yml` کد `rag/` را bind mount می‌کند تا تغییر PHP و Blade بدون ریبیلد دیده شود:
+
+```powershell
+cd E:\projects\rag-ai
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+```
+
+- `vendor` و `storage` و `database` روی volume نام‌دار می‌مانند تا bind mount آن‌ها را نپوشاند و داده پاک نشود؛ دیتابیس PostgreSQL و Redis هم volume ماندگار خودشان را دارند و با `docker compose down` پاک نمی‌شوند (فقط `down -v` داده را می‌برد، آن را نزن).
+- تغییر کد PHP/Blade: ریبیلد نمی‌خواهد. بعد از تغییر جاب صف یا کد broadcast، سرویس مربوطه را ری‌استارت کن: `docker compose -f docker-compose.yml -f docker-compose.dev.yml restart queue reverb`.
+- تغییر JS/CSS: روی ویندوز در پوشه `rag` دستور `npm run build` یا برای توسعه زنده `npm run dev` را بزن؛ خروجی `public/build` از همان پوشه خوانده می‌شود.
+- ریبیلد فقط وقتی لازم است که `Dockerfile` یا `composer.json`/`composer.lock` یا افزونه‌های PHP عوض شوند: همان دستور بالا با `--build`.
+- هشدار سرعت ویندوز: bind mount از درایو NTFS (مثل `E:\`) می‌تواند کند باشد. اگر اذیت کرد، پروژه را داخل فایل‌سیستم WSL2 نگه دار (مسیر `\\wsl$\...`) و از همان‌جا compose را اجرا کن.
+
 ## کانال‌ها روی لوکال در برابر سرور
 
 وبهوک یعنی سرورِ پیام‌رسان باید به آدرس عمومی HTTPS تو برسد؛ روی لوکال چنین آدرسی نداری.
