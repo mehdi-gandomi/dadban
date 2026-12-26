@@ -22,17 +22,39 @@
         <div class="dadban-card" dir="ltr" style="display:flex;align-items:flex-end;gap:4px;height:120px">
             @forelse ($daily as $day)
                 <div title="{{ $day->day }}: {{ number_format($day->tokens) }} tokens, {{ $day->calls }} calls"
-                     style="background:#059669;flex:1;min-width:6px;height:{{ max(3, (int) round($day->tokens / $max * 100)) }}%"></div>
+                     style="background:linear-gradient(180deg,#14b8a6,#059669);border-radius:6px 6px 0 0;flex:1;min-width:6px;height:{{ max(3, (int) round($day->tokens / $max * 100)) }}%"></div>
             @empty
                 <p dir="rtl">در این بازه مصرفی ثبت نشده است.</p>
             @endforelse
+        </div>
+
+        @php($breakdown = $this->getBreakdown())
+        @php($totalTokens = max(1, $breakdown->sum(fn ($r) => $r->input_tokens + $r->output_tokens + $r->embedding_tokens)))
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px">
+            <div class="dadban-card">
+                <h3>سهم هر مدل</h3>
+                @forelse ($breakdown->groupBy(fn ($r) => $r->provider.' / '.$r->model) as $label => $rows)
+                    @php($tokens = $rows->sum(fn ($r) => $r->input_tokens + $r->output_tokens + $r->embedding_tokens))
+                    <p><span dir="ltr">{{ $label }}</span> — {{ number_format($tokens) }} توکن ({{ round($tokens / $totalTokens * 100) }}٪)</p>
+                    <div style="background:#e5e7eb;border-radius:999px;height:10px"><div style="background:linear-gradient(90deg,#059669,#0d9488);border-radius:999px;height:10px;width:{{ max(2, round($tokens / $totalTokens * 100)) }}%"></div></div>
+                @empty <p>داده‌ای نیست.</p> @endforelse
+            </div>
+            <div class="dadban-card">
+                <h3>مصرف به تفکیک کانال</h3>
+                @forelse ($breakdown->groupBy('channel') as $channel => $rows)
+                    @php($tokens = $rows->sum(fn ($r) => $r->input_tokens + $r->output_tokens + $r->embedding_tokens))
+                    @php($calls = $rows->sum('calls'))
+                    <p>{{ ['web' => 'ویجت', 'voice' => 'ویس', 'embedding' => 'embedding', 'mcp' => 'MCP'][$channel] ?? $channel }} — {{ number_format($calls) }} فراخوانی · {{ number_format($tokens) }} توکن</p>
+                    <div style="background:#e5e7eb;border-radius:999px;height:10px"><div style="background:linear-gradient(90deg,#0d9488,#14b8a6);border-radius:999px;height:10px;width:{{ max(2, round($tokens / $totalTokens * 100)) }}%"></div></div>
+                @empty <p>داده‌ای نیست.</p> @endforelse
+            </div>
         </div>
 
         <h3>به تفکیک ربات، کانال، ارائه‌دهنده و مدل</h3>
         <table class="dadban-table">
             <thead><tr><th>ربات</th><th>کانال</th><th>ارائه‌دهنده</th><th>مدل</th><th>فراخوانی</th><th>ورودی</th><th>خروجی</th><th>embedding</th><th>هزینه</th></tr></thead>
             <tbody>
-            @forelse ($this->getBreakdown() as $row)
+            @forelse ($breakdown as $row)
                 <tr>
                     <td>{{ $row->bot }}</td>
                     <td>{{ ['web' => 'ویجت', 'voice' => 'ویس', 'embedding' => 'embedding', 'mcp' => 'MCP'][$row->channel] ?? $row->channel }}</td>
