@@ -4,6 +4,8 @@
 # DB_PASSWORD comes from the shell / root .env; the default below is LOCAL ONLY
 # and must be changed on any server.
 # Put AVALAI_API_KEY (and any channel tokens) in rag/.env - never in Git.
+# One shared image for app/queue/reverb/scheduler: identical build context
+# and image name, so compose builds it once and reuses the cache.
 x-dadban: &dadban
   build:
     context: ./rag
