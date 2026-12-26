@@ -6,6 +6,7 @@ use App\Jobs\IndexSource;
 use App\Models\LegalSetting;
 use App\Models\LegalSource;
 use App\Services\DocumentExtractor;
+use App\Services\KnowledgeSync;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\DB;
@@ -30,9 +31,20 @@ class KnowledgeManagement extends Page
 
     public ?int $chunksSourceId = null;
 
+    public string $mode = 'text';
+
+    public string $textTitle = '';
+
+    public string $textBody = '';
+
+    public string $linkUrl = '';
+
+    public bool $active = true;
+
     public function mount(): void
     {
-        $this->botId = LegalSetting::orderBy('id')->value('id');
+        $requested = (int) request('bot');
+        $this->botId = LegalSetting::whereKey($requested)->value('id') ?? LegalSetting::orderBy('id')->value('id');
     }
 
     public function getBots()
@@ -78,7 +90,7 @@ class KnowledgeManagement extends Page
                     'title' => pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME),
                     'url' => '',
                     'body' => $extracted['body'],
-                    'active' => true,
+                    'active' => $this->active,
                     'source_type' => $extracted['type'],
                     'content_hash' => hash('sha256', $extracted['body']),
                 ]);
@@ -92,6 +104,68 @@ class KnowledgeManagement extends Page
         Notification::make()
             ->title($ok.' سند اضافه و برای ایندکس/embedding صف شد.'.($failed ? ' ناموفق: '.implode(' | ', $failed) : ''))
             ->{$ok ? 'success' : 'danger'}()->send();
+    }
+
+    public function setMode(string $mode): void
+    {
+        $this->mode = in_array($mode, ['text', 'file', 'link'], true) ? $mode : 'text';
+    }
+
+    public function addText(): void
+    {
+        $this->validate([
+            'botId' => 'required|exists:legal_settings,id',
+            'textTitle' => 'required|string|max:200',
+            'textBody' => 'required|string|min:10|max:500000',
+        ], [], ['botId' => 'ربات', 'textTitle' => 'عنوان', 'textBody' => 'متن']);
+        $source = LegalSource::create([
+            'bot_id' => $this->botId, 'title' => $this->textTitle, 'url' => '',
+            'body' => $this->textBody, 'active' => $this->active, 'source_type' => 'text',
+            'content_hash' => hash('sha256', $this->textBody),
+        ]);
+        IndexSource::schedule($source);
+        $this->reset(['textTitle', 'textBody']);
+        Notification::make()->title('منبع متنی ذخیره و برای ایندکس صف شد.')->success()->send();
+    }
+
+    public function addLink(): void
+    {
+        $this->validate([
+            'botId' => 'required|exists:legal_settings,id',
+            'linkUrl' => 'required|url:https|max:2000',
+        ], [], ['botId' => 'ربات', 'linkUrl' => 'پیوند']);
+        try {
+            $page = app(KnowledgeSync::class)->fetchPage($this->linkUrl);
+        } catch (\Throwable $e) {
+            Notification::make()->title('گرفتن صفحه ناموفق بود: '.$e->getMessage())->danger()->send();
+
+            return;
+        }
+        $source = LegalSource::updateOrCreate(
+            ['bot_id' => $this->botId, 'url' => $this->linkUrl],
+            ['title' => $page['title'], 'body' => $page['body'], 'active' => $this->active,
+                'source_type' => 'web', 'auto_sync' => true,
+                'content_hash' => hash('sha256', $page['body']), 'synced_at' => now()]
+        );
+        IndexSource::schedule($source->fresh());
+        $this->reset('linkUrl');
+        Notification::make()->title('صفحه گرفته شد: «'.$page['title'].'» و برای ایندکس صف شد.')->success()->send();
+    }
+
+    public function syncSource(int $id): void
+    {
+        $source = LegalSource::where('bot_id', $this->botId)->findOrFail($id);
+        if (! $source->url) {
+            Notification::make()->title('این منبع پیوند ندارد؛ همگام‌سازی فقط برای منابع پیوندی است.')->warning()->send();
+
+            return;
+        }
+        try {
+            $changed = app(KnowledgeSync::class)->sync($source);
+            Notification::make()->title($changed ? 'صفحه دوباره گرفته شد و متن تازه ایندکس می‌شود.' : 'صفحه تغییری نکرده بود.')->success()->send();
+        } catch (\Throwable $e) {
+            Notification::make()->title('همگام‌سازی ناموفق بود: '.$e->getMessage())->danger()->send();
+        }
     }
 
     public function reindex(int $id): void

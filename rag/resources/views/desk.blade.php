@@ -19,13 +19,9 @@
 <label>دستور پاسخ‌گویی<textarea name="instructions" rows="4">{{$bot->instructions}}</textarea></label>
 <label><input type="checkbox" name="dadras" value="1" @checked($bot->dadras)> جست‌وجوی قوانین از طریق دادرس MCP</label></section><button>ذخیرهٔ تنظیمات</button></form>
 @elseif($tab==='sources')
-<section><h3>منابع دانش</h3><p>متن تأییدشده را از <a href="https://qavanin.ir/" target="_blank" rel="noopener"><u>سامانهٔ قوانین</u></a> یا منابع خودتان وارد کنید. پیوند برای ارجاع است و متن خودکار دریافت نمی‌شود.</p><small>هر ماده را در خط جدید یا بندها را با یک سطر خالی جدا کنید. متن منابع فعال برای کاربران ویجت قابل نمایش است.</small></section>
-@foreach([null,...$sources] as $source)
-<details @if(!$source && !$sources->count()) open @endif><summary>{{$source?->title??'＋ افزودن منبع'}} @if($source) · {{$source->active?'فعال':'پیش‌نویس'}} · {{['off'=>'متنی','pending'=>'در صف بردارسازی','ready'=>'بردار آماده','failed'=>'خطای بردارسازی، برای تلاش دوباره ذخیره کنید'][$source->index_state]}} @endif</summary>
-<form action="/admin/{{$bot->id}}/sources{{$source?'/'.$source->id:''}}" method="post" enctype="multipart/form-data">@csrf
-<label>عنوان<input required name="title" value="{{$source?->title}}"></label><label>پیوند منبع<input required dir="ltr" type="url" name="url" value="{{$source?->url}}"></label><label>متن<textarea name="body" rows="8">{{$source?->body}}</textarea></label><label>یا جایگزینی متن با فایل TXT یا Markdown<input name="file" type="file" accept=".txt,.md"></label><label><input type="checkbox" name="active" value="1" @checked($source?->active)> انتشار برای پاسخ‌گویی</label><button>ذخیرهٔ منبع</button></form>
-@if($source)<form method="post" action="/admin/{{$bot->id}}/sources/{{$source->id}}" onsubmit="return confirm('این منبع حذف شود؟')">@csrf @method('DELETE')<button class="danger">حذف منبع</button></form>@endif</details>
-@endforeach
+<section><h3>منابع دانش</h3><p>مدیریت منابع دانش حالا یکجا در پنل اصلی است تا دو فرم جدا نداشته باشیم: متن، فایل یا پیوند صفحه را آنجا بده و وضعیت ایندکس و قطعه‌ها را همان‌جا ببین.</p><p><a href="/admin/knowledge-management?bot={{$bot->id}}"><button type="button">رفتن به منابع دانش این ربات</button></a></p>
+@foreach($sources as $source)<p>{{$source->title}} · {{$source->active?'فعال':'پیش‌نویس'}} · {{['off'=>'متنی','pending'=>'در صف بردارسازی','ready'=>'بردار آماده','failed'=>'خطای بردارسازی'][$source->index_state] ?? $source->index_state}}</p>@endforeach
+@if(!$sources->count())<small>هنوز منبعی برای این ربات نیست.</small>@endif</section>
 @elseif($tab==='inbox')
 @if($chat)<section><h3>{{$chat->title}}</h3><div id="messages">@foreach($messages as $msg)<article>{{['user'=>'کاربر','human'=>'پشتیبان','bot'=>'ربات','system'=>'سیستم'][$msg->role]}} · {{$msg->body}}</article>@endforeach</div>
 <form id="reply" action="/admin/desk/{{$chat->id}}" method="post">@csrf<label>پاسخ پشتیبان<textarea name="text" required></textarea></label><button>ارسال و تحویل گرفتن</button> <button name="resume" value="1" formnovalidate>بازگشت به ربات</button></form></section>
