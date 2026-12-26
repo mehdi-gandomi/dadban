@@ -31,6 +31,17 @@ class McpManagement extends Page
         return McpServer::with('bot')->latest()->get();
     }
 
+    public function keyStatus(McpServer $server): string
+    {
+        $client = app(McpClient::class);
+        $name = $client->keyName($server);
+        if (! $name) {
+            return 'بدون کلید';
+        }
+
+        return $name.': '.($client->keyConfigured($server) ? 'تنظیم شده' : 'تنظیم نشده');
+    }
+
     public function getBots()
     {
         return LegalSetting::orderBy('id')->get(['id', 'name']);

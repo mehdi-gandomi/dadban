@@ -16,6 +16,11 @@ return [
         'email' => ['token' => env('SUPPORT_EMAIL_TOKEN'), 'webhook_secret' => env('EMAIL_WEBHOOK_SECRET')],
     ],
     'voice_key' => env('VOICE_GATEWAY_KEY'),
+    // MCP bearer tokens, server-side only; panel shows configured/not only.
+    'mcp' => [
+        'mcpfarsi_key' => env('MCP_FARSI_API_KEY'),
+        'chistara_token' => env('CHISTARA_MCP_TOKEN'),
+    ],
     // Widget voice messages: TinyASR local stays the default provider;
     // VajLabs is selectable with STT_PROVIDER=vajlabs and its key is read
     // only from the server-side VAJLABS_API_KEY env.
