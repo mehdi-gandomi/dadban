@@ -9,13 +9,14 @@
 @if($tab==='settings')
 <form action="/admin/{{$bot->id}}/settings" method="post">@csrf<section><h3>هویت و ظاهر</h3><div class="row"><label>نام ربات<input name="name" required value="{{$bot->name}}"></label><label>رنگ ویجت<input type="color" name="color" value="{{$bot->color}}"></label></div><label>پیام خوشامد<input name="welcome" required value="{{$bot->welcome}}"></label><label><input type="checkbox" name="enabled" value="1" @checked($bot->enabled)> نمایش ربات در سایت</label>
 <label>دامنه‌های مجاز برای نصب، هر کدام در یک خط<textarea name="origins" dir="ltr" placeholder="https://example.com">{{$bot->origins}}</textarea></label><small>اگر خالی باشد فقط سایت خود پنل مجاز است. پورت را هم در صورت نیاز بنویسید.</small></section>
-<section><h3>موتور پاسخ</h3><div class="row"><label>سرویس<select name="provider">@foreach(['avalai'=>'AvalAI','openai'=>'OpenAI','custom'=>'OpenAI Compatible','openwebui'=>'Open WebUI','dify'=>'Dify'] as $k=>$v)<option value="{{$k}}" @selected($bot->provider===$k)>{{$v}}</option>@endforeach</select></label><label>شناسه مدل<input name="model" dir="ltr" value="{{$bot->model}}" placeholder="بدون مدل"></label></div>
+<section><h3>موتور پاسخ</h3><div class="row"><label>سرویس<select name="provider">@foreach(['avalai'=>'AvalAI','openai'=>'OpenAI','custom'=>'OpenAI Compatible','openwebui'=>'Open WebUI','dify'=>'Dify','ollama'=>'Ollama محلی'] as $k=>$v)<option value="{{$k}}" @selected($bot->provider===$k)>{{$v}}</option>@endforeach</select></label><label>شناسه مدل<input name="model" dir="ltr" list="chat-models" value="{{$bot->model}}" placeholder="از فهرست انتخاب یا دستی وارد کنید"><datalist id="chat-models"></datalist></label><button type="button" data-models="provider" data-list="chat-models" data-status="chat-models-status">خواندن مدل‌ها از API</button><small id="chat-models-status"></small></div>
 <small>برای فعال‌سازی، کلید سرویس را در فایل .env سرور و نام مدل را اینجا وارد کنید. برای AvalAI از AVALAI_API_KEY و برای سرویس سفارشی از LEGAL_LLM_URL و LEGAL_LLM_KEY استفاده کنید.</small>
 <label><input type="checkbox" name="stream" value="1" @checked($bot->stream)> پخش تدریجی پاسخ</label>
 <small>در Open WebUI و Dify دانش در سرویس بیرونی مدیریت می‌شود. برای Open WebUI مدل پیش‌فرض hoghooghi است. در Dify برنامه را کلید سرویس تعیین می‌کند. سه گزینهٔ دیگر از منابع داخلی استفاده می‌کنند.</small>
-<label>سرویس بردارسازی منابع داخلی<select name="embedding_provider">@foreach(['avalai'=>'AvalAI','openai'=>'OpenAI','custom'=>'OpenAI Compatible'] as $k=>$v)<option value="{{$k}}" @selected($bot->embedding_provider===$k)>{{$v}}</option>@endforeach</select></label>
-<label>نام مدل embedding<input name="embedding_model" dir="ltr" placeholder="text-embedding-3-small" value="{{$bot->embedding_model}}"></label>
-<small>خالی یعنی بدون جست‌وجوی برداری. با ثبت مدل، متن منابع فعال برای سرویس انتخابی ارسال می‌شود.</small>
+<label>سرویس بردارسازی منابع داخلی<select name="embedding_provider">@foreach(['avalai'=>'AvalAI','openai'=>'OpenAI','custom'=>'OpenAI Compatible','ollama'=>'Ollama محلی'] as $k=>$v)<option value="{{$k}}" @selected($bot->embedding_provider===$k)>{{$v}}</option>@endforeach</select></label>
+<label>نام مدل embedding<input name="embedding_model" dir="ltr" list="embedding-models" placeholder="از فهرست انتخاب یا دستی وارد کنید" value="{{$bot->embedding_model}}"><datalist id="embedding-models"></datalist></label><button type="button" data-models="embedding_provider" data-list="embedding-models" data-status="embedding-models-status">خواندن مدل‌ها از API</button><small id="embedding-models-status"></small>
+@if(!$bot->embedding_model)<p role="alert" style="color:#a12929;font-weight:bold">⚠ مدل embedding انتخاب نشده است؛ جست‌وجوی برداری خاموش است و منابع embed نمی‌شوند. از فهرست مدل‌ها انتخاب کنید یا نام مدل را دستی وارد کنید.</p>@endif
+<small>با ثبت مدل، متن منابع فعال برای سرویس انتخابی ارسال می‌شود.</small>
 <label>دستور پاسخ‌گویی<textarea name="instructions" rows="4">{{$bot->instructions}}</textarea></label>
 <label><input type="checkbox" name="dadras" value="1" @checked($bot->dadras)> جست‌وجوی قوانین از طریق دادرس MCP</label></section><button>ذخیرهٔ تنظیمات</button></form>
 @elseif($tab==='sources')
@@ -70,4 +71,24 @@ reply.reset();await sync()
 @elseif($tab==='embed')
 <section><h3>نصب با یک اسکریپت</h3><p>پس از ثبت دامنه در تنظیمات، این کد را پیش از پایان بدنهٔ سایت بگذارید. برای هر صفحه یک ربات انتخاب کنید.</p><textarea readonly dir="ltr" id="code" rows="3"><script async src="{{url('/embed/'.$bot->id.'/widget.js')}}"></script></textarea><button onclick="navigator.clipboard.writeText(document.getElementById('code').value).then(()=>this.textContent='کپی شد')">کپی کد</button></section>
 @if($bot->enabled)<section>برای آزمایش، روی آیکون ربات در پایین صفحه کلیک کنید.</section><script src="/embed/{{$bot->id}}/widget.js"></script>@endif
-@endif</main></html>
+@endif<script>
+async function loadModels(btn, refresh){
+ const provider=document.querySelector(`[name="${btn.dataset.models}"]`).value;
+ const status=document.getElementById(btn.dataset.status);
+ status.textContent='در حال خواندن فهرست مدل‌ها از API…';
+ try{
+  const r=await fetch('/admin/models/'+provider+(refresh?'?refresh=1':''),{headers:{Accept:'application/json'}});
+  const d=await r.json();
+  const list=document.getElementById(btn.dataset.list);
+  list.replaceChildren(...(d.models||[]).map(m=>{const o=document.createElement('option');o.value=m;return o}));
+  status.replaceChildren(document.createTextNode(d.message+' '));
+  if(d.detail){const det=document.createElement('details');const sum=document.createElement('summary');sum.textContent='جزئیات فنی';const pre=document.createElement('pre');pre.dir='ltr';pre.textContent=d.detail;det.append(sum,pre);status.append(det)}
+ }catch(e){status.textContent='فهرست مدل‌ها خوانده نشد؛ نام مدل را دستی وارد کنید.'}
+}
+document.querySelectorAll('[data-models]').forEach(btn=>{
+ btn.onclick=()=>loadModels(btn,true);
+ document.querySelector(`[name="${btn.dataset.models}"]`).onchange=()=>loadModels(btn,false);
+ loadModels(btn,false);
+});
+</script>
+</main></html>

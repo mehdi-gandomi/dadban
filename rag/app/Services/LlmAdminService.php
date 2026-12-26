@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -53,8 +54,8 @@ class LlmAdminService
         if (! $url || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama'], true))) {
             return ['ok' => false, 'message' => 'کلید یا آدرس در .env تنظیم نشده', 'latency_ms' => 0];
         }
-        if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1)(?::\d+)?(?:/|$)~i', $url)) {
-            return ['ok' => false, 'message' => 'فقط HTTPS یا localhost مجاز است', 'latency_ms' => 0];
+        if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1|host\.docker\.internal)(?::\d+)?(?:/|$)~i', $url)) {
+            return ['ok' => false, 'message' => 'فقط HTTPS یا آدرس محلی مجاز است', 'latency_ms' => 0];
         }
 
         $start = microtime(true);
@@ -73,6 +74,43 @@ class LlmAdminService
         } catch (Throwable) {
             return ['ok' => false, 'message' => 'اتصال برقرار نشد', 'latency_ms' => (int) round((microtime(true) - $start) * 1000)];
         }
+    }
+
+
+    /** Model ids from the provider's OpenAI-compatible GET /models, cached briefly. Keys never leave the server. @return array{ok:bool,models:array<int,string>,message:string,detail:?string} */
+    public function models(string $provider, bool $refresh = false): array
+    {
+        if (! isset(self::PROVIDERS[$provider]) || $provider === 'dify') {
+            return ['ok' => false, 'models' => [], 'message' => 'این ارائه‌دهنده فهرست مدل OpenAI-compatible ندارد؛ نام مدل را دستی وارد کنید.', 'detail' => null];
+        }
+        $cacheKey = 'llm-models:'.$provider;
+        if ($refresh) {
+            Cache::forget($cacheKey);
+        }
+        return Cache::remember($cacheKey, now()->addMinutes(5), function () use ($provider) {
+            $config = config("legal.providers.$provider", []);
+            $url = rtrim((string) ($config['url'] ?? ''), '/');
+            if (! $url || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama'], true))) {
+                return ['ok' => false, 'models' => [], 'message' => 'کلید یا آدرس این ارائه‌دهنده در .env تنظیم نشده؛ نام مدل را دستی وارد کنید.', 'detail' => $url ?: 'آدرس تنظیم نشده'];
+            }
+            if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1|host\.docker\.internal)(?::\d+)?(?:/|$)~i', $url)) {
+                return ['ok' => false, 'models' => [], 'message' => 'آدرس ارائه‌دهنده امن نیست؛ فقط HTTPS یا آدرس محلی مجاز است.', 'detail' => $url];
+            }
+            try {
+                $client = Http::timeout(10)->connectTimeout(4);
+                if ($config['key'] ?? null) {
+                    $client->withToken($config['key']);
+                }
+                $response = $client->get($url.'/models');
+                if (! $response->successful()) {
+                    return ['ok' => false, 'models' => [], 'message' => 'فهرست مدل‌ها از ارائه‌دهنده گرفته نشد؛ نام مدل را دستی وارد کنید.', 'detail' => $url.'/models پاسخ '.$response->status()];
+                }
+                $models = collect($response->json('data') ?? [])->pluck('id')->filter()->unique()->sort()->values()->all();
+                return ['ok' => true, 'models' => $models, 'message' => count($models).' مدل از API خوانده شد.', 'detail' => null];
+            } catch (Throwable $e) {
+                return ['ok' => false, 'models' => [], 'message' => 'به ارائه‌دهنده وصل نشدم تا فهرست مدل‌ها را بخوانم؛ نام مدل را دستی وارد کنید.', 'detail' => $url.'/models — '.$e->getMessage()];
+            }
+        });
     }
 
     /** Usage and cost grouped by provider/model for the panel. */

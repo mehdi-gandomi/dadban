@@ -10,6 +10,7 @@ use App\Models\LegalSource;
 use App\Models\CannedReply;
 use App\Services\ChatSocket;
 use App\Services\InboxService;
+use App\Services\LlmAdminService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -72,6 +73,11 @@ class DeskController extends Controller
         AuditLog::record('bot.settings', $bot->organization_id, $bot);
 
         return back()->with('ok', 'تنظیمات ذخیره شد.');
+    }
+
+    public function models(Request $r, string $provider)
+    {
+        return app(LlmAdminService::class)->models($provider, $r->boolean('refresh'));
     }
 
     public function save(Request $r, LegalSetting $bot, ?LegalSource $source = null)
