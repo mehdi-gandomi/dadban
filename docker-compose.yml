@@ -19,9 +19,12 @@ x-dadban: &dadban
     DB_DATABASE: ${DB_DATABASE:-dadban}
     DB_USERNAME: ${DB_USERNAME:-dadban}
     DB_PASSWORD: ${DB_PASSWORD:-dadban-local-only}
-    QUEUE_CONNECTION: database
-    CACHE_STORE: database
-    SESSION_DRIVER: database
+    QUEUE_CONNECTION: redis
+    CACHE_STORE: redis
+    SESSION_DRIVER: redis
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    REDIS_PASSWORD: "null"
     BROADCAST_CONNECTION: reverb
     REVERB_HOST: 127.0.0.1
     REVERB_PORT: "8087"
@@ -50,6 +53,8 @@ x-dadban: &dadban
   depends_on:
     db:
       condition: service_healthy
+    redis:
+      condition: service_healthy
   restart: unless-stopped
 
 services:
@@ -72,6 +77,21 @@ services:
       retries: 12
     restart: unless-stopped
 
+  # Queue, cache and sessions in Docker mode.
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${REDIS_FORWARD_PORT:-6379}:6379"
+    volumes:
+      - dadban-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
   app:
     <<: *dadban
     command: ["app"]
@@ -84,6 +104,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
       app:
         condition: service_started
 
@@ -95,6 +117,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
       app:
         condition: service_started
 
@@ -103,6 +127,8 @@ services:
     command: ["scheduler"]
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       app:
         condition: service_started
@@ -156,4 +182,5 @@ services:
 volumes:
   dadban-db:
   dadban-pgdata:
+  dadban-redis:
   dadban-storage:

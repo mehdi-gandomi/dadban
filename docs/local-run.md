@@ -33,7 +33,7 @@ copy .env.example .env             # رمز دیتابیس لوکال؛ روی �
 docker compose up --build
 ```
 
-پنج سرویس بالا می‌آید: `db` (PostgreSQL + افزونهٔ pgvector، دیتابیس برداری)، `app` روی 8077، `queue`، `reverb` روی 8087 و `scheduler`. مایگریشن هنگام بالا آمدن `app` خودکار اجرا می‌شود و افزونهٔ `vector` را فعال می‌کند؛ بقیهٔ سرویس‌ها منتظر سالم‌شدن دیتابیس می‌مانند. داده در volumeهای `dadban-pgdata` (دیتابیس و embeddingها) و `dadban-storage` (فایل‌ها) می‌ماند و با خاموش‌کردن کانتینر پاک نمی‌شود. توقف: `Ctrl+C` و بعد `docker compose down` (بدون `-v` تا داده بماند). پورت دیتابیس فقط روی `127.0.0.1:5432` باز است و با `DB_FORWARD_PORT` در `.env` ریشه عوض می‌شود.
+شش سرویس بالا می‌آید: `db` (PostgreSQL + افزونهٔ pgvector، دیتابیس برداری)، `redis` (صف، کش و سشن)، `app` روی 8077، `queue`، `reverb` روی 8087 و `scheduler`. مایگریشن هنگام بالا آمدن `app` خودکار اجرا می‌شود و افزونهٔ `vector` را فعال می‌کند؛ بقیهٔ سرویس‌ها منتظر سالم‌شدن دیتابیس می‌مانند. داده در volumeهای `dadban-pgdata` (دیتابیس و embeddingها) و `dadban-storage` (فایل‌ها) می‌ماند و با خاموش‌کردن کانتینر پاک نمی‌شود. توقف: `Ctrl+C` و بعد `docker compose down` (بدون `-v` تا داده بماند). پورت دیتابیس فقط روی `127.0.0.1:5432` باز است و با `DB_FORWARD_PORT` در `.env` ریشه عوض می‌شود.
 
 ### embedding کجا ذخیره می‌شود؟
 
@@ -64,7 +64,7 @@ docker compose exec db pg_dump -U dadban dadban > dadban-backup.sql
 | --- | --- | --- | --- |
 | کاربران پنل، سازمان‌ها و عضویت، ربات‌ها، گفتگوها و پیام‌ها، منابع دانش، usage و هزینه، تنظیمات | PostgreSQL (سرویس `db`) | `dadban-pgdata` | `docker compose exec app php artisan dadban:backup` (pg_dump در storage) یا pg_dump دستی پایین؛ برگشت با `psql` روی همان دیتابیس |
 | بردارهای embedding ‏(`knowledge_chunks.embedding`) | همان PostgreSQL + افزونهٔ pgvector | `dadban-pgdata` | همراه بکاپ بالا؛ یا ایندکس دوباره با تعویض مدل در پنل |
-| صف پاسخ‌گویی، کش، سشن | همان PostgreSQL (درایور database) | `dadban-pgdata` | همراه بکاپ بالا؛ Redis برای لوکال و شروع لازم نیست و فقط وقتی ترافیک و صف سنگین شد اضافه می‌شود |
+| صف پاسخ‌گویی، کش، سشن | Redis (سرویس `redis`، در حالت داکر) | `dadban-redis` با AOF | دادهٔ گذراست و بکاپ جدا نمی‌خواهد؛ بدون داکر درایور database روی SQLite می‌ماند |
 | فایل‌های آپلودی، لاگ و بکاپ‌ها | فایل‌سیستم کانتینر اپ | `dadban-storage` | کپی volume یا پوشهٔ storage؛ برگشت با برگرداندن همان فایل‌ها |
 | فایل SQLite قبلی (حالت بدون داکر/برگشت) | SQLite | `dadban-db` با نام `database.sqlite.bak-YYYYMMDD` | بخش «برگشت به SQLite» پایین |
 | گراف و بردارهای LightRAG (اختیاری) | فایل‌های محلی LightRAG | `webui/lightrag/rag_storage` روی سیستم تو | کپی همان پوشه؛ حذفش یعنی ساخت دوبارهٔ گراف |
