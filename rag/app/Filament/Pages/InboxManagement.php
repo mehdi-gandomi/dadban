@@ -136,7 +136,7 @@ class InboxManagement extends Page
 
     public function saveImprove(): void
     {
-        $this->validate(['improveQuestion' => 'required|string|max:2000', 'improveAnswer' => 'required|string|max:10000']);
+        \Illuminate\Support\Facades\Validator::make(['improveQuestion'=>$this->improveQuestion,'improveAnswer'=>$this->improveAnswer], ['improveQuestion' => 'required|string|max:2000', 'improveAnswer' => 'required|string|max:10000'])->validate();
         LegalSource::create(['bot_id' => $this->botId, 'title' => mb_substr($this->improveQuestion, 0, 180),
             'body' => $this->improveQuestion."\n".$this->improveAnswer, 'active' => true, 'source_type' => 'qa']);
         $this->improveQuestion = $this->improveAnswer = '';
