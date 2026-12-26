@@ -27,6 +27,12 @@ x-dadban-dev: &dadban-dev
   entrypoint: ["sh", "/var/www/html/docker/entrypoint.sh"]
   environment:
     DADBAN_DEV: "1"
+    # Persistent Composer cache: only the app service installs into the
+    # shared vendor volume (the others wait for its marker), always
+    # --no-dev unless DADBAN_COMPOSER_DEV=1 is set explicitly. The cache
+    # volume makes retries after truncated downloads cheap.
+    COMPOSER_CACHE_DIR: /tmp/composer-cache
+    DADBAN_COMPOSER_DEV: ${DADBAN_COMPOSER_DEV:-0}
   # Each container gets its OWN tmpfs bootstrap/cache: the four services
   # share the bind-mounted source, and without this one service's
   # entrypoint deleting bootstrap/cache/packages.php crashed another
@@ -37,6 +43,7 @@ x-dadban-dev: &dadban-dev
     - ./rag:/var/www/html
     - dadban-vendor:/var/www/html/vendor
     - dadban-storage:/var/www/html/storage
+    - dadban-composer-cache:/tmp/composer-cache
 
 services:
   app:
@@ -50,3 +57,4 @@ services:
 
 volumes:
   dadban-vendor:
+  dadban-composer-cache:

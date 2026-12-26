@@ -112,6 +112,17 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 ```
 
 نام دقیق volume را از خروجی `docker volume ls` بردار (پیشوند نام پروژه است).
+- نصب وابستگی‌های Composer در حالت توسعه فقط با سرویس `app` انجام می‌شود و `queue` و `reverb` و `scheduler` منتظر آماده‌شدن `vendor` می‌مانند؛ قبلاً هر چهار سرویس همزمان روی volume مشترک `vendor` نصب می‌کردند و دانلودها خراب می‌شدند (`truncated or corrupt`). نصب پیش‌فرض `--no-dev` است و پکیج‌های توسعه مثل `sebastian/*` نصب نمی‌شوند؛ اگر صریحاً پکیج‌های dev را خواستی، `DADBAN_COMPOSER_DEV=1` را در محیط بگذار و دوباره بالا بیاور. کش Composer روی volume ماندگار `dadban-composer-cache` است تا دانلود تکراری و خراب کمتر شود و نصب ناموفق خودکار تا سه بار با همان کش retry می‌شود.
+- اگر `vendor` فعلی از نصب همزمان قبلی خراب مانده و بعد از `git pull` و بالا آوردن باز هم خطای autoload دیدی، فقط volume مربوط به vendor را حذف کن (دادهٔ PostgreSQL دست نمی‌خورد و `down -v` نزن):
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.dev.yml down
+docker volume ls | Select-String dadban-vendor
+docker volume rm rag-ai_dadban-vendor
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+```
+
+نام دقیق volume را از خروجی `docker volume ls` بردار.
 - تغییر کد PHP/Blade: ریبیلد نمی‌خواهد. بعد از تغییر جاب صف یا کد broadcast، سرویس مربوطه را ری‌استارت کن: `docker compose -f docker-compose.yml -f docker-compose.dev.yml restart queue reverb`.
 - تغییر JS/CSS: روی ویندوز در پوشه `rag` دستور `npm run build` یا برای توسعه زنده `npm run dev` را بزن؛ خروجی `public/build` از همان پوشه خوانده می‌شود.
 - ریبیلد فقط وقتی لازم است که `Dockerfile` یا `composer.json`/`composer.lock` یا افزونه‌های PHP عوض شوند: همان دستور بالا با `--build`.
