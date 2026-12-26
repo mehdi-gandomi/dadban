@@ -19,6 +19,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        $this->app->make(\Illuminate\Contracts\Debug\ExceptionHandler::class)
+            ->reportable(fn (\Throwable $e) => app(\App\Services\ErrorRecorder::class)->record('app', $e));
     }
 }
