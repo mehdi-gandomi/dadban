@@ -5,8 +5,14 @@ cd /var/www/html
 # reference dev-only providers such as Laravel Boost, which is absent from
 # the --no-dev vendor in this image: "Class Laravel\Boost\... not found"
 # crash-looped every service. Drop the discovery cache; Laravel regenerates
-# it from the vendor actually present.
-rm -f bootstrap/cache/packages.php bootstrap/cache/services.php
+# it from the vendor actually present. The config/route/event caches go too:
+# a host config cache pins the non-Docker values (DB_CONNECTION=sqlite,
+# SESSION_DRIVER=database) and ignores the compose environment entirely,
+# which surfaced as a 500 "Database file .../database.sqlite does not exist"
+# on the sessions table while Postgres and Redis were healthy.
+rm -f bootstrap/cache/packages.php bootstrap/cache/services.php \
+  bootstrap/cache/config.php bootstrap/cache/routes-v7.php \
+  bootstrap/cache/events.php
 if [ ! -f .env ]; then cp .env.example .env; fi
 if ! grep -q '^APP_KEY=base64:' .env; then php artisan key:generate --force; fi
 mkdir -p database storage/logs
@@ -24,7 +30,13 @@ fi
 case "$1" in
   app)
     php artisan migrate --force
-    exec php artisan serve --host=0.0.0.0 --port=8077
+    # --no-reload is load-bearing, not cosmetic: with .env watching on,
+    # Laravel 13's ServeCommand strips the compose `environment:` variables
+    # (DB_CONNECTION=pgsql, SESSION_DRIVER/CACHE_STORE/QUEUE_CONNECTION=redis)
+    # from the web server process, so web requests fall back to rag/.env
+    # (sqlite + database sessions) while CLI/workers use Postgres/Redis.
+    # Trade-off: editing rag/.env needs a container restart to take effect.
+    exec php artisan serve --host=0.0.0.0 --port=8077 --no-reload
     ;;
   queue)
     exec php artisan queue:work --sleep=1 --tries=1 --timeout=75

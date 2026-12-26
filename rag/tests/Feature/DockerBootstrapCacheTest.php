@@ -14,6 +14,35 @@ test('docker build context excludes host bootstrap cache and pins redis', functi
         ->and(file_get_contents(base_path('Dockerfile')))->toContain('pecl install redis-6.2.0');
 });
 
+test('docker web server keeps compose environment via serve no-reload', function () {
+    $entrypoint = file_get_contents(base_path('docker/entrypoint.sh'));
+
+    // Without --no-reload, Laravel 13 ServeCommand strips the compose
+    // environment from the web process and requests fall back to rag/.env
+    // (sqlite + database sessions): 500 on the sessions table in Docker.
+    // A stale host config cache pins those same values, so it is dropped
+    // before any artisan call too.
+    expect($entrypoint)->toContain('artisan serve --host=0.0.0.0 --port=8077 --no-reload')
+        ->and(strpos($entrypoint, 'bootstrap/cache/config.php'))
+        ->toBeLessThan(strpos($entrypoint, 'php artisan'));
+});
+
+test('docker compose pins pgsql and redis drivers for every service', function () {
+    $compose = file_get_contents(base_path('../docker-compose.yml'));
+    $devCompose = file_get_contents(base_path('../docker-compose.dev.yml'));
+
+    // The shared anchor carries the drivers and all four services merge it,
+    // so app/queue/reverb/scheduler cannot drift back to sqlite/database.
+    expect($compose)->toContain('DB_CONNECTION: pgsql')
+        ->toContain('SESSION_DRIVER: redis')
+        ->toContain('CACHE_STORE: redis')
+        ->toContain('QUEUE_CONNECTION: redis')
+        ->and(substr_count($compose, '<<: *dadban'))->toBeGreaterThanOrEqual(4)
+        // Dev mode runs the bind-mounted entrypoint, so entrypoint fixes
+        // apply with a plain `up` and no image rebuild.
+        ->and($devCompose)->toContain('/var/www/html/docker/entrypoint.sh');
+});
+
 test('docker image installs pcntl and sockets for reverb signal handling', function () {
     // Reverb references SIGINT from pcntl and needs sockets for its event
     // loop; queue workers also use pcntl for graceful shutdown signals.

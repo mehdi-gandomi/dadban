@@ -15,6 +15,10 @@
 # project inside the WSL2 filesystem (\\wsl$\...) instead of E:\.
 
 x-dadban-dev: &dadban-dev
+  # Run the entrypoint from the bind-mounted source too, so entrypoint fixes
+  # (e.g. artisan serve --no-reload) apply with a plain `up`, no rebuild.
+  # rag/.gitattributes pins eol=lf, so the script stays valid on Windows.
+  entrypoint: ["sh", "/var/www/html/docker/entrypoint.sh"]
   volumes:
     - ./rag:/var/www/html
     - dadban-vendor:/var/www/html/vendor

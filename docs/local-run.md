@@ -98,6 +98,22 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 - ریبیلد فقط وقتی لازم است که `Dockerfile` یا `composer.json`/`composer.lock` یا افزونه‌های PHP عوض شوند: همان دستور بالا با `--build`.
 - هشدار سرعت ویندوز: bind mount از درایو NTFS (مثل `E:\`) می‌تواند کند باشد. اگر اذیت کرد، پروژه را داخل فایل‌سیستم WSL2 نگه دار (مسیر `\\wsl$\...`) و از همان‌جا compose را اجرا کن.
 
+### خطای سشن SQLite در داکر (500 روی localhost:8077)
+
+اگر صفحه با خطای `Database file at path [/var/www/html/database/database.sqlite] does not exist` و کوئری روی جدول `sessions` باز شد، یعنی پروسس وب به‌جای PostgreSQL و Redis مقادیر بدون داکر (`DB_CONNECTION=sqlite` و `SESSION_DRIVER=database` در `rag/.env`) را خوانده است. علت در Laravel 13 این است که `php artisan serve` بدون `--no-reload` متغیرهای `environment:` فایل compose را از پروسس وب حذف می‌کند تا تغییرات `.env` را زنده بگیرد؛ مایگریشن و queue و reverb چون مستقیم اجرا می‌شوند درست کار می‌کنند و فقط وب خطا می‌دهد. کش کانفیگ قدیمی روی سیستم (`rag/bootstrap/cache/config.php`) هم همین اثر را دارد.
+
+اصلاح در ریپو انجام شده است: entrypoint سرور را با `--no-reload` اجرا می‌کند و کش کانفیگ/روت/ایونت را قبل از هر دستور artisan پاک می‌کند. در حالت توسعه entrypoint از همان کد bind mount شده اجرا می‌شود، پس ریبیلد لازم نیست:
+
+```powershell
+cd E:\projects\rag-ai
+git pull
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+```
+
+در حالت پیش‌فرض بدون dev، یک بار `docker compose up --build` لازم است تا entrypoint جدید داخل ایمیج برود (با کش لایه‌ها سریع است). پیامد `--no-reload`: بعد از ویرایش `rag/.env` کانتینرها را ری‌استارت کن تا مقدار جدید خوانده شود.
+
+`rag/.env` قدیمی را لازم نیست عوض کنی؛ مقادیر sqlite و database داخلش مخصوص اجرای بدون داکر است و در داکر، `environment:` فایل `docker-compose.yml` برای هر چهار سرویس (app و queue و reverb و scheduler) این‌ها را override می‌کند: `DB_CONNECTION=pgsql` و `SESSION_DRIVER=redis` و `CACHE_STORE=redis` و `QUEUE_CONNECTION=redis`. اگر خواستی `.env` را دستی هم‌جهت کنی، فقط همین چهار خط را به همین مقادیر تغییر بده، ولی آن‌وقت اجرای بدون داکر روی ویندوز دیگر کار نمی‌کند.
+
 ## کانال‌ها روی لوکال در برابر سرور
 
 وبهوک یعنی سرورِ پیام‌رسان باید به آدرس عمومی HTTPS تو برسد؛ روی لوکال چنین آدرسی نداری.
