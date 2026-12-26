@@ -43,9 +43,9 @@ class IndexSource implements ShouldQueue
         try {
             $chunks = [];
             $text = $source->body;
-            for ($i = 0,$len = mb_strlen($text); $i < $len; $i += 700) {
-                $chunks[] = mb_substr($text, $i, 800);
-                if ($i + 800 >= $len) {
+            for ($i = 0,$len = mb_strlen($text); $i < $len; $i += LegalSource::CHUNK_STEP) {
+                $chunks[] = mb_substr($text, $i, LegalSource::CHUNK_SIZE);
+                if ($i + LegalSource::CHUNK_SIZE >= $len) {
                     break;
                 }
             }
