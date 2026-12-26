@@ -42,7 +42,7 @@ class LawSearch
                 $score = count(array_intersect($words, $tokens));
                 if ($score > $best && $score >= ceil(count($words) * 0.6) && ! array_diff(array_filter($words, 'is_numeric'), $tokens)) {
                     $best = $score;
-                    $hits[$s->id] = ['source_id' => $s->id, 'title' => $s->title, 'url' => $s->url, 'text' => mb_strimwidth(trim($part), 0, 2000, '…'), 'score' => $score, 'source' => 'منابع دانش دادبان'];
+                    $hits[$s->id] = ['source_id' => $s->id, 'title' => $s->title, 'url' => $s->url, 'text' => mb_strimwidth(trim($part), 0, 2000, '…'), 'score' => $score, 'source' => __('ui.law_search.s1')];
                 }
             }
         }
@@ -62,8 +62,8 @@ class LawSearch
             $text = $result['content'][0]['text'];
             $refs = [];
             foreach (preg_split('/\n\s*\n(?=\d+\. )/u', $text) as $part) {
-                if (preg_match('~^\d+\. ([^\n]+)\n(.+?)\nمتن کامل:\s*(https://dadrasai\.com/laws/[^\s]+)~us', trim($part), $m)) {
-                    $refs[] = ['title' => trim($m[1]), 'text' => mb_substr(trim($m[2]), 0, 2200), 'url' => $m[3], 'source' => 'دادرس MCP (search_iranian_law)'];
+                if (preg_match(__('ui.law_search.s2'), trim($part), $m)) {
+                    $refs[] = ['title' => trim($m[1]), 'text' => mb_substr(trim($m[2]), 0, 2200), 'url' => $m[3], 'source' => __('ui.law_search.s3')];
                 }
             }
             if (! $refs && str_contains($text, 'https://')) {

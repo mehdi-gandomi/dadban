@@ -36,13 +36,13 @@ class SpeechToText
         $text = match ($provider) {
             'tinyasr' => $this->transcribeWithTinyAsr($wav),
             'vajlabs' => $this->transcribeWithVajLabs($wavBytes),
-            default => throw new SpeechToTextException('ارائه‌دهندهٔ تبدیل صوت به متن تنظیم نشده است.', 503),
+            default => throw new SpeechToTextException(__('ui.speech_to_text.s1'), 503),
         };
 
         $text = trim($text);
         if ($text !== '' && $bot !== null) {
             $seconds = strlen($wav['pcm']) / 2 / max(1, $wav['rate']);
-            $price = VoiceAdminService::PROVIDERS[$selected]['price_per_minute'] ?? 0;
+            $price = VoiceAdminService::providersList()[$selected]['price_per_minute'] ?? 0;
             try {
                 app(UsageRecorder::class)->record(
                     $bot, 'voice', $provider,
@@ -55,7 +55,7 @@ class SpeechToText
             }
         }
         if ($text === '') {
-            throw new SpeechToTextException('صدا واضح شنیده نشد؛ لطفاً دوباره ضبط کنید.', 422);
+            throw new SpeechToTextException(__('ui.speech_to_text.s2'), 422);
         }
 
         return ['text' => $text, 'provider' => $provider];
@@ -68,7 +68,7 @@ class SpeechToText
      */
     private function parseWav(string $bytes): array
     {
-        $invalid = fn (): SpeechToTextException => new SpeechToTextException('فایل صوتی معتبر نیست؛ لطفاً دوباره ضبط کنید.', 422);
+        $invalid = fn (): SpeechToTextException => new SpeechToTextException(__('ui.speech_to_text.s3'), 422);
 
         if (strlen($bytes) < 44 || substr($bytes, 0, 4) !== 'RIFF' || substr($bytes, 8, 4) !== 'WAVE') {
             throw $invalid();
@@ -150,10 +150,10 @@ class SpeechToText
                 ->withBody($wav['pcm'], 'audio/L16;rate='.$wav['rate'])
                 ->post($url);
         } catch (ConnectionException) {
-            throw new SpeechToTextException('سرویس تبدیل صوت در دسترس نیست؛ پیام را متنی بفرستید یا بعداً تلاش کنید.', 503);
+            throw new SpeechToTextException(__('ui.speech_to_text.s4'), 503);
         }
         if (! $response->successful()) {
-            throw new SpeechToTextException('تبدیل صوت به متن ناموفق بود؛ لطفاً دوباره تلاش کنید.', 503);
+            throw new SpeechToTextException(__('ui.speech_to_text.s5'), 503);
         }
 
         return (string) $response->json('text', '');
@@ -163,7 +163,7 @@ class SpeechToText
     {
         $key = (string) config('legal.stt.vajlabs_key', '');
         if ($key === '') {
-            throw new SpeechToTextException('تبدیل صوت واج‌لبز تنظیم نشده است؛ پیام را متنی بفرستید.', 503);
+            throw new SpeechToTextException(__('ui.speech_to_text.s6'), 503);
         }
 
         $baseUrl = rtrim((string) config('legal.stt.vajlabs_base_url', 'https://api.vajlabs.ir/v1'), '/');
@@ -180,7 +180,7 @@ class SpeechToText
                 ->attach('file', $wavBytes, 'voice.wav', ['Content-Type' => 'audio/wav'])
                 ->post($baseUrl.'/transcriptions/sync', ['model' => $model !== '' ? $model : 'shur-sync-stt']);
         } catch (ConnectionException) {
-            throw new SpeechToTextException('سرویس تبدیل صوت در دسترس نیست؛ پیام را متنی بفرستید یا بعداً تلاش کنید.', 503);
+            throw new SpeechToTextException(__('ui.speech_to_text.s4'), 503);
         }
 
         if (! $response->successful()) {
@@ -228,10 +228,10 @@ class SpeechToText
                 return (string) $job->json('transcript.text', '');
             }
             if ($status === 'failed') {
-                throw new SpeechToTextException('تبدیل صوت به متن ناموفق بود؛ لطفاً دوباره تلاش کنید.', 503);
+                throw new SpeechToTextException(__('ui.speech_to_text.s5'), 503);
             }
             if (time() >= $deadline) {
-                throw new SpeechToTextException('تبدیل صوت طول کشید؛ لطفاً دوباره تلاش کنید یا پیام را متنی بفرستید.', 503);
+                throw new SpeechToTextException(__('ui.speech_to_text.s7'), 503);
             }
             if ($interval > 0) {
                 sleep($interval);
@@ -246,6 +246,6 @@ class SpeechToText
         $code = preg_replace('/[^a-z0-9_-]/', '', strtolower((string) $response->json('error.code', '')));
         $suffix = $code !== '' ? ' ('.$code.')' : '';
 
-        return new SpeechToTextException('تبدیل صوت به متن ناموفق بود'.$suffix.'؛ لطفاً دوباره تلاش کنید.', 503);
+        return new SpeechToTextException(__('ui.speech_to_text.s8').$suffix.__('ui.speech_to_text.s9'), 503);
     }
 }

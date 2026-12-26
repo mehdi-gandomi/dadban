@@ -17,6 +17,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -31,28 +32,31 @@ class LegalSettingResource extends Resource
 
     protected static ?int $navigationSort = 0;
 
-    protected static ?string $modelLabel = 'ربات';
-
-    protected static ?string $pluralModelLabel = 'ربات‌ها';
-
     protected static ?string $recordTitleAttribute = 'name';
 
+    public static function getModelLabel(): string { return __('ui.nav.bots_model'); }
+    public static function getPluralModelLabel(): string { return __('ui.nav.bots_plural'); }
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            TextInput::make('name')->label('نام ربات')->required()->maxLength(60),
-            ColorPicker::make('color')->label('رنگ ویجت')->default('#18564c')->required()->rules(['regex:/^#[a-f0-9]{6}$/iD']),
-            TextInput::make('welcome')->label('پیام خوشامد')->default('سلام، من ربات پاسخگوی دادبان هستم. سؤالتان را بپرسید.')->helperText('متنی که هنگام باز شدن ویجت به کاربر نشان داده می‌شود؛ برای هر ربات جداگانه قابل تنظیم است.')->required()->maxLength(250)->columnSpanFull(),
-            Select::make('chat_service_id')->label('سرویس چت (از منوی سرویس‌ها)')->options(fn () => \App\Models\AiService::where('enabled', true)->pluck('name', 'id'))->searchable()->live()->helperText('اگر سرویس انتخاب شود، مدل‌ها از همان سرویس خوانده می‌شوند.'),
-            Select::make('provider')->options(['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => 'OpenAI Compatible', 'openwebui' => 'Open WebUI', 'dify' => 'Dify', 'ollama' => 'Ollama محلی'])->label('ارائه‌دهنده')->default('avalai')->required()->live(),
-            self::modelSelect('model', 'provider', 'مدل چت', 'مدل چت را از فهرست API انتخاب کنید؛ اگر در فهرست نبود با «افزودن» دستی وارد کنید.'),
-            Textarea::make('instructions')->label('دستور پاسخ‌گویی')->maxLength(3000)->columnSpanFull(),
-            Toggle::make('stream')->label('پاسخ تدریجی (Stream)')->default(false),
-            Select::make('embedding_service_id')->label('سرویس بردارسازی (از منوی سرویس‌ها)')->options(fn () => \App\Models\AiService::where('enabled', true)->pluck('name', 'id'))->searchable()->live(),
-            Select::make('embedding_provider')->options(['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => 'OpenAI Compatible', 'ollama' => 'Ollama محلی'])->label('سرویس بردارسازی')->default('avalai')->required()->live(),
-            self::modelSelect('embedding_model', 'embedding_provider', 'مدل بردارسازی (embedding)', '⚠ اگر مدل embedding انتخاب نشود جست‌وجوی برداری خاموش است و منابع embed نمی‌شوند. مدل‌های دارای embed در نامشان مشخص شده‌اند؛ اگر مدلتان در فهرست نبود با «افزودن» دستی وارد کنید.'),
-            Toggle::make('enabled')->label('فعال')->default(true),
-            Toggle::make('dadras')->label('جست‌وجوی حقوقی دادرس')->default(false),
+            TextInput::make('name')->label(__('ui.legal_settings_legal_setting_resource.s1'))->required()->maxLength(60),
+            ColorPicker::make('color')->label(__('ui.legal_settings_legal_setting_resource.s2'))->default('#18564c')->required()->rules(['regex:/^#[a-f0-9]{6}$/iD']),
+            TextInput::make('welcome')->label(__('ui.legal_settings_legal_setting_resource.s3'))->default(__('ui.legal_settings_legal_setting_resource.s4'))->helperText(__('ui.legal_settings_legal_setting_resource.s5'))->required()->maxLength(250)->columnSpanFull(),
+            Select::make('provider')->options(['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => __('ui.bot.custom_service'), 'openwebui' => 'Open WebUI', 'dify' => 'Dify', 'ollama' => __('ui.legal_settings_legal_setting_resource.s8')])->label(__('ui.legal_settings_legal_setting_resource.s9'))->default('avalai')->required()->live()
+                ->afterStateUpdated(fn (Set $set, $state) => $state === 'custom' ? null : $set('chat_service_id', null)),
+            Select::make('chat_service_id')->label(__('ui.legal_settings_legal_setting_resource.s6'))->options(fn () => \App\Models\AiService::where('enabled', true)->pluck('name', 'id'))->searchable()->live()
+                ->visible(fn (Get $get): bool => $get('provider') === 'custom')
+                ->helperText(__('ui.legal_settings_legal_setting_resource.s7')),
+            self::modelSelect('model', 'provider', __('ui.legal_settings_legal_setting_resource.s10'), __('ui.legal_settings_legal_setting_resource.s11')),
+            Textarea::make('instructions')->label(__('ui.legal_settings_legal_setting_resource.s12'))->maxLength(3000)->columnSpanFull(),
+            Toggle::make('stream')->label(__('ui.legal_settings_legal_setting_resource.s13'))->default(false),
+            Select::make('embedding_provider')->options(['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => __('ui.bot.custom_service'), 'ollama' => __('ui.legal_settings_legal_setting_resource.s8')])->label(__('ui.legal_settings_legal_setting_resource.s15'))->default('avalai')->required()->live()
+                ->afterStateUpdated(fn (Set $set, $state) => $state === 'custom' ? null : $set('embedding_service_id', null)),
+            Select::make('embedding_service_id')->label(__('ui.legal_settings_legal_setting_resource.s14'))->options(fn () => \App\Models\AiService::where('enabled', true)->pluck('name', 'id'))->searchable()->live()
+                ->visible(fn (Get $get): bool => $get('embedding_provider') === 'custom'),
+            self::modelSelect('embedding_model', 'embedding_provider', __('ui.legal_settings_legal_setting_resource.s16'), __('ui.legal_settings_legal_setting_resource.s17')),
+            Toggle::make('enabled')->label(__('ui.legal_settings_legal_setting_resource.s18'))->default(true),
+            Toggle::make('dadras')->label(__('ui.legal_settings_legal_setting_resource.s19'))->default(false),
         ]);
     }
 
@@ -60,10 +64,10 @@ class LegalSettingResource extends Resource
     private static function modelSelect(string $field, string $providerField, string $label, string $help): Select
     {
         return Select::make($field)->label($label)->searchable()->native(false)
-            ->placeholder('از فهرست مدل‌های API انتخاب کنید')
+            ->placeholder(__('ui.legal_settings_legal_setting_resource.s20'))
             ->options(function (Get $get) use ($field, $providerField): array {
                 $serviceId = $get(str_replace('_provider', '_service_id', $providerField) === $providerField ? 'chat_service_id' : str_replace('_provider', '_service_id', $providerField));
-                $service = $serviceId ? \App\Models\AiService::find($serviceId) : null;
+                $service = ($serviceId && $get($providerField) === 'custom') ? \App\Models\AiService::find($serviceId) : null;
                 $result = $service ? app(LlmAdminService::class)->modelsForService($service) : app(LlmAdminService::class)->models((string) ($get($providerField) ?: 'avalai'));
                 $options = collect($result['models'])->mapWithKeys(fn (string $id) => [$id => str_contains(strtolower($id), 'embed') ? $id.' (embedding)' : $id])->all();
                 $current = $get($field);
@@ -76,23 +80,23 @@ class LegalSettingResource extends Resource
             ->helperText(function (Get $get) use ($providerField, $help): string {
                 $result = app(LlmAdminService::class)->models((string) ($get($providerField) ?: 'avalai'));
 
-                return $result['ok'] ? $help.' ('.$result['message'].')' : $help.' '.$result['message'].($result['detail'] ? ' جزئیات فنی: '.$result['detail'] : '');
+                return $result['ok'] ? $help.' ('.$result['message'].')' : $help.' '.$result['message'].($result['detail'] ? __('ui.legal_settings_legal_setting_resource.s21').$result['detail'] : '');
             })
-            ->createOptionForm([TextInput::make('name')->label('نام مدل (دستی)')->required()->maxLength(120)])
+            ->createOptionForm([TextInput::make('name')->label(__('ui.legal_settings_legal_setting_resource.s22'))->required()->maxLength(120)])
             ->createOptionUsing(fn (array $data): string => trim((string) $data['name']));
     }
 
     public static function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('name')->label('ربات')->searchable(),
-            TextColumn::make('provider')->label('سرویس'),
-            TextColumn::make('model')->label('مدل')->placeholder('جست‌وجو'),
-            IconColumn::make('enabled')->label('فعال')->boolean(),
+            TextColumn::make('name')->label(__('ui.legal_settings_legal_setting_resource.s23'))->searchable(),
+            TextColumn::make('provider')->label(__('ui.legal_settings_legal_setting_resource.s24')),
+            TextColumn::make('model')->label(__('ui.legal_settings_legal_setting_resource.s25'))->placeholder(__('ui.legal_settings_legal_setting_resource.s26')),
+            IconColumn::make('enabled')->label(__('ui.legal_settings_legal_setting_resource.s18'))->boolean(),
         ])->recordActions([
-            EditAction::make()->label('ویرایش'),
-            ...collect(['inbox' => 'گفتگوها', 'settings' => 'تنظیمات', 'embed' => 'نصب'])->map(fn ($label, $tab) => Action::make($tab)->label($label)->url(fn (LegalSetting $record) => url('/admin/workspace').'?bot='.$record->id.'&tab='.$tab))->values()->all(),
-            Action::make('sources')->label('منابع')->url(fn (LegalSetting $record) => url('/admin/knowledge-management').'?bot='.$record->id),
+            EditAction::make()->label(__('ui.legal_settings_legal_setting_resource.s27')),
+            ...collect(['inbox' => __('ui.legal_settings_legal_setting_resource.s28'), 'settings' => __('ui.legal_settings_legal_setting_resource.s29'), 'embed' => __('ui.legal_settings_legal_setting_resource.s30')])->map(fn ($label, $tab) => Action::make($tab)->label($label)->url(fn (LegalSetting $record) => url('/admin/workspace').'?bot='.$record->id.'&tab='.$tab))->values()->all(),
+            Action::make('sources')->label(__('ui.legal_settings_legal_setting_resource.s31'))->url(fn (LegalSetting $record) => url('/admin/knowledge-management').'?bot='.$record->id),
         ]);
     }
 

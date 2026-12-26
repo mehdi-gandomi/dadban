@@ -40,11 +40,11 @@ class InboxService
     public function handoffSummary(Consultation $chat, string $reason): string
     {
         $messages = $chat->messages()->latest('id')->limit(10)->get()->reverse();
-        $lines = ['علت ارجاع: '.$reason, 'درخواست: '.$chat->title];
+        $lines = [__('ui.inbox_service.s1').$reason, __('ui.inbox_service.s2').$chat->title];
         foreach ($messages as $m) {
             $lines[] = $m->role.': '.mb_substr($m->body, 0, 200);
         }
-        $lines[] = 'اقدام پیشنهادی: بررسی سابقه و پاسخ با استناد به منبع.';
+        $lines[] = __('ui.inbox_service.s3');
         $summary = implode("\n", $lines);
         $chat->update(['summary' => $summary, 'handoff_reason' => $reason]);
 
@@ -56,10 +56,10 @@ class InboxService
     {
         $lastUser = $chat->messages()->where('role', 'user')->latest('id')->value('body') ?? '';
         return match ($action) {
-            'summarize' => $this->handoffSummary($chat, $chat->handoff_reason ?? 'درخواست اپراتور'),
+            'summarize' => $this->handoffSummary($chat, $chat->handoff_reason ?? __('ui.inbox_service.s4')),
             'rewrite' => trim((string) $text),
             'translate' => trim((string) $text),
-            default => 'سلام، دربارهٔ «'.mb_substr($lastUser, 0, 120).'» بررسی کردم و نتیجه را همینجا اعلام می‌کنم.',
+            default => __('ui.inbox_service.s5').mb_substr($lastUser, 0, 120).__('ui.inbox_service.s6'),
         };
     }
 }

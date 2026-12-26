@@ -19,41 +19,41 @@ use Filament\Tables\Table;
 class AiServiceResource extends Resource {
     protected static ?string $model = AiService::class;
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedServerStack;
-    protected static ?string $navigationLabel = 'سرویس‌ها';
     protected static ?int $navigationSort = 2;
-    protected static ?string $modelLabel = 'سرویس';
-    protected static ?string $pluralModelLabel = 'سرویس‌ها';
+    public static function getNavigationLabel(): string { return __('ui.nav.services'); }
+    public static function getModelLabel(): string { return __('ui.nav.services_model'); }
+    public static function getPluralModelLabel(): string { return __('ui.nav.services_plural'); }
     public static function form(Schema $schema): Schema {
         return $schema->components([
-            TextInput::make('name')->label('نام سرویس')->required()->maxLength(80),
-            Select::make('type')->label('نوع')->required()->options([
+            TextInput::make('name')->label(__('ui.ai_services_ai_service_resource.s1'))->required()->maxLength(80),
+            Select::make('type')->label(__('ui.ai_services_ai_service_resource.s2'))->required()->options([
                 'avalai' => 'AvalAI', 'openai' => 'OpenAI', 'openwebui' => 'Open WebUI',
-                'ollama' => 'Ollama', 'custom' => 'OpenAI-compatible', 'dify' => 'Dify',
+                'ollama' => 'Ollama', 'custom' => __('ui.bot.custom_service'), 'dify' => 'Dify',
             ])->default('custom'),
             TextInput::make('base_url')->label('Base URL')->url()->maxLength(500)
-                ->helperText('خالی یعنی آدرس پیش‌فرض همین نوع؛ برای Open WebUI داکری: http://host.docker.internal:3090/api'),
-            TextInput::make('api_key')->label('کلید جدید API')->password()->revealable(false)->dehydrated(fn ($state) => filled($state))
-                ->helperText('مقدار فعلی هرگز نمایش داده نمی‌شود؛ خالی یعنی کلید قبلی بماند، پر کردن یعنی جایگزین شود. رمزنگاری‌شده ذخیره می‌شود.'),
-            Toggle::make('enabled')->label('فعال')->default(true),
+                ->helperText(__('ui.ai_services_ai_service_resource.s3')),
+            TextInput::make('api_key')->label(__('ui.ai_services_ai_service_resource.s4'))->password()->revealable(false)->dehydrated(fn ($state) => filled($state))
+                ->helperText(__('ui.ai_services_ai_service_resource.s5')),
+            Toggle::make('enabled')->label(__('ui.ai_services_ai_service_resource.s6'))->default(true),
         ]);
     }
     public static function table(Table $table): Table {
         return $table->columns([
-            TextColumn::make('name')->label('نام')->searchable(),
-            TextColumn::make('type')->label('نوع'),
-            TextColumn::make('base_url')->label('Base URL')->placeholder('پیش‌فرض'),
-            TextColumn::make('key_status')->label('کلید')->state(fn (AiService $r) => $r->api_key ? 'تنظیم شده' : 'تنظیم نشده'),
-            IconColumn::make('enabled')->label('فعال')->boolean(),
+            TextColumn::make('name')->label(__('ui.ai_services_ai_service_resource.s7'))->searchable(),
+            TextColumn::make('type')->label(__('ui.ai_services_ai_service_resource.s2')),
+            TextColumn::make('base_url')->label('Base URL')->placeholder(__('ui.ai_services_ai_service_resource.s8')),
+            TextColumn::make('key_status')->label(__('ui.ai_services_ai_service_resource.s9'))->state(fn (AiService $r) => $r->api_key ? __('ui.ai_services_ai_service_resource.s10') : __('ui.ai_services_ai_service_resource.s11')),
+            IconColumn::make('enabled')->label(__('ui.ai_services_ai_service_resource.s6'))->boolean(),
         ])->recordActions([
-            EditAction::make()->label('ویرایش'),
-            Action::make('test')->label('تست اتصال و مدل‌ها')->action(function (AiService $record) {
+            EditAction::make()->label(__('ui.ai_services_ai_service_resource.s12')),
+            Action::make('test')->label(__('ui.ai_services_ai_service_resource.s13'))->action(function (AiService $record) {
                 $result = app(\App\Services\LlmAdminService::class)->modelsForService($record, true);
-                Notification::make()->title($result['message'])->body($result['detail'] ?? implode('، ', array_slice($result['models'], 0, 10)))
+                Notification::make()->title($result['message'])->body($result['detail'] ?? implode(__('ui.ai_services_ai_service_resource.s14'), array_slice($result['models'], 0, 10)))
                     ->{$result['ok'] ? 'success' : 'danger'}()->send();
             }),
-            Action::make('clear_key')->label('حذف کلید')->color('danger')->requiresConfirmation()
+            Action::make('clear_key')->label(__('ui.ai_services_ai_service_resource.s15'))->color('danger')->requiresConfirmation()
                 ->action(fn (AiService $record) => $record->update(['api_key' => null])),
-            DeleteAction::make()->label('حذف'),
+            DeleteAction::make()->label(__('ui.ai_services_ai_service_resource.s16')),
         ]);
     }
     public static function getPages(): array { return ['index' => ManageAiServices::route('/')]; }

@@ -64,7 +64,7 @@ class WidgetController extends Controller
             $result = $speechToText->transcribe((string) file_get_contents($data['audio']->getRealPath()), $bot);
         } catch (SpeechToTextException $exception) {
             app(\App\Services\ErrorRecorder::class)->record('widget', $exception);
-            return response()->json(['message' => 'خطایی رخ داد، دوباره تلاش کنید.'], $exception->status);
+            return response()->json(['message' => __('ui.widget_controller.s1')], $exception->status);
         }
 
         // Voice transcripts may be longer than typed messages (body is text);
@@ -88,16 +88,16 @@ class WidgetController extends Controller
             $message = $c->messages()->create(['role' => 'user', 'body' => $q]);
             if ($human && $c->state === 'bot') {
                 $c->state = 'waiting';
-                $c->handoff_reason = 'درخواست مشتری';
+                $c->handoff_reason = __('ui.widget_controller.s2');
                 $c->sla_due_at = now()->addMinutes(15);
-                $c->messages()->create(['role' => 'system', 'body' => 'درخواست ثبت شد. پاسخ پشتیبان در همین گفتگو نمایش داده می‌شود.']);
+                $c->messages()->create(['role' => 'system', 'body' => __('ui.widget_controller.s3')]);
             }
             $c->touch();
 
             return [$c, $message->id];
         });
         if ($human) {
-            app(InboxService::class)->handoffSummary($chat, 'درخواست مشتری');
+            app(InboxService::class)->handoffSummary($chat, __('ui.widget_controller.s2'));
             app(InboxService::class)->autoAssign($chat->fresh());
             $chat->refresh();
         }

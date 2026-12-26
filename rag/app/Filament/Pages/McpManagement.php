@@ -14,12 +14,11 @@ class McpManagement extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedServerStack;
 
-    protected static ?string $navigationLabel = 'سرورهای MCP';
-
-    protected static ?string $title = 'سرورهای MCP و ابزارهای ربات';
-
     protected static ?int $navigationSort = 4;
 
+
+    public static function getNavigationLabel(): string { return __('ui.nav.mcp'); }
+    public function getTitle(): string { return __('ui.nav.mcp_title'); }
     protected string $view = 'filament.pages.mcp-management';
 
     public string $name = '';
@@ -40,10 +39,10 @@ class McpManagement extends Page
         $client = app(McpClient::class);
         $name = $client->keyName($server);
         if (! $name) {
-            return 'بدون کلید';
+            return __('ui.mcp_management.s1');
         }
 
-        return $name.': '.($client->keyConfigured($server) ? 'تنظیم شده' : 'تنظیم نشده');
+        return $name.': '.($client->keyConfigured($server) ? __('ui.mcp_management.s2') : __('ui.mcp_management.s3'));
     }
 
     public function getBots()
@@ -58,11 +57,11 @@ class McpManagement extends Page
             'url' => 'nullable|required_without:command|url:http,https|max:2000',
             'command' => 'nullable|required_without:url|string|max:2000',
             'botId' => 'nullable|exists:legal_settings,id',
-        ], [], ['name' => 'نام', 'url' => 'آدرس', 'command' => 'دستور', 'botId' => 'ربات']);
+        ], [], ['name' => __('ui.mcp_management.s4'), 'url' => __('ui.mcp_management.s5'), 'command' => __('ui.mcp_management.s6'), 'botId' => __('ui.mcp_management.s7')]);
         McpServer::create(['name' => $this->name, 'url' => $this->url ?: null,
             'command' => $this->command ?: null, 'bot_id' => $this->botId, 'enabled' => true]);
         $this->reset(['name', 'url', 'command', 'botId']);
-        Notification::make()->title('سرور MCP اضافه شد؛ حالا تست اتصال بگیر.')->success()->send();
+        Notification::make()->title(__('ui.mcp_management.s8'))->success()->send();
     }
 
     public function test(int $id): void
@@ -80,6 +79,6 @@ class McpManagement extends Page
     public function deleteServer(int $id): void
     {
         McpServer::findOrFail($id)->delete();
-        Notification::make()->title('سرور MCP حذف شد.')->success()->send();
+        Notification::make()->title(__('ui.mcp_management.s9'))->success()->send();
     }
 }

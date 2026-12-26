@@ -7,7 +7,10 @@ use App\Models\LegalSetting;
 use App\Models\LegalSource;
 use App\Services\DocumentExtractor;
 use App\Services\KnowledgeSync;
+use App\Models\AppSetting;
 use App\Services\LegalAnswer;
+use App\Services\LlmAdminService;
+use App\Services\ModelGateway;
 use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -21,12 +24,11 @@ class KnowledgeManagement extends Page
 
     use WithFileUploads;
 
-    protected static ?string $navigationLabel = 'منابع دانش';
-
-    protected static ?string $title = 'منابع دانش و اسناد آموزش ربات';
-
     protected static ?int $navigationSort = 1;
 
+
+    public static function getNavigationLabel(): string { return __('ui.nav.knowledge'); }
+    public function getTitle(): string { return __('ui.nav.knowledge_title'); }
     protected string $view = 'filament.pages.knowledge-management';
 
     public ?int $botId = null;
@@ -50,10 +52,15 @@ class KnowledgeManagement extends Page
 
     public ?array $testResult = null;
 
+    public int $embeddingTimeout = 60;
+
+    public ?array $embeddingTest = null;
+
     public function mount(): void
     {
         $requested = (int) request('bot');
         $this->botId = LegalSetting::whereKey($requested)->value('id') ?? LegalSetting::orderBy('id')->value('id');
+        $this->embeddingTimeout = ModelGateway::embeddingTimeout();
     }
 
     public function getBots()
@@ -98,7 +105,7 @@ class KnowledgeManagement extends Page
             'botId' => 'required|exists:legal_settings,id',
             'files' => 'required|array|min:1|max:20',
             'files.*' => 'file|mimes:txt,md,csv,pdf,docx,xlsx|max:10240',
-        ], [], ['botId' => 'ربات', 'files' => 'فایل‌ها']);
+        ], [], ['botId' => __('ui.knowledge_management.s1'), 'files' => __('ui.knowledge_management.s2')]);
         $ok = 0;
         $failed = [];
         foreach ($this->files as $file) {
@@ -121,7 +128,7 @@ class KnowledgeManagement extends Page
         }
         $this->files = [];
         Notification::make()
-            ->title($ok.' سند اضافه و برای ایندکس/embedding صف شد.'.($failed ? ' ناموفق: '.implode(' | ', $failed) : ''))
+            ->title($ok.__('ui.knowledge_management.s3').($failed ? __('ui.knowledge_management.s4').implode(' | ', $failed) : ''))
             ->{$ok ? 'success' : 'danger'}()->send();
     }
 
@@ -136,7 +143,7 @@ class KnowledgeManagement extends Page
             'botId' => 'required|exists:legal_settings,id',
             'textTitle' => 'required|string|max:200',
             'textBody' => 'required|string|min:10|max:500000',
-        ], [], ['botId' => 'ربات', 'textTitle' => 'عنوان', 'textBody' => 'متن']);
+        ], [], ['botId' => __('ui.knowledge_management.s1'), 'textTitle' => __('ui.knowledge_management.s5'), 'textBody' => __('ui.knowledge_management.s6')]);
         $source = LegalSource::create([
             'bot_id' => $this->botId, 'title' => $this->textTitle, 'url' => '',
             'body' => $this->textBody, 'active' => $this->active, 'source_type' => 'text',
@@ -144,7 +151,7 @@ class KnowledgeManagement extends Page
         ]);
         IndexSource::schedule($source);
         $this->reset(['textTitle', 'textBody']);
-        Notification::make()->title('منبع متنی ذخیره و برای ایندکس صف شد.')->success()->send();
+        Notification::make()->title(__('ui.knowledge_management.s7'))->success()->send();
     }
 
     public function addLink(): void
@@ -152,11 +159,11 @@ class KnowledgeManagement extends Page
         $this->validate([
             'botId' => 'required|exists:legal_settings,id',
             'linkUrl' => 'required|url:https|max:2000',
-        ], [], ['botId' => 'ربات', 'linkUrl' => 'پیوند']);
+        ], [], ['botId' => __('ui.knowledge_management.s1'), 'linkUrl' => __('ui.knowledge_management.s8')]);
         try {
             $page = app(KnowledgeSync::class)->fetchPage($this->linkUrl);
         } catch (\Throwable $e) {
-            Notification::make()->title('گرفتن صفحه ناموفق بود: '.$e->getMessage())->danger()->send();
+            Notification::make()->title(__('ui.knowledge_management.s9').$e->getMessage())->danger()->send();
 
             return;
         }
@@ -168,29 +175,29 @@ class KnowledgeManagement extends Page
         );
         IndexSource::schedule($source->fresh());
         $this->reset('linkUrl');
-        Notification::make()->title('صفحه گرفته شد: «'.$page['title'].'» و برای ایندکس صف شد.')->success()->send();
+        Notification::make()->title(__('ui.knowledge_management.s10').$page['title'].__('ui.knowledge_management.s11'))->success()->send();
     }
 
     public function syncSource(int $id): void
     {
         $source = LegalSource::where('bot_id', $this->botId)->findOrFail($id);
         if (! $source->url) {
-            Notification::make()->title('این منبع پیوند ندارد؛ همگام‌سازی فقط برای منابع پیوندی است.')->warning()->send();
+            Notification::make()->title(__('ui.knowledge_management.s12'))->warning()->send();
 
             return;
         }
         try {
             $changed = app(KnowledgeSync::class)->sync($source);
-            Notification::make()->title($changed ? 'صفحه دوباره گرفته شد و متن تازه ایندکس می‌شود.' : 'صفحه تغییری نکرده بود.')->success()->send();
+            Notification::make()->title($changed ? __('ui.knowledge_management.s13') : __('ui.knowledge_management.s14'))->success()->send();
         } catch (\Throwable $e) {
-            Notification::make()->title('همگام‌سازی ناموفق بود: '.$e->getMessage())->danger()->send();
+            Notification::make()->title(__('ui.knowledge_management.s15').$e->getMessage())->danger()->send();
         }
     }
 
     public function askBot(): void
     {
         $this->validate(['botId' => 'required|exists:legal_settings,id', 'testQuestion' => 'required|string|max:500'],
-            [], ['botId' => 'ربات', 'testQuestion' => 'سؤال']);
+            [], ['botId' => __('ui.knowledge_management.s1'), 'testQuestion' => __('ui.knowledge_management.s16')]);
         $bot = LegalSetting::findOrFail($this->botId);
         $this->testResult = app(LegalAnswer::class)->answer($this->testQuestion, true, $bot, null, 'panel-test');
     }
@@ -199,7 +206,43 @@ class KnowledgeManagement extends Page
     {
         $source = LegalSource::where('bot_id', $this->botId)->findOrFail($id);
         IndexSource::schedule($source);
-        Notification::make()->title('ایندکس دوبارهٔ «'.$source->title.'» صف شد.')->success()->send();
+        Notification::make()->title(__('ui.knowledge_management.s17').$source->title.__('ui.knowledge_management.s18'))->success()->send();
+    }
+
+    public function failedCount(): int
+    {
+        return $this->botId ? LegalSource::where('bot_id', $this->botId)->where('index_state', 'failed')->count() : 0;
+    }
+
+    public function retryFailed(): void
+    {
+        $sources = LegalSource::where('bot_id', $this->botId)->where('index_state', 'failed')->get();
+        foreach ($sources as $source) {
+            IndexSource::schedule($source);
+        }
+        Notification::make()
+            ->title($sources->isEmpty() ? __('ui.knowledge_management.s19') : __('ui.knowledge_management.s20').$sources->count().__('ui.knowledge_management.s21'))
+            ->{$sources->isEmpty() ? 'warning' : 'success'}()->send();
+    }
+
+    public function saveEmbeddingTimeout(): void
+    {
+        $this->validate(['embeddingTimeout' => 'required|integer|min:10|max:300'], [], ['embeddingTimeout' => __('ui.knowledge_management.s22')]);
+        AppSetting::put('embedding_timeout_seconds', (string) $this->embeddingTimeout);
+        Notification::make()->title(__('ui.knowledge_management.s23').$this->embeddingTimeout.__('ui.knowledge_management.s24'))->success()->send();
+    }
+
+    public function testEmbedding(): void
+    {
+        $bot = LegalSetting::with('embeddingService')->findOrFail($this->botId);
+        if (! $bot->embedding_model) {
+            $this->embeddingTest = ['ok' => false, 'message' => __('ui.knowledge_management.s25'), 'latency_ms' => 0];
+        } else {
+            $result = app(LlmAdminService::class)->testConnection($bot->embedding_provider ?: 'avalai', $bot->embeddingService);
+            $this->embeddingTest = $result + ['service' => $bot->embeddingService?->name ?: $bot->embedding_provider, 'model' => $bot->embedding_model];
+        }
+        Notification::make()->title(__('ui.knowledge_management.s26').$this->embeddingTest['message'])
+            ->{$this->embeddingTest['ok'] ? 'success' : 'danger'}()->send();
     }
 
     public function toggleActive(int $id): void
@@ -212,7 +255,7 @@ class KnowledgeManagement extends Page
     public function deleteSource(int $id): void
     {
         LegalSource::where('bot_id', $this->botId)->findOrFail($id)->delete();
-        Notification::make()->title('سند حذف شد.')->success()->send();
+        Notification::make()->title(__('ui.knowledge_management.s27'))->success()->send();
     }
 
     public function showChunks(int $id): void

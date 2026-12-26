@@ -17,7 +17,7 @@ class LegalAnswer
         if (in_array($text, ['سلام', 'سلام علیکم', 'درود', 'وقت بخیر', 'صبح بخیر', 'عصر بخیر', 'شب بخیر', 'خسته نباشید', 'سلام چطوری', 'سلام خوبی', 'چطوری', 'خوبی'], true)) {
             return 'greeting';
         }
-        foreach (['چه کاری می کنی', 'چه کاری میکنی', 'چیکار می کنی', 'چیکار میکنی', 'چه کارهایی می کنی', 'تو کی هستی', 'شما کی هستید', 'خودت را معرفی کن', 'خودتو معرفی کن', 'معرفی کن', 'قابلیت های تو', 'چه کمکی می توانی', 'چه کمکی میتونی', 'برای چه کاری هستی'] as $phrase) {
+        foreach ([__('ui.legal_answer.s1'), __('ui.legal_answer.s2'), __('ui.legal_answer.s3'), __('ui.legal_answer.s4'), __('ui.legal_answer.s5'), __('ui.legal_answer.s6'), __('ui.legal_answer.s7'), __('ui.legal_answer.s8'), __('ui.legal_answer.s9'), __('ui.legal_answer.s10'), __('ui.legal_answer.s11'), __('ui.legal_answer.s12'), __('ui.legal_answer.s13'), __('ui.legal_answer.s14')] as $phrase) {
             if (str_contains($text, $phrase)) {
                 return 'about';
             }
@@ -31,7 +31,7 @@ class LegalAnswer
         $emit ??= static function (string $delta) {};
         $intent = $this->intent($q);
         if ($intent === 'greeting') {
-            $body = 'سلام! من ربات پاسخگوی '.$settings->name.' هستم. سؤالتان را بپرسید تا بر اساس منابع پاسخ بدهم.';
+            $body = __('ui.legal_answer.s15').$settings->name.__('ui.legal_answer.s16');
             foreach (preg_split('/(?<=\s)/u', $body) as $word) {
                 $emit($word);
             }
@@ -39,7 +39,7 @@ class LegalAnswer
             return ['body' => $body, 'refs' => []];
         }
         if ($intent === 'about') {
-            return ['body' => 'من ربات پاسخگوی '.$settings->name.' هستم؛ بر اساس منابع و اسنادی که برایم ثبت شده به سؤال‌ها پاسخ می‌دهم و منبع هر پاسخ را نشان می‌دهم. اگر پاسخ را در منابع پیدا نکنم، حدس نمی‌زنم و می‌توانم شما را به پشتیبان انسانی وصل کنم. سؤالتان را بپرسید.', 'refs' => []];
+            return ['body' => __('ui.legal_answer.s17').$settings->name.__('ui.legal_answer.s18'), 'refs' => []];
         }
         if ($external && $settings->organization?->capExceeded()) {
             $external = false;
@@ -54,7 +54,7 @@ class LegalAnswer
                 app(ErrorRecorder::class)->record('llm', $e, $settings->id);
             }
 
-            return ['body' => 'خطایی رخ داد، دوباره تلاش کنید. تنظیمات اتصال را بررسی کنید یا از پشتیبان کمک بگیرید.', 'refs' => []];
+            return ['body' => __('ui.legal_answer.s19'), 'refs' => []];
         }
         $refs = $this->search->local($q, $settings->id);
         $warning = '';
@@ -64,7 +64,7 @@ class LegalAnswer
                 $refs = collect([$refs[0] ?? null, ...$semantic, ...array_slice($refs, 1)])->filter()->unique('text')->take(4)->values()->all();
             } catch (Throwable $e) {
                 app(ErrorRecorder::class)->record('embedding', $e, $settings->id);
-                $warning = 'به ارائه‌دهندهٔ embedding ('.$settings->embedding_provider.' / '.$settings->embedding_model.') وصل نشدم؛ نتایج متنی نمایش داده می‌شوند.\n';
+                $warning = __('ui.legal_answer.s20').$settings->embedding_provider.' / '.$settings->embedding_model.__('ui.legal_answer.s21');
             }
         }
         if ($external && $settings->dadras) {
@@ -76,11 +76,11 @@ class LegalAnswer
                 }
             } catch (Throwable $e) {
                 app(ErrorRecorder::class)->record('mcp', $e, $settings->id);
-                $warning = "ارتباط با دادرس برقرار نشد. فقط منابع داخلی بررسی شدند.\n";
+                $warning = __('ui.legal_answer.s22');
             }
         }
         if (! $refs) {
-            return ['body' => $warning.'منبع کافی پیدا نکردم. موضوع را دقیق‌تر بنویسید یا از پشتیبان کمک بگیرید.', 'refs' => []];
+            return ['body' => $warning.__('ui.legal_answer.s23'), 'refs' => []];
         }
         $p = config('legal.providers.'.$settings->provider);
         if ($external && $settings->model && $p && $p['url'] && ($p['key'] || $settings->provider === 'custom')) {
@@ -92,10 +92,10 @@ class LegalAnswer
             } catch (Throwable $e) {
                 app(ErrorRecorder::class)->record('llm', $e, $settings->id);
             }
-            $warning .= "پاسخ مستند مدل دریافت نشد. متن بازیابی‌شده را ببینید.\n";
+            $warning .= __('ui.legal_answer.s24');
         }
 
-        $body = $warning.'بر اساس منبع «'.$refs[0]['title'].'» [1]: '.$refs[0]['text'];
+        $body = $warning.__('ui.legal_answer.s25').$refs[0]['title'].'» [1]: '.$refs[0]['text'];
         foreach (preg_split('/(?<=\s)/u', $body) as $word) {
             $emit($word);
         }

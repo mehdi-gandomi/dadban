@@ -46,8 +46,8 @@ class VoiceController extends Controller
         $chat = Consultation::create([
             'owner' => hash('sha256', 'voice:'.$data['call_id']),
             'bot_id' => $bot->id, 'channel' => 'voice',
-            'title' => 'تماس تلفنی', 'state' => 'waiting',
-            'handoff_reason' => $data['reason'] ?? 'انتقال از تلفن',
+            'title' => __('ui.voice_controller.s1'), 'state' => 'waiting',
+            'handoff_reason' => $data['reason'] ?? __('ui.voice_controller.s2'),
             'sla_due_at' => now()->addMinutes(15),
         ]);
         foreach ($data['transcript'] as $turn) {

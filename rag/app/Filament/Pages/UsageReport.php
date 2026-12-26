@@ -11,12 +11,11 @@ class UsageReport extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBar;
 
-    protected static ?string $navigationLabel = 'گزارش مصرف';
-
-    protected static ?string $title = 'گزارش مصرف LLM و سرویس‌ها';
-
     protected static ?int $navigationSort = 5;
 
+
+    public static function getNavigationLabel(): string { return __('ui.nav.usage'); }
+    public function getTitle(): string { return __('ui.nav.usage_title'); }
     protected string $view = 'filament.pages.usage-report';
 
     public int $days = 30;

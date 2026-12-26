@@ -26,21 +26,30 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->login()->brandName('دادبان')
+            ->login()->brandName(__('ui.brand'))
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => Blade::render(<<<'HTML'
                 <style>
                 @font-face{font-family:Vazirmatn;src:url('/fonts/vazir.woff2') format('woff2');font-display:swap}
                 html{direction:rtl} body,.fi-body{font-family:Vazirmatn,Tahoma,sans-serif}
                 .dadban-rtl{text-align:right;line-height:1.9}
                 .dadban-table{width:100%;border-collapse:collapse;font-size:14px;background:rgba(127,127,127,.06);border-radius:12px;overflow:hidden}
-                .dadban-table th,.dadban-table td{padding:10px 14px;text-align:right;border-bottom:1px solid rgba(127,127,127,.25);vertical-align:top;word-break:break-word}
+                .dadban-table th,.dadban-table td{padding:10px 14px;text-align:right;border-bottom:1px solid rgba(127,127,127,.25);vertical-align:top;overflow-wrap:break-word}
                 .dadban-table td[dir=ltr],.dadban-table th[dir=ltr]{text-align:left;direction:ltr;unicode-bidi:isolate}
                 .dadban-card{border:1px solid rgba(127,127,127,.3);border-radius:14px;padding:18px;display:grid;gap:14px}
                 .dadban-card label{display:grid;gap:6px;font-size:14px}
                 .dadban-input{width:100%;border:1px solid rgba(127,127,127,.45);border-radius:10px;padding:9px 12px;background:transparent;color:inherit}
                 .dadban-btn{background:#059669;color:#fff;border:0;border-radius:10px;padding:10px 22px;font-weight:700;cursor:pointer;justify-self:start}
                 .dadban-actions{white-space:nowrap}.dadban-actions button{border:1px solid rgba(127,127,127,.45);background:transparent;color:inherit;border-radius:8px;padding:5px 10px;margin-inline-end:6px;cursor:pointer}
-                .dadban-error{color:#f87171}.dadban-chunk{border-inline-start:3px solid #059669;padding:6px 12px;margin:8px 0;white-space:pre-wrap}
+                .dadban-error{color:#f87171}
+                .dadban-table-wrap{overflow-x:auto;border-radius:12px}
+                .dadban-error-table{min-width:1020px;table-layout:fixed}
+                .dadban-nowrap{white-space:nowrap}
+                .dadban-message{white-space:normal;overflow-wrap:break-word;line-height:1.9}
+                .dadban-badge{display:inline-block;white-space:nowrap;border:1px solid rgba(127,127,127,.5);border-radius:999px;padding:2px 12px;font-size:13px}
+                .dadban-badge-danger{color:#f87171;border-color:rgba(248,113,113,.6)}
+                .dadban-detail summary{cursor:pointer;white-space:nowrap}
+                .dadban-detail pre{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:rgba(127,127,127,.12);border-radius:10px;padding:12px;font-size:12px;line-height:1.7}
+                .dadban-btn-danger{background:#dc2626}.dadban-chunk{border-inline-start:3px solid #059669;padding:6px 12px;margin:8px 0;white-space:pre-wrap}
                 code{direction:ltr;unicode-bidi:isolate}
                 [role=switch]{direction:ltr;flex:none}
                 .fi-fo-toggle .fi-fo-field-wrp-label,.fi-toggle{direction:ltr}

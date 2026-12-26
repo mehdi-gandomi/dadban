@@ -53,7 +53,7 @@ class DeskController extends Controller
     public function create(Request $r)
     {
         $org = $r->user()->ensureOrganization();
-        $bot = LegalSetting::create($r->validate(['name' => 'required|string|max:60']) + ['dadras' => false, 'welcome' => 'سلام، من ربات پاسخگوی دادبان هستم. سؤالتان را بپرسید.', 'organization_id' => $org->id]);
+        $bot = LegalSetting::create($r->validate(['name' => 'required|string|max:60']) + ['dadras' => false, 'welcome' => __('ui.desk_controller.s1'), 'organization_id' => $org->id]);
         AuditLog::record('bot.created', $org->id, $bot);
 
         return redirect('/admin/workspace?bot='.$bot->id);
@@ -65,7 +65,7 @@ class DeskController extends Controller
         $data = $r->validate(['name' => 'required|string|max:60', 'color' => ['required', 'regex:/^#[a-f0-9]{6}$/i'], 'welcome' => 'required|string|max:250', 'origins' => 'nullable|string|max:2000', 'instructions' => 'nullable|string|max:3000', 'provider' => ['required', Rule::in(array_keys(config('legal.providers')))], 'model' => 'nullable|string|max:120']);
         foreach (preg_split('/\s+/', trim($data['origins'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) as $origin) {
             if (! preg_match('~^https?://[a-z0-9.-]+(:\d{1,5})?$~iD', $origin)) {
-                throw ValidationException::withMessages(['origins' => 'هر دامنه را با https و بدون مسیر وارد کنید.']);
+                throw ValidationException::withMessages(['origins' => __('ui.desk_controller.s2')]);
             }
         }
         $data += $r->validate(['embedding_provider' => 'sometimes|required|in:avalai,openai,custom,ollama', 'embedding_model' => 'nullable|string|max:120']);
@@ -74,7 +74,7 @@ class DeskController extends Controller
 
         AuditLog::record('bot.settings', $bot->organization_id, $bot);
 
-        return back()->with('ok', 'تنظیمات ذخیره شد.');
+        return back()->with('ok', __('ui.desk_controller.s3'));
     }
 
     public function models(Request $r, string $provider)
@@ -110,7 +110,7 @@ class DeskController extends Controller
 
         AuditLog::record('source.saved', $bot->organization_id, $source);
 
-        return back()->with('ok', 'منبع ذخیره شد.');
+        return back()->with('ok', __('ui.desk_controller.s4'));
     }
 
     public function remove(Request $r, LegalSetting $bot, LegalSource $source)
@@ -120,7 +120,7 @@ class DeskController extends Controller
         AuditLog::record('source.deleted', $bot->organization_id, $source);
         $source->delete();
 
-        return back()->with('ok', 'منبع حذف شد.');
+        return back()->with('ok', __('ui.desk_controller.s5'));
     }
 
 
@@ -145,7 +145,7 @@ class DeskController extends Controller
         IndexSource::schedule($source->fresh());
         AuditLog::record('source.rollback', $bot->organization_id, $source);
 
-        return back()->with('ok', 'نسخهٔ قبلی برگردانده شد.');
+        return back()->with('ok', __('ui.desk_controller.s6'));
     }
 
     public function unanswered(Request $r, LegalSetting $bot)
@@ -246,7 +246,7 @@ class DeskController extends Controller
             abort_if($c->operator_id && $c->operator_id != auth()->id(), 409);
             $resume = isset($data['resume']);
             $c->update(['state' => $resume ? 'bot' : 'human', 'operator_id' => $resume ? null : auth()->id(), 'first_response_at' => $c->first_response_at ?? now()]);
-            $message = $c->messages()->create(['role' => $resume ? 'system' : 'human', 'body' => $resume ? 'پاسخ‌گویی به ربات برگشت.' : $data['text']]);
+            $message = $c->messages()->create(['role' => $resume ? 'system' : 'human', 'body' => $resume ? __('ui.desk_controller.s7') : $data['text']]);
 
             return [$c, $message->id];
         });

@@ -13,20 +13,23 @@ use Throwable;
  */
 class LlmAdminService
 {
-    public const PROVIDERS = [
-        'avalai' => 'AvalAI (پیش‌فرض)',
+    public static function providersList(): array
+    {
+        return [
+        'avalai' => __('ui.llm_admin_service.s1'),
         'openai' => 'OpenAI',
-        'custom' => 'OpenAI-compatible (base URL سفارشی)',
+        'custom' => __('ui.llm_admin_service.s2'),
         'openwebui' => 'Open WebUI',
         'dify' => 'Dify',
-        'ollama' => 'Ollama محلی (embedding)',
+        'ollama' => __('ui.llm_admin_service.s3'),
     ];
+    }
 
     /** @return array<int, array{key:string,label:string,url:?string,configured:bool}> */
     public function providers(): array
     {
         $rows = [];
-        foreach (self::PROVIDERS as $key => $label) {
+        foreach (self::providersList() as $key => $label) {
             $config = config("legal.providers.$key", []);
             $rows[] = [
                 'key' => $key,
@@ -44,23 +47,23 @@ class LlmAdminService
     }
 
     /** @return array{ok:bool,message:string,latency_ms:int} */
-    public function testConnection(string $provider): array
+    public function testConnection(string $provider, ?\App\Models\AiService $service = null): array
     {
-        if (! isset(self::PROVIDERS[$provider])) {
-            return ['ok' => false, 'message' => 'ارائه‌دهنده ناشناخته', 'latency_ms' => 0];
+        if (! isset(self::providersList()[$provider])) {
+            return ['ok' => false, 'message' => __('ui.llm_admin_service.s4'), 'latency_ms' => 0];
         }
-        $config = config("legal.providers.$provider", []);
+        $config = $service?->config() ?? config("legal.providers.$provider", []);
         $url = rtrim((string) ($config['url'] ?? ''), '/');
         if (! $url || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama', 'openwebui'], true))) {
-            return ['ok' => false, 'message' => 'کلید یا آدرس در .env تنظیم نشده', 'latency_ms' => 0];
+            return ['ok' => false, 'message' => __('ui.llm_admin_service.s5'), 'latency_ms' => 0];
         }
         if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1|host\.docker\.internal)(?::\d+)?(?:/|$)~i', $url)) {
-            return ['ok' => false, 'message' => 'فقط HTTPS یا آدرس محلی مجاز است', 'latency_ms' => 0];
+            return ['ok' => false, 'message' => __('ui.llm_admin_service.s6'), 'latency_ms' => 0];
         }
 
         $start = microtime(true);
         try {
-            $client = Http::timeout(10)->connectTimeout(4);
+            $client = Http::timeout(max(15, ModelGateway::embeddingTimeout()))->connectTimeout(10);
             if ($config['key'] ?? null) {
                 $client->withToken($config['key']);
             }
@@ -69,10 +72,10 @@ class LlmAdminService
             $latency = (int) round((microtime(true) - $start) * 1000);
 
             return $response->successful()
-                ? ['ok' => true, 'message' => 'اتصال موفق', 'latency_ms' => $latency]
-                : ['ok' => false, 'message' => 'پاسخ خطا از ارائه‌دهنده ('.$response->status().')', 'latency_ms' => $latency];
-        } catch (Throwable) {
-            return ['ok' => false, 'message' => 'اتصال برقرار نشد', 'latency_ms' => (int) round((microtime(true) - $start) * 1000)];
+                ? ['ok' => true, 'message' => __('ui.llm_admin_service.s7'), 'latency_ms' => $latency]
+                : ['ok' => false, 'message' => __('ui.llm_admin_service.s8').$response->status().')'.(in_array($response->status(), [401, 403], true) ? __('ui.llm_admin_service.s9') : ''), 'latency_ms' => $latency];
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => __('ui.llm_admin_service.s10').$e->getMessage().')', 'latency_ms' => (int) round((microtime(true) - $start) * 1000)];
         }
     }
 
@@ -80,8 +83,8 @@ class LlmAdminService
     /** Model ids from the provider's OpenAI-compatible GET /models, cached briefly. Keys never leave the server. @return array{ok:bool,models:array<int,string>,message:string,detail:?string} */
     public function models(string $provider, bool $refresh = false): array
     {
-        if (! isset(self::PROVIDERS[$provider]) || $provider === 'dify') {
-            return ['ok' => false, 'models' => [], 'message' => 'این ارائه‌دهنده فهرست مدل OpenAI-compatible ندارد؛ نام مدل را دستی وارد کنید.', 'detail' => null];
+        if (! isset(self::providersList()[$provider]) || $provider === 'dify') {
+            return ['ok' => false, 'models' => [], 'message' => __('ui.llm_admin_service.s11'), 'detail' => null];
         }
         $cacheKey = 'llm-models:'.$provider;
         if ($refresh) {
@@ -91,24 +94,24 @@ class LlmAdminService
             $config = config("legal.providers.$provider", []);
             $url = rtrim((string) ($config['url'] ?? ''), '/');
             if (! $url || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama', 'openwebui'], true))) {
-                return ['ok' => false, 'models' => [], 'message' => 'کلید یا آدرس این ارائه‌دهنده در .env تنظیم نشده؛ نام مدل را دستی وارد کنید.', 'detail' => $url ?: 'آدرس تنظیم نشده'];
+                return ['ok' => false, 'models' => [], 'message' => __('ui.llm_admin_service.s12'), 'detail' => $url ?: __('ui.llm_admin_service.s13')];
             }
             if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1|host\.docker\.internal)(?::\d+)?(?:/|$)~i', $url)) {
-                return ['ok' => false, 'models' => [], 'message' => 'آدرس ارائه‌دهنده امن نیست؛ فقط HTTPS یا آدرس محلی مجاز است.', 'detail' => $url];
+                return ['ok' => false, 'models' => [], 'message' => __('ui.llm_admin_service.s14'), 'detail' => $url];
             }
             try {
-                $client = Http::timeout(10)->connectTimeout(4);
+                $client = Http::timeout(max(15, ModelGateway::embeddingTimeout()))->connectTimeout(10);
                 if ($config['key'] ?? null) {
                     $client->withToken($config['key']);
                 }
                 $response = $client->get($url.'/models');
                 if (! $response->successful()) {
-                    return ['ok' => false, 'models' => [], 'message' => 'فهرست مدل‌ها از ارائه‌دهنده گرفته نشد؛ نام مدل را دستی وارد کنید.', 'detail' => $url.'/models پاسخ '.$response->status()];
+                    return ['ok' => false, 'models' => [], 'message' => __('ui.llm_admin_service.s15'), 'detail' => $url.__('ui.llm_admin_service.s16').$response->status()];
                 }
                 $models = collect($response->json('data') ?? [])->pluck('id')->filter()->unique()->sort()->values()->all();
-                return ['ok' => true, 'models' => $models, 'message' => count($models).' مدل از API خوانده شد.', 'detail' => null];
+                return ['ok' => true, 'models' => $models, 'message' => count($models).__('ui.llm_admin_service.s17'), 'detail' => null];
             } catch (Throwable $e) {
-                return ['ok' => false, 'models' => [], 'message' => 'به ارائه‌دهنده وصل نشدم تا فهرست مدل‌ها را بخوانم؛ نام مدل را دستی وارد کنید.', 'detail' => $url.'/models — '.$e->getMessage()];
+                return ['ok' => false, 'models' => [], 'message' => __('ui.llm_admin_service.s18'), 'detail' => $url.'/models — '.$e->getMessage()];
             }
         });
     }

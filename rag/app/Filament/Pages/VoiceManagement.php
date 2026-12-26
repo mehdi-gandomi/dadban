@@ -13,12 +13,11 @@ class VoiceManagement extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMicrophone;
 
-    protected static ?string $navigationLabel = 'مدیریت ویس';
-
     protected static ?int $navigationSort = 3;
 
-    protected static ?string $title = 'مدیریت ویس و تبدیل صدا به متن';
 
+    public static function getNavigationLabel(): string { return __('ui.nav.voice'); }
+    public function getTitle(): string { return __('ui.nav.voice_title'); }
     protected string $view = 'filament.pages.voice-management';
 
     public function getProviders(): array
@@ -39,18 +38,18 @@ class VoiceManagement extends Page
     protected function getHeaderActions(): array
     {
         $actions = [];
-        foreach (VoiceAdminService::PROVIDERS as $key => $info) {
+        foreach (VoiceAdminService::providersList() as $key => $info) {
             $actions[] = Action::make('activate_'.$key)
-                ->label('فعال‌کردن '.$info['label'])
+                ->label(__('ui.voice_management.s1').$info['label'])
                 ->action(function () use ($key) {
                     $ok = app(VoiceAdminService::class)->setActiveProvider($key);
                     Notification::make()
-                        ->title($ok ? 'ارائه‌دهندهٔ فعال ویس تغییر کرد' : 'تغییر ناموفق بود')
+                        ->title($ok ? __('ui.voice_management.s2') : __('ui.voice_management.s3'))
                         ->{$ok ? 'success' : 'danger'}()
                         ->send();
                 });
             $actions[] = Action::make('test_'.$key)
-                ->label('تست '.$info['label'])
+                ->label(__('ui.voice_management.s4').$info['label'])
                 ->action(function () use ($key) {
                     $result = app(VoiceAdminService::class)->testConnection($key);
                     Notification::make()

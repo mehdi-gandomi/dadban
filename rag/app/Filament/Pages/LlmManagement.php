@@ -13,12 +13,11 @@ class LlmManagement extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCpuChip;
 
-    protected static ?string $navigationLabel = 'مدیریت LLM';
-
     protected static ?int $navigationSort = 2;
 
-    protected static ?string $title = 'مدیریت LLM و مدل‌ها';
 
+    public static function getNavigationLabel(): string { return __('ui.nav.llm'); }
+    public function getTitle(): string { return __('ui.nav.llm_title'); }
     protected string $view = 'filament.pages.llm-management';
 
     public function getProviders(): array
@@ -33,15 +32,15 @@ class LlmManagement extends Page
 
     protected function getHeaderActions(): array
     {
-        $actions = [Action::make('refresh_models')->label('تازه‌سازی فهرست مدل‌ها')->action(function () {
-            foreach (array_keys(LlmAdminService::PROVIDERS) as $key) {
+        $actions = [Action::make('refresh_models')->label(__('ui.llm_management.s1'))->action(function () {
+            foreach (array_keys(LlmAdminService::providersList()) as $key) {
                 app(LlmAdminService::class)->models($key, true);
             }
-            Notification::make()->title('فهرست مدل‌ها از API تازه شد')->success()->send();
+            Notification::make()->title(__('ui.llm_management.s2'))->success()->send();
         })];
-        foreach (LlmAdminService::PROVIDERS as $key => $label) {
+        foreach (LlmAdminService::providersList() as $key => $label) {
             $actions[] = Action::make('test_'.$key)
-                ->label('تست '.$label)
+                ->label(__('ui.llm_management.s3').$label)
                 ->action(function () use ($key) {
                     $result = app(LlmAdminService::class)->testConnection($key);
                     Notification::make()
