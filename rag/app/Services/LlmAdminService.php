@@ -113,6 +113,14 @@ class LlmAdminService
         });
     }
 
+    public function modelsForService(\App\Models\AiService $service, bool $refresh = false): array
+    {
+        $original = config('legal.providers.'.$service->type);
+        config(['legal.providers.'.$service->type => $service->config()]);
+        try { return $this->models($service->type, $refresh); }
+        finally { config(['legal.providers.'.$service->type => $original]); }
+    }
+
     /** Usage and cost grouped by provider/model for the panel. */
     public function usageByModel(int $days = 30): array
     {

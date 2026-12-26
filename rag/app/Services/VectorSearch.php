@@ -17,7 +17,7 @@ class VectorSearch
 
     public function embed(LegalSetting $bot, array $texts): array
     {
-        $response = $this->api->request($bot->embedding_provider, '/embeddings', ['model' => $bot->embedding_model, 'input' => $texts]);
+        $response = $this->api->request($bot->embedding_provider, '/embeddings', ['model' => $bot->embedding_model, 'input' => $texts], false, $bot->embeddingService);
         $rows = $response->json('data');
         try {
             $tokens = (int) ($response->json('usage.total_tokens') ?? $response->json('usage.prompt_tokens') ?? 0);

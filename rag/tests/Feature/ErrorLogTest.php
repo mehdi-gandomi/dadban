@@ -27,3 +27,14 @@ test('openwebui models are listed from its API with a docker-local default url',
     $result = app(\App\Services\LlmAdminService::class)->models('openwebui', true);
     expect($result['ok'])->toBeTrue()->and($result['models'])->toContain('dadban-bot');
 });
+
+test('ai service key is encrypted, hidden and rotatable', function () {
+    $service = \App\Models\AiService::create(['name' => 'OpenWebUI من', 'type' => 'openwebui', 'base_url' => 'http://host.docker.internal:3090/api', 'api_key' => 'secret-key-123']);
+    expect(\Illuminate\Support\Facades\DB::table('ai_services')->value('api_key'))->not->toContain('secret-key-123')
+        ->and($service->fresh()->api_key)->toBe('secret-key-123')
+        ->and($service->toArray())->not->toHaveKey('api_key');
+    $service->update(['api_key' => 'new-key-456']);
+    expect($service->fresh()->api_key)->toBe('new-key-456');
+    $service->update(['api_key' => null]);
+    expect($service->fresh()->api_key)->toBeNull();
+});
