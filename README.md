@@ -53,7 +53,7 @@ LightRAG  Dadras  Business API
 ## اجرای سریع (لوکال و داکر)
 
 - ویندوز بدون داکر: `powershell -ExecutionPolicy Bypass -File .\run-dadban.ps1`
-- با داکر: `docker compose up --build` و بعد `http://localhost:8077`
+- با داکر: `docker compose up --build` و بعد `http://localhost:8077` (دیتابیس PostgreSQL + pgvector برای embedding؛ جزئیات در `docs/local-run.md`)
 - شروع با AvalAI، حالت کانال‌ها روی لوکال و سرور، و مسیر HTTPS: [docs/local-run.md](docs/local-run.md)
 
 ## راه‌اندازی توسعه

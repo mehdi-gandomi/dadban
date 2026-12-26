@@ -4,7 +4,7 @@ cd /var/www/html
 if [ ! -f .env ]; then cp .env.example .env; fi
 if ! grep -q '^APP_KEY=base64:' .env; then php artisan key:generate --force; fi
 mkdir -p database storage/logs
-touch database/database.sqlite
+if [ "$DB_CONNECTION" = "sqlite" ]; then touch database/database.sqlite; fi
 case "$1" in
   app)
     php artisan migrate --force
