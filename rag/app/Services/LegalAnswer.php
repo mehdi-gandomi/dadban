@@ -64,7 +64,7 @@ class LegalAnswer
                 $refs = collect([$refs[0] ?? null, ...$semantic, ...array_slice($refs, 1)])->filter()->unique('text')->take(4)->values()->all();
             } catch (Throwable $e) {
                 app(ErrorRecorder::class)->record('embedding', $e, $settings->id);
-                $warning = 'به ارائه‌دهندهٔ embedding ('.$settings->embedding_provider.' / '.$settings->embedding_model.') وصل نشدم؛ نتایج متنی نمایش داده می‌شوند.\n";
+                $warning = 'به ارائه‌دهندهٔ embedding ('.$settings->embedding_provider.' / '.$settings->embedding_model.') وصل نشدم؛ نتایج متنی نمایش داده می‌شوند.\n;
             }
         }
         if ($external && $settings->dadras) {

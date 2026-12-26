@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\LegalSettings;
 
+use App\Filament\Resources\LegalSettings\Pages\EditLegalSetting;
 use App\Filament\Resources\LegalSettings\Pages\ManageLegalSettings;
 use App\Models\LegalSetting;
 use App\Services\LlmAdminService;
@@ -94,6 +95,7 @@ class LegalSettingResource extends Resource
     {
         return [
             'index' => ManageLegalSettings::route('/'),
+            'edit' => EditLegalSetting::route('/{record}/edit'),
         ];
     }
 }
