@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-<div dir="rtl" class="dadban-rtl space-y-6">
+<div dir="rtl" class="dadban-rtl space-y-6" wire:poll.5s>
 <p>{{ __('ui.error_log_management.s14') }}</p>
 <div style="display:flex;gap:10px;flex-wrap:wrap">
 <input class="dadban-input" style="max-width:340px" wire:model.live.debounce.400ms="search" placeholder="{{ __('ui.error_log_management.s13') }}">
