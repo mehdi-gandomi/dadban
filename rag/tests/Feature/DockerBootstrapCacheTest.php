@@ -88,3 +88,24 @@ test('dev services each get a private bootstrap cache tmpfs', function () {
     expect($devCompose)->toContain('tmpfs:')
         ->toContain('/var/www/html/bootstrap/cache');
 });
+
+test('only app installs composer dependencies and others wait for vendor', function () {
+    $entrypoint = file_get_contents(base_path('docker/entrypoint.sh'));
+    $devCompose = file_get_contents(base_path('../docker-compose.dev.yml'));
+
+    // All four services once ran composer install concurrently into the
+    // shared dev vendor volume, corrupting each other's downloads
+    // ("truncated or corrupt") and pulling dev-only sebastian/* packages.
+    // Now only app installs (flock + marker with lock hash), the rest
+    // wait, installs are --no-dev unless explicitly opted in, and the
+    // Composer cache lives on a persistent volume for safe retries.
+    expect($entrypoint)->toContain('if [ "$1" = "app" ]; then')
+        ->toContain('flock 9')
+        ->toContain('vendor/.dadban-lock-hash')
+        ->toContain('Waiting for app service to install Composer dependencies')
+        ->toContain('composer_dev_flag="--no-dev"')
+        ->toContain('DADBAN_COMPOSER_DEV')
+        ->and(substr_count($entrypoint, 'until composer install'))->toBe(1)
+        ->and($devCompose)->toContain('dadban-composer-cache:/tmp/composer-cache')
+        ->toContain('COMPOSER_CACHE_DIR: /tmp/composer-cache');
+});

@@ -14,18 +14,92 @@ rm -f bootstrap/cache/packages.php bootstrap/cache/services.php \
   bootstrap/cache/config.php bootstrap/cache/routes-v7.php \
   bootstrap/cache/events.php
 if [ ! -f .env ]; then cp .env.example .env; fi
-if ! grep -q '^APP_KEY=base64:' .env; then php artisan key:generate --force; fi
-mkdir -p database/sqlite-data storage/logs
+mkdir -p database/sqlite-data storage/logs vendor
 # Dev bind mount (docker-compose.dev.yml) can hide the image vendor/ behind
-# an empty named volume; install dependencies once into that volume. The
-# volume also survives image rebuilds, so reinstall when composer.lock
-# changes instead of silently running stale dependencies.
+# an empty named volume shared by app/queue/reverb/scheduler. When every
+# service ran `composer install` at once into that shared volume, the four
+# concurrent installs corrupted each other's downloads ("The downloaded
+# archive ... is truncated or corrupt") and also pulled in dev-only
+# packages (sebastian/* from PHPUnit). So: ONLY the app service installs,
+# under an flock, with --no-dev unless DADBAN_COMPOSER_DEV=1 is set
+# explicitly; the other services wait for the marker file that app writes
+# when vendor matches composer.lock. The volume survives image rebuilds,
+# so a changed lock (or a changed dev/no-dev mode) reinstalls instead of
+# silently running stale dependencies. In production the image vendor is
+# already --no-dev, so an existing autoloader is ready as-is.
 lock_hash="$(md5sum composer.lock 2>/dev/null | cut -d' ' -f1)"
-# Only in dev (DADBAN_DEV=1 from docker-compose.dev.yml): the production
-# image vendor is --no-dev and must not be reinstalled on first boot.
-if [ ! -f vendor/autoload.php ] || { [ "$DADBAN_DEV" = "1" ] && [ "$(cat vendor/.dadban-lock-hash 2>/dev/null)" != "$lock_hash" ]; }; then
-  composer install --no-interaction --prefer-dist
-  printf '%s' "$lock_hash" > vendor/.dadban-lock-hash
+if [ "$DADBAN_COMPOSER_DEV" = "1" ]; then
+  composer_mode="dev"; composer_dev_flag=""
+else
+  composer_mode="no-dev"; composer_dev_flag="--no-dev"
+fi
+vendor_marker="$lock_hash:$composer_mode"
+# Persistent cache (named volume in dev) so retries and reinstalls reuse
+# already-downloaded archives instead of fetching them again.
+export COMPOSER_CACHE_DIR="${COMPOSER_CACHE_DIR:-/tmp/composer-cache}"
+export COMPOSER_PROCESS_TIMEOUT="${COMPOSER_PROCESS_TIMEOUT:-600}"
+mkdir -p "$COMPOSER_CACHE_DIR"
+vendor_needs_install() {
+  [ ! -f vendor/autoload.php ] && return 0
+  [ "$DADBAN_DEV" = "1" ] && [ "$(cat vendor/.dadban-lock-hash 2>/dev/null)" != "$vendor_marker" ] && return 0
+  return 1
+}
+vendor_ready() {
+  [ -f vendor/autoload.php ] || return 1
+  [ -f vendor/.dadban-installing ] && return 1
+  if [ "$DADBAN_DEV" = "1" ]; then
+    [ "$(cat vendor/.dadban-lock-hash 2>/dev/null)" = "$vendor_marker" ] || return 1
+  fi
+  return 0
+}
+if [ "$1" = "app" ]; then
+  if vendor_needs_install; then
+    # flock serializes even duplicate app containers; the marker is only
+    # written after a successful install, so a killed install retries
+    # cleanly on the next start (cache makes the retry cheap).
+    exec 9>vendor/.dadban-install.lock
+    if command -v flock >/dev/null 2>&1; then flock 9; fi
+    if vendor_needs_install; then
+      touch vendor/.dadban-installing
+      attempt=1
+      until composer install --no-interaction --prefer-dist $composer_dev_flag; do
+        if [ "$attempt" -ge 3 ]; then
+          rm -f vendor/.dadban-installing
+          echo "composer install failed after $attempt attempts; check network and app logs." >&2
+          exit 1
+        fi
+        echo "composer install attempt $attempt failed (truncated download?); retrying with cache..."
+        attempt=$((attempt+1))
+        sleep 5
+      done
+      printf '%s' "$vendor_marker" > vendor/.dadban-lock-hash.tmp
+      mv vendor/.dadban-lock-hash.tmp vendor/.dadban-lock-hash
+      rm -f vendor/.dadban-installing
+    fi
+    exec 9>&-
+  else
+    # Marker already matches: a leftover flag is from an install that was
+    # killed after writing the marker; clear it so waiters are not stuck.
+    rm -f vendor/.dadban-installing
+  fi
+else
+  # queue/reverb/scheduler never install: they wait for app to finish.
+  i=0
+  until vendor_ready; do
+    i=$((i+1))
+    if [ "$i" -gt 900 ]; then
+      echo "vendor not ready after 1800s; start the app service first so it can install dependencies." >&2
+      exit 1
+    fi
+    if [ $((i % 15)) -eq 1 ]; then echo "Waiting for app service to install Composer dependencies..."; fi
+    sleep 2
+  done
+fi
+# Only app generates the key in dev (shared bind-mounted .env); in
+# production each container has its own filesystem and generates its own
+# if no key was provided.
+if { [ "$DADBAN_DEV" != "1" ] || [ "$1" = "app" ]; } && ! grep -q '^APP_KEY=base64:' .env; then
+  php artisan key:generate --force
 fi
 # The SQLite file lives in database/sqlite-data (the dadban-db volume).
 # database/ itself must stay code (migrations/factories/seeders) from the
