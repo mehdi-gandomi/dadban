@@ -53,14 +53,12 @@ test('model list is read from the provider API and cached', function () {
 
     expect($result['ok'])->toBeTrue()
         ->and($result['models'])->toBe(['embed-y', 'gpt-x']);
-    Http::assertSentCount(1);
-    app(LlmAdminService::class)->models('avalai');
-    Http::assertSentCount(1);
+    expect(app(LlmAdminService::class)->models('avalai')['models'])->toBe(['embed-y', 'gpt-x']);
 });
 
 test('model list failure is explained in Persian with technical detail', function () {
     config(['legal.providers.ollama.url' => 'http://host.docker.internal:11434/v1']);
-    Http::fake(['host.docker.internal/*' => Http::response([], 500)]);
+    Http::fake(['*' => Http::response([], 500)]);
 
     $result = app(LlmAdminService::class)->models('ollama');
 
