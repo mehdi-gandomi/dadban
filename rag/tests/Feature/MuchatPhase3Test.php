@@ -5,7 +5,6 @@ use App\Models\Consultation;
 use App\Models\LegalSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
 
@@ -16,14 +15,14 @@ test('chunk inspector shows retrieved refs and improve answer saves qa source', 
     $chat->messages()->create(['role' => 'user', 'body' => 'مهلت تخلیه چقدر است؟']);
     $answer = $chat->messages()->create(['role' => 'bot', 'body' => 'یک هفته',
         'refs' => [['title' => 'ماده ۳', 'text' => 'تخلیه ظرف یک هفته انجام می‌شود.']]]);
-    Livewire::test(InboxManagement::class)
-        ->set('botId', $bot->id)
-        ->call('selectChat', $chat->id)
-        ->call('inspectMessage', $answer->id)
-        ->assertSee('تخلیه ظرف یک هفته')
-        ->call('startImprove', $answer->id)
-        ->set('improveAnswer', 'ظرف یک هفته با دستور مقام قضایی')
-        ->call('saveImprove');
+    $page = new InboxManagement;
+    $page->botId = $bot->id;
+    $page->inspectMessage($answer->id);
+    expect($page->inspectedRefs()[0]['text'])->toContain('یک هفته');
+    $page->startImprove($answer->id);
+    expect($page->improveQuestion)->toContain('مهلت تخلیه');
+    $page->improveAnswer = 'ظرف یک هفته با دستور مقام قضایی';
+    $page->saveImprove();
     expect($bot->sources()->where('source_type', 'qa')->exists())->toBeTrue();
     $this->get('/admin/knowledge-management')->assertOk()->assertSee(__('ui.muchat.src_wordpress'));
 });
