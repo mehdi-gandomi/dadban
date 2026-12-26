@@ -20,7 +20,7 @@
         </form>
 
         <table class="dadban-table">
-            <thead><tr><th>نام</th><th>آدرس/دستور</th><th>ربات</th><th>فعال</th><th>آخرین تست</th><th>ابزارها</th><th>عملیات</th></tr></thead>
+            <thead><tr><th>نام</th><th>آدرس/دستور</th><th>ربات</th><th>فعال</th><th>کلید</th><th>آخرین تست</th><th>ابزارها</th><th>عملیات</th></tr></thead>
             <tbody>
             @forelse ($this->getServers() as $server)
                 <tr>
@@ -28,6 +28,7 @@
                     <td dir="ltr">{{ $server->url ?: $server->command }}</td>
                     <td>{{ $server->bot?->name ?: 'عمومی' }}</td>
                     <td>{{ $server->enabled ? 'بله' : 'نه' }}</td>
+                    <td dir="ltr">{{ $this->keyStatus($server) }}</td>
                     <td>{{ $server->last_status ? ($server->last_status === 'ok' ? 'موفق' : 'خطا') : 'تست نشده' }}</td>
                     <td dir="ltr">{{ collect($server->tools ?? [])->pluck('name')->implode(', ') ?: '—' }}</td>
                     <td class="dadban-actions">
@@ -37,7 +38,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="7">هنوز سرور MCP اضافه نشده است.</td></tr>
+                <tr><td colspan="8">هنوز سرور MCP اضافه نشده است.</td></tr>
             @endforelse
             </tbody>
         </table>

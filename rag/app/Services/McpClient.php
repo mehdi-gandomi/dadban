@@ -8,6 +8,37 @@ use Illuminate\Support\Facades\Http;
 /** Minimal MCP client over Streamable HTTP (JSON-RPC tools/list and tools/call). */
 class McpClient
 {
+    /** Env key name this server needs, or null when keyless. */
+    public function keyName(McpServer $server): ?string
+    {
+        return match (true) {
+            str_contains((string) $server->url, 'mcpfarsi.ir') => 'MCP_FARSI_API_KEY',
+            str_contains((string) $server->url, 'hoghogh.ai') => 'CHISTARA_MCP_TOKEN',
+            default => null,
+        };
+    }
+
+    public function keyConfigured(McpServer $server): bool
+    {
+        return match ($this->keyName($server)) {
+            'MCP_FARSI_API_KEY' => (bool) config('legal.mcp.mcpfarsi_key'),
+            'CHISTARA_MCP_TOKEN' => (bool) config('legal.mcp.chistara_token'),
+            default => true,
+        };
+    }
+
+    private function request(McpServer $server)
+    {
+        $request = Http::timeout(20)->connectTimeout(5)->accept('application/json, text/event-stream');
+        $token = match ($this->keyName($server)) {
+            'MCP_FARSI_API_KEY' => config('legal.mcp.mcpfarsi_key'),
+            'CHISTARA_MCP_TOKEN' => config('legal.mcp.chistara_token'),
+            default => null,
+        };
+
+        return $token ? $request->withToken($token) : $request;
+    }
+
     /** @return array{ok: bool, message: string, tools: array<int, array{name: string, description: ?string}>} */
     public function testConnection(McpServer $server): array
     {
@@ -16,8 +47,10 @@ class McpClient
         }
         $started = microtime(true);
         try {
-            $response = Http::timeout(15)->connectTimeout(5)
-                ->accept('application/json, text/event-stream')
+            if (! $this->keyConfigured($server)) {
+                return ['ok' => false, 'message' => 'کلید '.$this->keyName($server).' در rag/.env تنظیم نشده؛ تست انجام نشد.', 'tools' => []];
+            }
+            $response = $this->request($server)
                 ->post($server->url, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list', 'params' => new \stdClass])
                 ->throw();
             $payload = $this->decode($response->body());
@@ -41,8 +74,7 @@ class McpClient
         if (! $server->enabled || ! $server->url) {
             return null;
         }
-        $response = Http::timeout(20)->connectTimeout(5)
-            ->accept('application/json, text/event-stream')
+        $response = $this->request($server)
             ->post($server->url, ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/call',
                 'params' => ['name' => $tool, 'arguments' => $arguments ?: new \stdClass]])
             ->throw();

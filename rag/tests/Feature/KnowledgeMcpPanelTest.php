@@ -45,3 +45,16 @@ test('mcp stdio-only server reports phase limit without calling out', function (
     $server = McpServer::create(['name' => 'محلی', 'command' => 'npx -y server', 'enabled' => true]);
     expect(app(McpClient::class)->testConnection($server)['ok'])->toBeFalse();
 });
+
+test('persian mcp servers are seeded and key status is env based', function () {
+    expect(McpServer::pluck('url')->all())->toContain(
+        'https://mcp.dadrasai.com/mcp', 'https://mcp.mcpfarsi.ir/mcp', 'https://hoghogh.ai/mcp');
+    $client = app(McpClient::class);
+    $dadras = McpServer::where('url', 'https://mcp.dadrasai.com/mcp')->first();
+    $qavanin = McpServer::where('url', 'https://mcp.mcpfarsi.ir/mcp')->first();
+    expect($client->keyName($dadras))->toBeNull()
+        ->and($client->keyName($qavanin))->toBe('MCP_FARSI_API_KEY');
+    config(['legal.mcp.mcpfarsi_key' => null]);
+    Http::preventStrayRequests();
+    expect($client->testConnection($qavanin)['ok'])->toBeFalse();
+});
