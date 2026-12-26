@@ -70,4 +70,6 @@ class UsageReport extends Page
 
         return (bool) array_filter((array) $price);
     }
+
+    public static function getNavigationGroup(): ?string { return __('ui.muchat.group_reports'); }
 }

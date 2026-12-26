@@ -110,4 +110,6 @@ class InboxManagement extends Page
         ChatSocket::publish($updated, $id - 1);
         Notification::make()->title(__('ui.nav.inbox_sent'))->success()->send();
     }
+
+    public static function getNavigationGroup(): ?string { return __('ui.muchat.group_bot'); }
 }

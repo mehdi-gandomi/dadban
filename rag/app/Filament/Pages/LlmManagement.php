@@ -52,4 +52,6 @@ class LlmManagement extends Page
 
         return $actions;
     }
+
+    public static function getNavigationGroup(): ?string { return __('ui.muchat.group_system'); }
 }

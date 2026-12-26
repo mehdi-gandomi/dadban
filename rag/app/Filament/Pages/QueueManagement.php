@@ -55,4 +55,6 @@ class QueueManagement extends Page {
         Artisan::call('queue:retry', ['id' => ['all']]);
         Notification::make()->title(__('ui.queue.retried_all'))->success()->send();
     }
+
+    public static function getNavigationGroup(): ?string { return __('ui.muchat.group_system'); }
 }

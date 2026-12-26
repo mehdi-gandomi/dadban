@@ -57,4 +57,6 @@ class AiServiceResource extends Resource {
         ]);
     }
     public static function getPages(): array { return ['index' => ManageAiServices::route('/')]; }
+
+    public static function getNavigationGroup(): ?string { return __('ui.muchat.group_system'); }
 }

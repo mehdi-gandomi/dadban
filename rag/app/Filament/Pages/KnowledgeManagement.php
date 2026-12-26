@@ -259,4 +259,6 @@ class KnowledgeManagement extends Page
     {
         $this->chunksSourceId = $this->chunksSourceId === $id ? null : $id;
     }
+
+    public static function getNavigationGroup(): ?string { return __('ui.muchat.group_bot'); }
 }

@@ -81,4 +81,6 @@ class McpManagement extends Page
         McpServer::findOrFail($id)->delete();
         Notification::make()->title(__('ui.mcp_management.s9'))->success()->send();
     }
+
+    public static function getNavigationGroup(): ?string { return __('ui.muchat.group_system'); }
 }
