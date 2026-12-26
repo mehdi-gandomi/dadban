@@ -38,6 +38,7 @@ class IndexSource implements ShouldQueue
             return;
         }
         $bot = LegalSetting::findOrFail($source->bot_id);
+        LegalSource::where('revision', $this->revision)->whereKey($this->id)->update(['index_state' => 'chunking']);
         try {
             $chunks = [];
             $text = $source->body;
@@ -48,6 +49,7 @@ class IndexSource implements ShouldQueue
                 }
             }
             $records = [];
+            LegalSource::where('revision', $this->revision)->whereKey($this->id)->update(['index_state' => 'embedding']);
             foreach (array_chunk($chunks, 32) as $batch) {
                 $embeddings = $vectors->embed($bot, array_map(fn ($part) => $source->title."\n".$part, $batch));
                 foreach ($batch as $n => $part) {

@@ -1,5 +1,6 @@
 <x-filament-panels::page>
     <div dir="rtl" class="dadban-rtl space-y-6">
+        <p><strong>مراحل:</strong> منابع دانش ← انتخاب ربات ← افزودن منبع (متن/فایل/پیوند) ← صبر کن وضعیت «آماده» شود. دکمهٔ شروع embed وجود ندارد؛ افزودن منبع خودش آموزش را در صف شروع می‌کند. منبع جدید فقط خودش پردازش می‌شود و منابع قبلی دوباره embed نمی‌شوند، مگر مدل embedding ربات عوض شود یا خودت برای همان منبع «ایندکس دوباره» بزنی.</p>
         <p>سندهای آموزش ربات اینجاست. یکی از سه راه را انتخاب کن: متن را خودت بنویس، فایل بده، یا پیوند صفحه را بده تا سیستم خودش متن صفحه را بگیرد. هر سه راه در پایان قطعه‌قطعه و embed می‌شوند؛ برای embedding باید در بخش «ربات‌ها» مدل بردارسازی ربات انتخاب شده باشد.</p>
 
         <div class="dadban-card space-y-4">
@@ -54,7 +55,7 @@
             @endif
         </div>
 
-        <table class="dadban-table">
+        <table class="dadban-table" wire:poll.5s>
             <thead><tr><th>سند</th><th>نوع</th><th>فعال</th><th>وضعیت ایندکس</th><th>قطعه‌ها</th><th>عملیات</th></tr></thead>
             <tbody>
             @forelse ($this->getSources() as $source)
@@ -62,7 +63,7 @@
                     <td>{{ $source->title }}@if ($source->url) <br><small dir="ltr">{{ $source->url }}</small>@endif</td>
                     <td>{{ ['text' => 'متن', 'web' => 'پیوند', 'pdf' => 'PDF', 'docx' => 'Word', 'xlsx' => 'Excel', 'txt' => 'متن فایل', 'md' => 'Markdown', 'csv' => 'CSV'][$source->source_type] ?? ($source->source_type ?: '—') }}</td>
                     <td>{{ $source->active ? 'بله' : 'نه' }}</td>
-                    <td>{{ ['pending' => 'در صف', 'done' => 'تمام شد', 'ready' => 'آماده', 'off' => 'خاموش (مدل embedding ندارد)', 'error' => 'خطا', 'failed' => 'خطای بردارسازی'][$source->index_state] ?? $source->index_state }}@if ($source->synced_at) <br><small>آخرین همگام‌سازی: {{ $source->synced_at }}</small>@endif</td>
+                    <td>{{ ['pending' => 'در صف آموزش', 'chunking' => 'در حال قطعه‌بندی', 'embedding' => 'در حال embed', 'done' => 'تمام شد', 'ready' => 'آماده برای پاسخ‌گویی', 'off' => 'خاموش (مدل embedding ندارد)', 'error' => 'خطا', 'failed' => 'خطا؛ ایندکس دوباره بزن'][$source->index_state] ?? $source->index_state }}@if ($source->synced_at) <br><small>آخرین همگام‌سازی: {{ $source->synced_at }}</small>@endif</td>
                     <td dir="ltr">{{ number_format($source->chunk_count) }}</td>
                     <td class="dadban-actions">
                         <button type="button" wire:click="showChunks({{ $source->id }})">قطعه‌ها</button>

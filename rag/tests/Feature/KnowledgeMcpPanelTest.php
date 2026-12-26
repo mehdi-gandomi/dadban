@@ -102,3 +102,22 @@ test('knowledge page rejects non-https link with clear error and no source', fun
         ->call('addLink')->assertHasErrors('linkUrl');
     expect(LegalSource::where('bot_id', $bot->id)->count())->toBe(0);
 });
+
+test('adding a new source indexes only itself and keeps previous chunks', function () {
+    $bot = LegalSetting::create(['name' => 'ربات افزایشی', 'embedding_model' => 'bge-m3']);
+    $old = LegalSource::create(['bot_id' => $bot->id, 'title' => 'قدیمی', 'url' => '', 'body' => 'متن قدیمی', 'active' => true, 'index_state' => 'ready']);
+    \Illuminate\Support\Facades\DB::table('knowledge_chunks')->insert([
+        'source_id' => $old->id, 'profile' => 'p', 'excerpt' => 'متن قدیمی', 'embedding' => json_encode([0.1, 0.2]),
+    ]);
+    Queue::fake();
+    Livewire::test(KnowledgeManagement::class)
+        ->set('botId', $bot->id)->call('setMode', 'text')
+        ->set('textTitle', 'جدید')->set('textBody', 'متن منبع جدید برای آموزش ربات')
+        ->call('addText')->assertHasNoErrors();
+    $new = LegalSource::where('bot_id', $bot->id)->where('title', 'جدید')->sole();
+    expect($new->index_state)->toBe('pending')
+        ->and($old->fresh()->index_state)->toBe('ready')
+        ->and(\Illuminate\Support\Facades\DB::table('knowledge_chunks')->where('source_id', $old->id)->count())->toBe(1);
+    Queue::assertPushed(\App\Jobs\IndexSource::class, 1);
+    Queue::assertPushed(\App\Jobs\IndexSource::class, fn ($job) => $job->id === $new->id);
+});
