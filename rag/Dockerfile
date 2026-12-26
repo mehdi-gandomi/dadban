@@ -8,6 +8,10 @@
 # transient "No releases available for package pecl.php.net/redis" or a
 # surprise major release cannot break the build.
 # binding at exactly the rolldown version recorded in the lockfile.
+# PHP extensions: pcntl provides SIGINT/SIGTERM handling required by
+# Laravel Reverb (and used by queue workers for graceful shutdown);
+# sockets is required by Reverb's underlying event loop. Without pcntl
+# Reverb crashes with: Undefined constant "...\SIGINT".
 FROM node:22-bookworm-slim AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -25,7 +29,7 @@ RUN npm run build
 FROM php:8.4-cli
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git unzip postgresql-client libzip-dev libxml2-dev libsqlite3-dev libpq-dev libicu-dev libonig-dev \
-    && docker-php-ext-install pdo_sqlite pdo_pgsql mbstring xml zip intl bcmath \
+    && docker-php-ext-install pdo_sqlite pdo_pgsql mbstring xml zip intl bcmath pcntl sockets \
     && pecl install redis-6.2.0 && docker-php-ext-enable redis \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
