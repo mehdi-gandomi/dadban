@@ -37,7 +37,7 @@ test('docker compose pins pgsql and redis drivers for every service', function (
         ->toContain('SESSION_DRIVER: redis')
         ->toContain('CACHE_STORE: redis')
         ->toContain('QUEUE_CONNECTION: redis')
-        ->and(substr_count($compose, '<<: *dadban'))->toBeGreaterThanOrEqualTo(4)
+        ->and(substr_count($compose, '<<: *dadban'))->toBeGreaterThanOrEqual(4)
         // Dev mode runs the bind-mounted entrypoint, so entrypoint fixes
         // apply with a plain `up` and no image rebuild.
         ->and($devCompose)->toContain('/var/www/html/docker/entrypoint.sh');
