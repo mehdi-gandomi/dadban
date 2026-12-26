@@ -19,6 +19,12 @@ x-dadban-dev: &dadban-dev
   # (e.g. artisan serve --no-reload) apply with a plain `up`, no rebuild.
   # rag/.gitattributes pins eol=lf, so the script stays valid on Windows.
   entrypoint: ["sh", "/var/www/html/docker/entrypoint.sh"]
+  # Each container gets its OWN tmpfs bootstrap/cache: the four services
+  # share the bind-mounted source, and without this one service's
+  # entrypoint deleting bootstrap/cache/packages.php crashed another
+  # mid-require ("Failed to open stream: No such file or directory").
+  tmpfs:
+    - /var/www/html/bootstrap/cache
   volumes:
     - ./rag:/var/www/html
     - dadban-vendor:/var/www/html/vendor
