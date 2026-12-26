@@ -38,7 +38,7 @@ class LegalSettingResource extends Resource
         return $schema->components([
             TextInput::make('name')->label('نام ربات')->required()->maxLength(60),
             ColorPicker::make('color')->label('رنگ ویجت')->default('#18564c')->required()->rules(['regex:/^#[a-f0-9]{6}$/iD']),
-            TextInput::make('welcome')->label('پیام خوشامد')->default('سلام، چطور می‌توانم کمک کنم؟')->required()->maxLength(250)->columnSpanFull(),
+            TextInput::make('welcome')->label('پیام خوشامد')->default('سلام، من ربات پاسخگوی دادبان هستم. سؤالتان را بپرسید.')->helperText('متنی که هنگام باز شدن ویجت به کاربر نشان داده می‌شود؛ برای هر ربات جداگانه قابل تنظیم است.')->required()->maxLength(250)->columnSpanFull(),
             Select::make('provider')->options(['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => 'OpenAI Compatible', 'openwebui' => 'Open WebUI', 'dify' => 'Dify'])->label('ارائه‌دهنده')->default('avalai')->required(),
             TextInput::make('model')->label('شناسهٔ مدل')->maxLength(120)->placeholder('فقط جست‌وجو'),
             Textarea::make('instructions')->label('دستور پاسخ‌گویی')->maxLength(3000)->columnSpanFull(),

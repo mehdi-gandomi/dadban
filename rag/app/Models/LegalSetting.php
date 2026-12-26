@@ -11,7 +11,7 @@ class LegalSetting extends Model
 {
     protected $fillable = ['stream', 'embedding_provider', 'embedding_model', 'provider', 'model', 'dadras', 'name', 'color', 'welcome', 'origins', 'instructions', 'enabled', 'organization_id'];
 
-    protected $attributes = ['dadras' => true, 'provider' => 'avalai', 'name' => 'دادبان', 'color' => '#18564c', 'welcome' => 'سلام، دربارهٔ کدام قانون سؤال دارید؟'];
+    protected $attributes = ['dadras' => true, 'provider' => 'avalai', 'name' => 'دادبان', 'color' => '#18564c', 'welcome' => 'سلام، من ربات پاسخگوی دادبان هستم. سؤالتان را بپرسید.'];
 
     protected static function booted(): void
     {

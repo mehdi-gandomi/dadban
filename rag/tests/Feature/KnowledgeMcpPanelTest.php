@@ -131,3 +131,24 @@ test('knowledge page bot test answers from sources with refs', function () {
         ->call('askBot')->assertHasNoErrors()
         ->assertSet('testResult.refs.0.title', 'فسخ قرارداد');
 });
+
+test('greeting and about questions answer without source retrieval', function () {
+    $bot = LegalSetting::create(['name' => 'دادبان']);
+    LegalSource::create(['bot_id' => $bot->id, 'title' => 'فسخ', 'url' => '', 'active' => true,
+        'body' => 'سلام و چه کاری می‌کنی در این متن آمده تا اگر جستجو شود پیدا شود.']);
+    $answer = app(\App\Services\LegalAnswer::class);
+    foreach (['سلام', 'چه کاری می‌کنی؟'] as $q) {
+        $result = $answer->answer($q, true, $bot);
+        expect($result['refs'])->toBe([])
+            ->and($result['body'])->toContain('ربات پاسخگوی دادبان');
+    }
+    // سؤال دانشی همچنان سراغ منبع می‌رود
+    $result = $answer->answer('فسخ قرارداد چیست؟', false, $bot);
+    expect($result['body'])->not->toContain('سؤالتان را بپرسید تا بر اساس منابع');
+});
+
+test('welcome message is per-bot configurable with dadban default', function () {
+    expect((new LegalSetting)->welcome)->toBe('سلام، من ربات پاسخگوی دادبان هستم. سؤالتان را بپرسید.');
+    $bot = LegalSetting::create(['name' => 'ربات سفارشی', 'welcome' => 'سلام، من پاسخگوی فروشگاه هستم.']);
+    expect($bot->fresh()->welcome)->toBe('سلام، من پاسخگوی فروشگاه هستم.');
+});

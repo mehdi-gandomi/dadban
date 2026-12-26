@@ -50,7 +50,7 @@ class DeskController extends Controller
     public function create(Request $r)
     {
         $org = $r->user()->ensureOrganization();
-        $bot = LegalSetting::create($r->validate(['name' => 'required|string|max:60']) + ['dadras' => false, 'welcome' => 'سلام، چطور می‌توانم کمکتان کنم؟', 'organization_id' => $org->id]);
+        $bot = LegalSetting::create($r->validate(['name' => 'required|string|max:60']) + ['dadras' => false, 'welcome' => 'سلام، من ربات پاسخگوی دادبان هستم. سؤالتان را بپرسید.', 'organization_id' => $org->id]);
         AuditLog::record('bot.created', $org->id, $bot);
 
         return redirect('/admin/workspace?bot='.$bot->id);
