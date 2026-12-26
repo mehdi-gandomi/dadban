@@ -14,3 +14,8 @@ test('workspace sources tab goes straight to Filament knowledge management', fun
     $controller = file_get_contents(app_path('Http/Controllers/DeskController.php'));
     expect($controller)->toContain("redirect('/admin/knowledge-management?bot='");
 });
+
+test('index_error column exists after migrations', function () {
+    expect(\Illuminate\Support\Facades\Schema::hasColumn('legal_sources', 'index_error'))->toBeTrue()
+        ->and(\Illuminate\Support\Facades\Schema::hasTable('error_logs'))->toBeTrue();
+});
