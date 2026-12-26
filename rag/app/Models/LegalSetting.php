@@ -10,9 +10,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class LegalSetting extends Model
 {
-    protected $fillable = ['stream', 'embedding_provider', 'embedding_model', 'provider', 'model', 'dadras', 'name', 'color', 'welcome', 'origins', 'instructions', 'enabled', 'organization_id', 'chat_service_id', 'embedding_service_id'];
+    protected $fillable = ['stream', 'embedding_provider', 'embedding_model', 'provider', 'model', 'dadras', 'name', 'color', 'welcome', 'origins', 'instructions', 'enabled', 'organization_id', 'chat_service_id', 'embedding_service_id', 'show_sources'];
 
-    protected $attributes = ['dadras' => true, 'provider' => 'avalai', 'name' => 'دادبان', 'color' => '#18564c'];
+    protected $attributes = ['show_sources' => true, 'dadras' => true, 'provider' => 'avalai', 'name' => 'دادبان', 'color' => '#18564c'];
 
     public function getWelcomeAttribute(?string $value): string
     {

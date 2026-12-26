@@ -28,7 +28,7 @@ if(mark===last)return;last=mark;greet();
 for(const m of data.messages){
 const a=node('article','',box);a.className=m.role+(m.role==='user'?'':' md');
 if(m.role==='user')a.textContent=m.body;else a.innerHTML=dadbanMarkdown((m.role==='human'?@json(__('ui.widget.s5')):'')+m.body);
-if(m.refs&&m.refs.length){const wrap=node('div','',a);wrap.className='cites';node('strong',@json(__('ui.muchat.cite_sources')),wrap);
+if(@js((bool) ($bot->show_sources ?? true))&&m.refs&&m.refs.length){const wrap=node('div','',a);wrap.className='cites';node('strong',@json(__('ui.muchat.cite_sources')),wrap);
 m.refs.forEach((r,i)=>{const art=(r.text||'').match(/ماده\s*[0-9۰-۹]+/);const label='['+(i+1)+'] '+(r.title||'')+(r.source?' — '+r.source:'')+(art?' — '+art[0]:'');
 if(r.url){const link=node('a',label,wrap);link.href=r.url;link.target='_blank';link.rel='noopener noreferrer';link.title=@json(__('ui.muchat.cite_open'))}
 else{const b=node('button',label,wrap);b.type='button';b.title=@json(__('ui.muchat.cite_chunk'));b.onclick=()=>{const d=document.createElement('dialog');const h=node('strong',label,d);node('p',r.text||'',d);const c=node('button',@json(__('ui.muchat.cite_close')),d);c.onclick=()=>d.close();document.body.append(d);d.showModal()}}

@@ -6,6 +6,10 @@
 </select>
 <input type="search" wire:model.live.debounce.500ms="search" placeholder="{{ __('ui.nav.inbox_search') }}" class="dadban-input">
 </div>
+<div class="dadban-actions">
+@foreach(['all'=>'view_all','mine'=>'view_mine','waiting'=>'view_waiting','bot'=>'view_bot','done'=>'view_done'] as $v=>$label)
+<button type="button" wire:click="setView('{{ $v }}')" @class(['dadban-btn' => $inboxView === $v])>{{ __('ui.muchat.'.$label) }}</button>
+@endforeach</div>
 <h3>{{ __('ui.desk.s62') }}</h3>
 <div class="dadban-table-wrap"><table class="dadban-table"><thead><tr><th>{{ __('ui.desk.s34') }}</th><th>{{ __('ui.queue.status') }}</th><th></th></tr></thead><tbody>
 @forelse($this->threads() as $thread)
@@ -36,8 +40,15 @@
 <label>{{ __('ui.desk.s58') }}<textarea wire:model="replyText" rows="3" class="dadban-input" style="width:100%"></textarea></label>
 <div class="dadban-actions">
 <button type="button" class="dadban-btn" wire:click="sendReply">{{ __('ui.desk.s59') }}</button>
+<button type="button" class="dadban-btn" wire:click="assignMe">{{ __('ui.muchat.assign_me') }}</button>
 <button type="button" class="dadban-btn" wire:click="resumeBot">{{ __('ui.desk.s60') }}</button>
 </div>
 </div>
+<div class="dadban-card"><strong>{{ __('ui.muchat.private_note') }}</strong>
+@foreach($this->chat()->notes as $note)<div>{{ $note->body }}</div>@endforeach
+<textarea wire:model="noteText" rows="2" class="dadban-input"></textarea>
+<button type="button" class="dadban-btn" wire:click="addNote">{{ __('ui.muchat.add_note') }}</button></div>
+<div class="dadban-actions"><span>{{ __('ui.muchat.canned_hint') }}</span>
+@foreach($this->cannedReplies() as $canned)<button type="button" wire:click="useCanned({{ $canned->id }})">/{{ $canned->title }}</button>@endforeach</div>
 @endif
 </div></x-filament-panels::page>

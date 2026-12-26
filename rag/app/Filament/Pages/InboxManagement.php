@@ -3,6 +3,7 @@ namespace App\Filament\Pages;
 use App\Models\Consultation;
 use App\Models\LegalMessage;
 use App\Models\LegalSetting;
+use App\Models\CannedReply;
 use App\Models\LegalSource;
 use App\Services\ChatSocket;
 use BackedEnum;
@@ -27,6 +28,8 @@ class InboxManagement extends Page
     public ?int $inspectId = null;
     public string $improveQuestion = '';
     public string $improveAnswer = '';
+    public string $inboxView = 'all';
+    public string $noteText = '';
 
     public function mount(): void
     {
@@ -63,6 +66,10 @@ class InboxManagement extends Page
         }
 
         return Consultation::where('bot_id', $this->botId)
+            ->when($this->inboxView === 'mine', fn ($q) => $q->where('operator_id', auth()->id()))
+            ->when($this->inboxView === 'waiting', fn ($q) => $q->where('state', 'waiting'))
+            ->when($this->inboxView === 'bot', fn ($q) => $q->where('state', 'bot'))
+            ->when($this->inboxView === 'done', fn ($q) => $q->whereNotNull('resolved_at'))
             ->when($this->search, fn ($q) => $q->where(fn ($w) => $w->where('title', 'like', "%{$this->search}%")
                 ->orWhereHas('messages', fn ($m) => $m->where('body', 'like', "%{$this->search}%"))))
             ->orderByRaw("case when state='waiting' then 0 when state='human' then 1 else 2 end")
@@ -141,6 +148,32 @@ class InboxManagement extends Page
             'body' => $this->improveQuestion."\n".$this->improveAnswer, 'url' => '', 'active' => true, 'source_type' => 'qa']);
         $this->improveQuestion = $this->improveAnswer = '';
         Notification::make()->title(__('ui.muchat.improve_done'))->success()->send();
+    }
+
+
+    public function setView(string $view): void { $this->inboxView = in_array($view, ['all','mine','waiting','bot','done'], true) ? $view : 'all'; }
+
+    public function assignMe(): void
+    {
+        $this->chat()?->update(['operator_id' => auth()->id(), 'state' => 'human', 'assigned_at' => now()]);
+    }
+
+    public function addNote(): void
+    {
+        $this->validate(['noteText' => 'required|string|max:3000']);
+        $this->chat()?->notes()->create(['user_id' => auth()->id(), 'body' => $this->noteText]);
+        $this->noteText = '';
+        Notification::make()->title(__('ui.muchat.note_saved'))->success()->send();
+    }
+
+    public function cannedReplies()
+    {
+        return CannedReply::orderBy('title')->get();
+    }
+
+    public function useCanned(int $id): void
+    {
+        $this->replyText = (string) CannedReply::find($id)?->body;
     }
 
     public static function getNavigationGroup(): ?string { return __('ui.muchat.group_bot'); }
