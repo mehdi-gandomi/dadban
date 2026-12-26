@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use Filament\Pages\Page;
+use Illuminate\Support\Facades\DB;
+
+class UsageReport extends Page
+{
+    protected static ?string $navigationLabel = 'گزارش مصرف';
+
+    protected static ?string $title = 'گزارش مصرف LLM و سرویس‌ها';
+
+    protected static ?int $navigationSort = 5;
+
+    protected string $view = 'filament.pages.usage-report';
+
+    public int $days = 30;
+
+    public function setDays(int $days): void
+    {
+        $this->days = in_array($days, [1, 7, 30], true) ? $days : 30;
+    }
+
+    private function base()
+    {
+        return DB::table('usage_events')
+            ->where('created_at', '>=', $this->days === 1 ? now()->startOfDay() : now()->subDays($this->days));
+    }
+
+    public function getTotals(): array
+    {
+        $row = $this->base()->selectRaw('count(*) as calls, coalesce(sum(input_tokens),0) as input_tokens, coalesce(sum(output_tokens),0) as output_tokens, coalesce(sum(embedding_tokens),0) as embedding_tokens, coalesce(sum(cost),0) as cost')->first();
+
+        return (array) $row;
+    }
+
+    public function getBreakdown()
+    {
+        return $this->base()
+            ->leftJoin('legal_settings', 'legal_settings.id', '=', 'usage_events.bot_id')
+            ->selectRaw("coalesce(legal_settings.name,'—') as bot, usage_events.channel, coalesce(usage_events.provider,'—') as provider, coalesce(usage_events.model,'—') as model, count(*) as calls, coalesce(sum(usage_events.input_tokens),0) as input_tokens, coalesce(sum(usage_events.output_tokens),0) as output_tokens, coalesce(sum(usage_events.embedding_tokens),0) as embedding_tokens, coalesce(sum(usage_events.cost),0) as cost")
+            ->groupBy('legal_settings.name', 'usage_events.channel', 'usage_events.provider', 'usage_events.model')
+            ->orderByDesc('calls')->get();
+    }
+
+    public function getDaily()
+    {
+        return $this->base()
+            ->selectRaw("date(created_at) as day, count(*) as calls, coalesce(sum(input_tokens+output_tokens+embedding_tokens),0) as tokens, coalesce(sum(cost),0) as cost")
+            ->groupBy('day')->orderBy('day')->get();
+    }
+
+    public function getRecent()
+    {
+        return $this->base()
+            ->leftJoin('legal_settings', 'legal_settings.id', '=', 'usage_events.bot_id')
+            ->selectRaw("usage_events.created_at, coalesce(legal_settings.name,'—') as bot, usage_events.channel, usage_events.provider, usage_events.model, usage_events.input_tokens, usage_events.output_tokens, usage_events.embedding_tokens, usage_events.cost")
+            ->latest('usage_events.id')->limit(30)->get();
+    }
+
+    public function priceConfigured(?string $provider): bool
+    {
+        $price = config('legal.prices.'.$provider, []);
+
+        return (bool) array_filter((array) $price);
+    }
+}

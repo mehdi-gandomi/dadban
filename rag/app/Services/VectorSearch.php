@@ -17,7 +17,18 @@ class VectorSearch
 
     public function embed(LegalSetting $bot, array $texts): array
     {
-        $rows = $this->api->request($bot->embedding_provider, '/embeddings', ['model' => $bot->embedding_model, 'input' => $texts])->json('data');
+        $response = $this->api->request($bot->embedding_provider, '/embeddings', ['model' => $bot->embedding_model, 'input' => $texts]);
+        $rows = $response->json('data');
+        try {
+            $tokens = (int) ($response->json('usage.total_tokens') ?? $response->json('usage.prompt_tokens') ?? 0);
+            if (! $tokens) {
+                $tokens = (int) ceil(array_sum(array_map(fn ($t) => mb_strlen($t), $texts)) / 4);
+            }
+            $price = config('legal.prices.'.$bot->embedding_provider, []);
+            app(UsageRecorder::class)->record($bot, 'embedding', $bot->embedding_provider, $bot->embedding_model,
+                0, 0, $tokens, $tokens * ($price['embedding'] ?? 0) / 1000, ['texts' => count($texts)]);
+        } catch (\Throwable) {
+        }
         if (! is_array($rows) || count($rows) !== count($texts)) {
             throw new RuntimeException('Invalid embeddings');
         }

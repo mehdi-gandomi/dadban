@@ -192,3 +192,30 @@ Open WebUI اختیاری است و جای پنل دادبان را نمی‌گ�
 - **چیستارا** — `https://hoghogh.ai/mcp`، Streamable HTTP، حساب چیستارا با اعتبار و توکن شخصی لازم دارد: در hoghogh.ai وارد شو، Settings ← دستیار هوشمند ← MCP توکن را بگیر و در `rag/.env` با نام `CHISTARA_MCP_TOKEN` بگذار. ۲۳ ابزار: جستجوی قوانین، آرای دادگاه، بخشنامه و نظریه مشورتی، مجازات و مرور زمان، و ماشین‌حساب‌های حقوقی و کارگری. هر فراخوانی موفق از اعتبار حسابت کم می‌شود.
 
 وضعیت کلید هر سرور در پنل دیده می‌شود، مقدارش هرگز نمایش داده نمی‌شود.
+
+## دیدن بردارها با pgAdmin
+
+بردارها در جدول `knowledge_chunks` ستون `embedding` (نوع `vector`) هستند و هر ردیف یک قطعه از یک منبع است (`source_id` به `legal_sources` وصل است).
+
+pgAdmin پروفایل اختیاری است و فقط روی لوکال باز می‌شود. اول در `.env` ریشه `PGADMIN_PASSWORD` را خودت انتخاب کن (پیش‌فرض ناامن ندارد) و اگر خواستی `PGADMIN_EMAIL` و `PGADMIN_FORWARD_PORT` را عوض کن، بعد:
+
+```powershell
+docker compose --profile pgadmin up pgadmin
+```
+
+سپس `http://127.0.0.1:5050` را باز کن، با همان ایمیل و رمز وارد شو و سرور جدید با Host برابر `db`، پورت `5432`، دیتابیس و کاربر و رمز همان مقادیر `DB_DATABASE` و `DB_USERNAME` و `DB_PASSWORD` بساز. جایگزین سبک‌تر: DBeaver یا افزونهٔ PostgreSQL در VS Code با اتصال به `127.0.0.1:5432`.
+
+کوئری‌های نمونه در Query Tool:
+
+```sql
+-- تعداد قطعه هر منبع
+select s.title, count(*) as chunks from knowledge_chunks k
+join legal_sources s on s.id = k.source_id group by s.title order by chunks desc;
+
+-- بعد بردارها
+select vector_dims(embedding) as dims, count(*) from knowledge_chunks group by dims;
+
+-- نزدیک‌ترین قطعه‌ها به یک قطعه نمونه با فاصله کسینوسی
+select id, source_id, excerpt, embedding <=> (select embedding from knowledge_chunks order by id limit 1) as distance
+from knowledge_chunks order by distance limit 5;
+```

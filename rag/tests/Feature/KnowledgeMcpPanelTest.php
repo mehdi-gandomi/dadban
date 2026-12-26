@@ -152,3 +152,20 @@ test('welcome message is per-bot configurable with dadban default', function () 
     $bot = LegalSetting::create(['name' => 'ربات سفارشی', 'welcome' => 'سلام، من پاسخگوی فروشگاه هستم.']);
     expect($bot->fresh()->welcome)->toBe('سلام، من پاسخگوی فروشگاه هستم.');
 });
+
+
+test('knowledge answer is chatty with clean citation and streams words', function () {
+    $bot = LegalSetting::create(['name' => 'دادبان']);
+    LegalSource::create(['bot_id' => $bot->id, 'title' => 'قانون فسخ', 'url' => 'https://example.test/law', 'active' => true,
+        'body' => 'شرایط فسخ قرارداد شامل خیار شرط است و باید در مهلت مقرر اعمال شود.']);
+    $deltas = [];
+    $result = app(\App\Services\LegalAnswer::class)->answer('شرایط فسخ قرارداد چیست؟', false, $bot,
+        function ($delta) use (&$deltas) { $deltas[] = $delta; });
+    expect($result['body'])->toContain('بر اساس منبع «قانون فسخ» [1]')
+        ->and($result['body'])->not->toContain('نزدیک‌ترین نتیجهٔ جست‌وجو')
+        ->and($result['refs'][0]['title'])->toBe('قانون فسخ')
+        ->and($result['refs'][0]['url'])->toBe('https://example.test/law')
+        ->and($result['refs'][0]['source'])->toBe('منابع دانش دادبان')
+        ->and(implode('', $deltas))->toBe($result['body'])
+        ->and(count($deltas))->toBeGreaterThan(3);
+});
