@@ -1,8 +1,8 @@
 <x-filament-panels::page>
     <div dir="rtl" class="dadban-rtl space-y-6">
-        <p>سندهای آموزش ربات اینجاست: چند فایل را هم‌زمان انتخاب کن تا متنشان استخراج، قطعه‌قطعه و embed شود. برای embedding باید در بخش «ربات‌ها» مدل بردارسازی ربات انتخاب شده باشد؛ اگر خالی باشد سند ذخیره می‌شود ولی وضعیتش «خاموش» می‌ماند.</p>
+        <p>سندهای آموزش ربات اینجاست. یکی از سه راه را انتخاب کن: متن را خودت بنویس، فایل بده، یا پیوند صفحه را بده تا سیستم خودش متن صفحه را بگیرد. هر سه راه در پایان قطعه‌قطعه و embed می‌شوند؛ برای embedding باید در بخش «ربات‌ها» مدل بردارسازی ربات انتخاب شده باشد.</p>
 
-        <form wire:submit="upload" class="dadban-card space-y-4">
+        <div class="dadban-card space-y-4">
             <label>ربات
                 <select wire:model.live="botId" class="dadban-input">
                     @foreach ($this->getBots() as $bot)
@@ -10,27 +10,63 @@
                     @endforeach
                 </select>
             </label>
-            <label>فایل‌ها (PDF، Word، Excel، متن؛ حداکثر ۲۰ فایل، هرکدام ۱۰ مگابایت)
-                <input type="file" wire:model="files" multiple accept=".pdf,.docx,.xlsx,.txt,.md,.csv" class="dadban-input">
-            </label>
-            @error('files') <p class="dadban-error">{{ $message }}</p> @enderror
-            @error('files.*') <p class="dadban-error">{{ $message }}</p> @enderror
-            <button type="submit" class="dadban-btn" wire:loading.attr="disabled">آپلود و ایندکس</button>
-            <span wire:loading wire:target="upload,files">در حال آپلود و استخراج متن…</span>
-        </form>
+            <div class="dadban-actions" role="tablist">
+                <button type="button" wire:click="setMode('text')" @class(['dadban-btn' => $mode === 'text'])>متن</button>
+                <button type="button" wire:click="setMode('file')" @class(['dadban-btn' => $mode === 'file'])>فایل</button>
+                <button type="button" wire:click="setMode('link')" @class(['dadban-btn' => $mode === 'link'])>پیوند</button>
+            </div>
+            <label><input type="checkbox" wire:model="active"> انتشار برای پاسخ‌گویی ربات</label>
+
+            @if ($mode === 'text')
+                <form wire:submit="addText" class="space-y-4">
+                    <p>متن آماده را اینجا بچسبان؛ مثلاً متن یک مادهٔ قانونی یا راهنمای محصول.</p>
+                    <label>عنوان
+                        <input type="text" wire:model="textTitle" class="dadban-input" placeholder="مثلاً مادهٔ ۱۰ قانون مدنی">
+                    </label>
+                    @error('textTitle') <p class="dadban-error">{{ $message }}</p> @enderror
+                    <label>متن
+                        <textarea wire:model="textBody" rows="10" class="dadban-input"></textarea>
+                    </label>
+                    @error('textBody') <p class="dadban-error">{{ $message }}</p> @enderror
+                    <button type="submit" class="dadban-btn" wire:loading.attr="disabled">ذخیره و ایندکس متن</button>
+                </form>
+            @elseif ($mode === 'file')
+                <form wire:submit="upload" class="space-y-4">
+                    <p>چند فایل را هم‌زمان انتخاب کن تا متنشان استخراج، قطعه‌قطعه و embed شود.</p>
+                    <label>فایل‌ها (PDF، Word، Excel، متن؛ حداکثر ۲۰ فایل، هرکدام ۱۰ مگابایت)
+                        <input type="file" wire:model="files" multiple accept=".pdf,.docx,.xlsx,.txt,.md,.csv" class="dadban-input">
+                    </label>
+                    @error('files') <p class="dadban-error">{{ $message }}</p> @enderror
+                    @error('files.*') <p class="dadban-error">{{ $message }}</p> @enderror
+                    <button type="submit" class="dadban-btn" wire:loading.attr="disabled">آپلود و ایندکس</button>
+                    <span wire:loading wire:target="upload,files">در حال آپلود و استخراج متن…</span>
+                </form>
+            @else
+                <form wire:submit="addLink" class="space-y-4">
+                    <p>پیوند یعنی آدرس یک صفحهٔ وب؛ سیستم خودش صفحه را می‌گیرد، متن اصلی و عنوانش را استخراج می‌کند و ایندکس می‌کند. لازم نیست متن را کپی کنی. بعداً با دکمهٔ «همگام‌سازی دوباره» متن تازهٔ صفحه گرفته می‌شود.</p>
+                    <label>آدرس صفحه (https)
+                        <input type="url" dir="ltr" wire:model="linkUrl" class="dadban-input" placeholder="https://example.com/page">
+                    </label>
+                    @error('linkUrl') <p class="dadban-error">{{ $message }}</p> @enderror
+                    <button type="submit" class="dadban-btn" wire:loading.attr="disabled">گرفتن صفحه و ایندکس</button>
+                    <span wire:loading wire:target="addLink">در حال گرفتن و استخراج متن صفحه…</span>
+                </form>
+            @endif
+        </div>
 
         <table class="dadban-table">
             <thead><tr><th>سند</th><th>نوع</th><th>فعال</th><th>وضعیت ایندکس</th><th>قطعه‌ها</th><th>عملیات</th></tr></thead>
             <tbody>
             @forelse ($this->getSources() as $source)
                 <tr>
-                    <td>{{ $source->title }}</td>
-                    <td dir="ltr">{{ $source->source_type ?: '—' }}</td>
+                    <td>{{ $source->title }}@if ($source->url) <br><small dir="ltr">{{ $source->url }}</small>@endif</td>
+                    <td>{{ ['text' => 'متن', 'web' => 'پیوند', 'pdf' => 'PDF', 'docx' => 'Word', 'xlsx' => 'Excel', 'txt' => 'متن فایل', 'md' => 'Markdown', 'csv' => 'CSV'][$source->source_type] ?? ($source->source_type ?: '—') }}</td>
                     <td>{{ $source->active ? 'بله' : 'نه' }}</td>
-                    <td>{{ ['pending' => 'در صف', 'done' => 'تمام شد', 'ready' => 'آماده', 'off' => 'خاموش (مدل embedding ندارد)', 'error' => 'خطا'][$source->index_state] ?? $source->index_state }}</td>
+                    <td>{{ ['pending' => 'در صف', 'done' => 'تمام شد', 'ready' => 'آماده', 'off' => 'خاموش (مدل embedding ندارد)', 'error' => 'خطا', 'failed' => 'خطای بردارسازی'][$source->index_state] ?? $source->index_state }}@if ($source->synced_at) <br><small>آخرین همگام‌سازی: {{ $source->synced_at }}</small>@endif</td>
                     <td dir="ltr">{{ number_format($source->chunk_count) }}</td>
                     <td class="dadban-actions">
                         <button type="button" wire:click="showChunks({{ $source->id }})">قطعه‌ها</button>
+                        @if ($source->url) <button type="button" wire:click="syncSource({{ $source->id }})">همگام‌سازی دوباره</button> @endif
                         <button type="button" wire:click="reindex({{ $source->id }})">ایندکس دوباره</button>
                         <button type="button" wire:click="toggleActive({{ $source->id }})">{{ $source->active ? 'غیرفعال' : 'فعال' }}</button>
                         <button type="button" wire:click="deleteSource({{ $source->id }})" wire:confirm="سند حذف شود؟">حذف</button>
@@ -46,7 +82,7 @@
                     </td></tr>
                 @endif
             @empty
-                <tr><td colspan="6">هنوز سندی برای این ربات نیست؛ از فرم بالا فایل بده.</td></tr>
+                <tr><td colspan="6">هنوز سندی برای این ربات نیست؛ از فرم بالا متن، فایل یا پیوند بده.</td></tr>
             @endforelse
             </tbody>
         </table>
