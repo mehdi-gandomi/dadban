@@ -4,6 +4,9 @@ cd /var/www/html
 if [ ! -f .env ]; then cp .env.example .env; fi
 if ! grep -q '^APP_KEY=base64:' .env; then php artisan key:generate --force; fi
 mkdir -p database storage/logs
+# Dev bind mount (docker-compose.dev.yml) can hide the image vendor/ behind
+# an empty named volume; install dependencies once into that volume.
+if [ ! -f vendor/autoload.php ]; then composer install --no-interaction --prefer-dist; fi
 if [ "$DB_CONNECTION" = "sqlite" ]; then
   touch database/database.sqlite
 elif [ -f database/database.sqlite ]; then

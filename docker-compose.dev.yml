@@ -1,0 +1,35 @@
+# Dadban development override: live code without rebuilding the image.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+#
+# The rag/ source tree is bind-mounted into app/queue/reverb/scheduler, so
+# PHP and Blade changes are visible immediately (restart queue/reverb after
+# changing queued jobs or broadcast code). vendor/, storage/ and database/
+# stay on named volumes so the bind mount does not hide the image's vendor
+# or wipe data. public/build comes from the host: run `npm run build` (or
+# `npm run dev`) in rag/ on Windows for JS/CSS changes.
+# Rebuild the image only when Dockerfile, composer.json/lock or PHP
+# extensions change:  docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+# Production/default stays without bind mounts: plain `docker compose up`.
+# Windows note: bind mounts from NTFS can be slower; if it hurts, keep the
+# project inside the WSL2 filesystem (\\wsl$\...) instead of E:\.
+
+x-dadban-dev: &dadban-dev
+  volumes:
+    - ./rag:/var/www/html
+    - dadban-vendor:/var/www/html/vendor
+    - dadban-db:/var/www/html/database
+    - dadban-storage:/var/www/html/storage
+
+services:
+  app:
+    <<: *dadban-dev
+  queue:
+    <<: *dadban-dev
+  reverb:
+    <<: *dadban-dev
+  scheduler:
+    <<: *dadban-dev
+
+volumes:
+  dadban-vendor:
