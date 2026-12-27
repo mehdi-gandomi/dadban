@@ -43,6 +43,11 @@ class ReportsManagement extends Page
         return __('ui.muchat.group_reports');
     }
 
+    protected function getHeaderActions(): array
+    {
+        return [\Filament\Actions\Action::make('usage')->label(__('ui.nav.usage'))->icon(Heroicon::OutlinedChartBar)->color('info')->url(url('/admin/usage-report'))];
+    }
+
     public function report(): array
     {
         $orgId = auth()->user()->organizations()->value('organizations.id')

@@ -9,7 +9,7 @@
         @php($totals = $this->getTotals())
         <div class="dadban-card">
             <strong>{{ __('ui.usage_report.s10') }}</strong>
-            {{ __('ui.usage_report.s11') }} {{ number_format($totals['calls']) }} {{ __('ui.usage_report.s12') }} {{ number_format($totals['input_tokens']) }} {{ __('ui.usage_report.s13') }} {{ number_format($totals['output_tokens']) }} {{ __('ui.usage_report.s14') }} {{ number_format($totals['embedding_tokens']) }} {{ __('ui.usage_report.s15') }} {{ number_format((float) $totals['cost'], 4) }}
+            {{ __('ui.usage_report.s11') }} {{ number_format($totals['calls']) }} {{ __('ui.usage_report.s12') }} {{ number_format($totals['input_tokens']) }} {{ __('ui.usage_report.s13') }} {{ number_format($totals['output_tokens']) }} {{ __('ui.usage_report.s14') }} {{ number_format($totals['embedding_tokens']) }} {{ __('ui.usage_report.s15') }} {{ (float) $totals['cost'] > 0 ? number_format((float) $totals['cost'], 4) : __('ui.usage_report.s3') }}
         </div>
 
         <h3>{{ __('ui.usage_report.s16') }}</h3>

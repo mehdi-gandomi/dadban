@@ -138,6 +138,42 @@ class LlmAdminService
             || (bool) preg_match('/embed|bge[-_.]|e5-|gte-|nomic|mxbai|jina|voyage|tongyi|gemini.*embedding/i', $id);
     }
 
+    /**
+     * Real AvalAI account credit via User API (personal aa- keys only).
+     * The key itself is never returned or displayed.
+     *
+     * @return array{ok: bool, message: string, credit: ?string}
+     */
+    public function avalaiCredit(): array
+    {
+        $key = (string) (config('legal.providers.avalai.key') ?? '');
+        if ($key === '') {
+            return ['ok' => false, 'message' => __('ui.llm_management.avalai_no_key'), 'credit' => null];
+        }
+        if (! str_starts_with($key, 'aa-')) {
+            return ['ok' => false, 'message' => __('ui.llm_management.avalai_personal_key'), 'credit' => null];
+        }
+        try {
+            $response = \Illuminate\Support\Facades\Cache::remember('avalai_credit_'.hash('sha256', $key), 300, function () use ($key) {
+                $res = \Illuminate\Support\Facades\Http::withToken($key)->timeout(10)->get('https://api.avalai.ir/user/v1/credit');
+
+                return ['status' => $res->status(), 'json' => $res->json()];
+            });
+        } catch (\Throwable) {
+            return ['ok' => false, 'message' => __('ui.llm_management.avalai_unavailable'), 'credit' => null];
+        }
+        if (($response['status'] ?? 0) !== 200 || ! is_array($response['json'] ?? null)) {
+            return ['ok' => false, 'message' => __('ui.llm_management.avalai_unavailable'), 'credit' => null];
+        }
+        $data = $response['json']['data'] ?? $response['json'];
+        $credit = $data['credit'] ?? $data['balance'] ?? $data['amount'] ?? $data['irt_credit'] ?? null;
+        if ($credit === null) {
+            return ['ok' => false, 'message' => __('ui.llm_management.avalai_unavailable'), 'credit' => null];
+        }
+
+        return ['ok' => true, 'message' => __('ui.llm_management.avalai_credit'), 'credit' => is_numeric($credit) ? number_format((float) $credit) : (string) $credit];
+    }
+
     /** Usage and cost grouped by provider/model for the panel. */
     public function usageByModel(int $days = 30): array
     {
