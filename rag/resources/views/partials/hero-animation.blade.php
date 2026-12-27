@@ -1,5 +1,5 @@
 <!-- Dadban hero animation: silent looping product story (sources -> settings -> services -> connect -> cited chat -> human handoff -> channels). Pure CSS/JS, deterministic clock: window.__dhRender(tSeconds). -->
-<div class="dh-stage" dir="rtl" role="img" aria-label="{{ __('ui.landing.hero_aria') }}">
+<div class="dh-stage" dir="rtl" role="img" aria-label="{{ __('hero.aria') }}">
 <style>
 @font-face{font-family:v;src:url('/fonts/vazir.woff2') format('woff2-variations');font-weight:100 900;font-display:swap}.dh-stage{container-type:inline-size;position:relative;width:min(520px,100%);aspect-ratio:5/6;margin:auto;border-radius:36px;overflow:hidden;background:#0a4a36;font-family:v,Vazirmatn,"Noto Kufi Arabic",Tahoma,sans-serif;color:#063c30;box-shadow:0 30px 70px -25px rgba(3,55,39,.45);isolation:isolate}
 .dh-stage *{box-sizing:border-box;margin:0;padding:0}
@@ -104,49 +104,49 @@
 
 <!-- 1 sources -->
 <section class="dh-scene" data-s="0"><div class="dh-card">
-<h3><span class="dh-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>{{ __('ui.landing.hero_sources') }}</h3>
-<div class="dh-add" id="dh-add">+ {{ __('ui.landing.hero_add_source') }}</div>
-<div class="dh-src" id="dh-src"><span class="dh-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7L12.5 19"/></svg></span><span><b>{{ __('ui.landing.hero_law_name') }}</b><small>qavanin.ir</small></span><span class="dh-chip">{{ __('ui.landing.hero_link') }}</span></div>
-<div class="dh-prog" id="dh-prog"><div class="dh-pl"><span>{{ __('ui.landing.hero_embedding') }}</span><span id="dh-pct">٪۰</span></div><div class="dh-bar"><i id="dh-bar"></i></div></div>
-<div class="dh-done" id="dh-done"><span class="dh-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg></span>{{ __('ui.landing.hero_ready') }}</div>
+<h3><span class="dh-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>{{ __('hero.sources') }}</h3>
+<div class="dh-add" id="dh-add">+ {{ __('hero.add_source') }}</div>
+<div class="dh-src" id="dh-src"><span class="dh-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7L12.5 19"/></svg></span><span><b>{{ __('hero.law_name') }}</b><small>qavanin.ir</small></span><span class="dh-chip">{{ __('hero.link') }}</span></div>
+<div class="dh-prog" id="dh-prog"><div class="dh-pl"><span>{{ __('hero.embedding') }}</span><span id="dh-pct">٪۰</span></div><div class="dh-bar"><i id="dh-bar"></i></div></div>
+<div class="dh-done" id="dh-done"><span class="dh-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg></span>{{ __('hero.ready') }}</div>
 </div></section>
 
 <!-- 2 settings -->
 <section class="dh-scene" data-s="1"><div class="dh-card">
-<h3><span class="dh-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.4"/><circle cx="10" cy="17" r="2.4"/></svg></span>{{ __('ui.landing.hero_settings') }}</h3>
-<div class="dh-row"><div class="dh-lab">{{ __('ui.landing.hero_accuracy') }}<span>{{ __('ui.landing.hero_creativity') }}</span></div><div class="dh-slider"><div class="dh-knob" id="dh-knob"></div></div></div>
-<div class="dh-row"><div class="dh-lab">{{ __('ui.landing.hero_tone') }}</div><div class="dh-seg"><div id="dh-tone-f">{{ __('ui.landing.hero_formal') }}</div><div id="dh-tone-fr">{{ __('ui.landing.hero_friendly') }}</div><div>{{ __('ui.landing.hero_short') }}</div></div></div>
-<div class="dh-tgl">{{ __('ui.landing.hero_only_sources') }}<span class="dh-sw" id="dh-sw1"><i></i></span></div>
-<div class="dh-tgl">{{ __('ui.landing.hero_show_cites') }}<span class="dh-sw" id="dh-sw2"><i></i></span></div>
+<h3><span class="dh-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.4"/><circle cx="10" cy="17" r="2.4"/></svg></span>{{ __('hero.settings') }}</h3>
+<div class="dh-row"><div class="dh-lab">{{ __('hero.accuracy') }}<span>{{ __('hero.creativity') }}</span></div><div class="dh-slider"><div class="dh-knob" id="dh-knob"></div></div></div>
+<div class="dh-row"><div class="dh-lab">{{ __('hero.tone') }}</div><div class="dh-seg"><div id="dh-tone-f">{{ __('hero.formal') }}</div><div id="dh-tone-fr">{{ __('hero.friendly') }}</div><div>{{ __('hero.short') }}</div></div></div>
+<div class="dh-tgl">{{ __('hero.only_sources') }}<span class="dh-sw" id="dh-sw1"><i></i></span></div>
+<div class="dh-tgl">{{ __('hero.show_cites') }}<span class="dh-sw" id="dh-sw2"><i></i></span></div>
 </div></section>
 
 <!-- 3 services -->
 <section class="dh-scene" data-s="2"><div class="dh-card">
-<h3><span class="dh-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4Z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9Z"/></svg></span>{{ __('ui.landing.hero_services') }}</h3>
-<div class="dh-prov" id="dh-p1"><span class="dh-logo" style="background:#0a6b4a">A</span><span>AvalAI<small>{{ __('ui.landing.hero_chat_model') }}: deepseek-flash</small></span><span class="dh-dot"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg></span></div>
+<h3><span class="dh-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4Z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9Z"/></svg></span>{{ __('hero.services') }}</h3>
+<div class="dh-prov" id="dh-p1"><span class="dh-logo" style="background:#0a6b4a">A</span><span>AvalAI<small>{{ __('hero.chat_model') }}: deepseek-flash</small></span><span class="dh-dot"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg></span></div>
 <div class="dh-prov"><span class="dh-logo" style="background:#111827">O</span><span>OpenAI<small>gpt-4o-mini</small></span><span class="dh-dot"></span></div>
-<div class="dh-prov"><span class="dh-logo" style="background:#eeb141;color:#5c3d00">🦙</span><span>Ollama<small>{{ __('ui.landing.hero_local') }} · bge-m3</small></span><span class="dh-dot"></span></div>
-<div class="dh-src" style="margin-top:4px"><span class="dh-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="8" r="2.6"/><circle cx="9" cy="18" r="2.6"/><path d="M8.3 7 15.6 7.7M7 8.4l1.2 7M16.4 10.3l-5 5.4"/></svg></span><span><b>{{ __('ui.landing.hero_embed_model') }}</b><small dir="ltr">text-embedding-3-small</small></span><span class="dh-chip">{{ __('ui.landing.hero_active') }}</span></div>
+<div class="dh-prov"><span class="dh-logo" style="background:#eeb141;color:#5c3d00">🦙</span><span>Ollama<small>{{ __('hero.local') }} · bge-m3</small></span><span class="dh-dot"></span></div>
+<div class="dh-src" style="margin-top:4px"><span class="dh-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="8" r="2.6"/><circle cx="9" cy="18" r="2.6"/><path d="M8.3 7 15.6 7.7M7 8.4l1.2 7M16.4 10.3l-5 5.4"/></svg></span><span><b>{{ __('hero.embed_model') }}</b><small dir="ltr">text-embedding-3-small</small></span><span class="dh-chip">{{ __('hero.active') }}</span></div>
 </div></section>
 
 <!-- 4 connect -->
 <section class="dh-scene" data-s="3">
 <div class="dh-connect">
-<div class="dh-node"><div class="dh-big" style="background:#e2f5ea;color:#0a6b4a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9Z"/></svg></div>{{ __('ui.landing.hero_your_site') }}</div>
+<div class="dh-node"><div class="dh-big" style="background:#e2f5ea;color:#0a6b4a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9Z"/></svg></div>{{ __('hero.your_site') }}</div>
 <div class="dh-sync"><svg class="dh-ring" id="dh-ring" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M20 12a8 8 0 0 1-13.7 5.6M4 12a8 8 0 0 1 13.7-5.6"/><path d="M18.2 2.8v3.8h-3.8M5.8 21.2v-3.8h3.8"/></svg><span class="dh-ok" id="dh-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg></span></div>
-<div class="dh-node"><div class="dh-big" style="background:#0a4a36;color:#eeb141"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M32 6V57M17 57H47M7 16Q32 7 57 16M14 15L3 40H25ZM50 15L39 40H61Z"/><path fill="#eeb141" stroke="none" d="M3 40A11 9 0 0 0 25 40ZM39 40A11 9 0 0 0 61 40Z"/></svg></div>{{ __('ui.landing.hero_dadban_bot') }}</div>
+<div class="dh-node"><div class="dh-big" style="background:#0a4a36;color:#eeb141"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M32 6V57M17 57H47M7 16Q32 7 57 16M14 15L3 40H25ZM50 15L39 40H61Z"/><path fill="#eeb141" stroke="none" d="M3 40A11 9 0 0 0 25 40ZM39 40A11 9 0 0 0 61 40Z"/></svg></div>{{ __('hero.dadban_bot') }}</div>
 </div>
-<div class="dh-cap" id="dh-cap4">{{ __('ui.landing.hero_widget_active') }}</div>
+<div class="dh-cap" id="dh-cap4">{{ __('hero.widget_active') }}</div>
 </section>
 
 <!-- 5 chat -->
 <section class="dh-scene" data-s="4" style="justify-content:flex-end;padding-bottom:11%">
 <div class="dh-chat">
-<div class="dh-bubble dh-user" id="dh-q">{{ __('ui.landing.hero_question') }}</div>
-<div class="dh-bubble dh-bot" id="dh-a"><div class="dh-who"><span class="dh-check" style="width:20px;height:20px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v18M6 21h12M4 8Q12 4.5 20 8M7 7.5 3.5 15h7ZM17 7.5 13.5 15h7Z"/></svg></span>{{ __('ui.landing.hero_dadban') }}</div>
+<div class="dh-bubble dh-user" id="dh-q">{{ __('hero.question') }}</div>
+<div class="dh-bubble dh-bot" id="dh-a"><div class="dh-who"><span class="dh-check" style="width:20px;height:20px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v18M6 21h12M4 8Q12 4.5 20 8M7 7.5 3.5 15h7ZM17 7.5 13.5 15h7Z"/></svg></span>{{ __('hero.dadban') }}</div>
 <div class="dh-dots" id="dh-typing"><i></i><i></i><i></i></div>
 <div id="dh-answer"></div>
-<div class="dh-cite" id="dh-cite"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 3h9l5 5v13H6Z"/><path d="M14 3v6h6"/></svg>{{ __('ui.landing.hero_law_name') }} — {{ __('ui.landing.hero_article3') }}</b><p>{{ __('ui.landing.hero_cite_excerpt') }}</p><span class="dh-full">{{ __('ui.landing.hero_full_text') }} ↗</span></div>
+<div class="dh-cite" id="dh-cite"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 3h9l5 5v13H6Z"/><path d="M14 3v6h6"/></svg>{{ __('hero.law_name') }} — {{ __('hero.article3') }}</b><p>{{ __('hero.cite_excerpt') }}</p><span class="dh-full">{{ __('hero.full_text') }} ↗</span></div>
 </div>
 </div>
 <div class="dh-input" id="dh-input"><span class="dh-send"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5v-6L14 12 3 9.5v-6L22 12Z"/></svg></span><span id="dh-typed"></span><span class="dh-caret" id="dh-caret"></span></div>
@@ -154,10 +154,10 @@
 
 <!-- 6 handoff -->
 <section class="dh-scene" data-s="5"><div class="dh-card">
-<h3><span class="dh-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5h16v11H9l-5 4Z"/></svg></span>{{ __('ui.landing.hero_inbox') }}</h3>
-<div class="dh-inbox-row" style="border-top:0"><span class="dh-ava">س</span><span><b>{{ __('ui.landing.hero_customer') }}</b><small>{{ __('ui.landing.hero_handoff_sub') }}</small></span><span class="dh-badge" id="dh-badge1">{{ __('ui.landing.hero_needs_human') }}</span></div>
-<div class="dh-voice" id="dh-voice"><span class="dh-send" style="width:34px;height:34px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span class="dh-wave" id="dh-wave"></span><span>۰:۱۲</span><span class="dh-chip">{{ __('ui.landing.hero_transcribed') }}</span></div>
-<div class="dh-inbox-row" id="dh-op"><span class="dh-ava" style="background:linear-gradient(145deg,#eeb141,#c98a12)">پ</span><span><b>{{ __('ui.landing.hero_operator') }}</b><small>{{ __('ui.landing.hero_operator_msg') }}</small></span><span class="dh-badge dh-green">{{ __('ui.landing.hero_took_over') }}</span></div>
+<h3><span class="dh-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5h16v11H9l-5 4Z"/></svg></span>{{ __('hero.inbox') }}</h3>
+<div class="dh-inbox-row" style="border-top:0"><span class="dh-ava">س</span><span><b>{{ __('hero.customer') }}</b><small>{{ __('hero.handoff_sub') }}</small></span><span class="dh-badge" id="dh-badge1">{{ __('hero.needs_human') }}</span></div>
+<div class="dh-voice" id="dh-voice"><span class="dh-send" style="width:34px;height:34px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span class="dh-wave" id="dh-wave"></span><span>۰:۱۲</span><span class="dh-chip">{{ __('hero.transcribed') }}</span></div>
+<div class="dh-inbox-row" id="dh-op"><span class="dh-ava" style="background:linear-gradient(145deg,#eeb141,#c98a12)">پ</span><span><b>{{ __('hero.operator') }}</b><small>{{ __('hero.operator_msg') }}</small></span><span class="dh-badge dh-green">{{ __('hero.took_over') }}</span></div>
 </div></section>
 
 <!-- 7 orbit -->
@@ -165,7 +165,7 @@
 <div class="dh-orbit" id="dh-orbit"><div class="dh-track"></div>
 <div class="dh-center"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M32 6V57M17 57H47M7 16Q32 7 57 16M14 15L3 40H25ZM50 15L39 40H61Z"/><path fill="#eeb141" stroke="none" d="M3 40A11 9 0 0 0 25 40ZM39 40A11 9 0 0 0 61 40Z"/><circle cx="32" cy="12" r="4" fill="currentColor" stroke="none"/></svg></div>
 </div>
-<div class="dh-cap">{{ __('ui.landing.hero_everywhere') }}</div>
+<div class="dh-cap">{{ __('hero.everywhere') }}</div>
 </section>
 
 <div class="dh-click" id="dh-click"></div>
@@ -189,13 +189,13 @@ function sceneOp(t,i){var a=bounds[i],b=bounds[i+1];return Math.min(seg(t,a,a+.5
 function pop(el,v,dy){el.style.opacity=v;el.style.transform='translateY('+((1-ease(v))*(dy||26))+'px) scale('+(0.96+0.04*back(v))+')'}
 function sw(el,v){el.classList.toggle('dh-on',v>.5);var k=el.querySelector('i');k.style.transform='translateX('+(-22*ease(v))+'px)'}
 /* channels orbit */
-var chans=[['{{ __('ui.landing.hero_telegram') }}','#229ed9','M21 4 3 11.2l5.4 2L10 19l3-3.4 4.6 3.4Z'],['{{ __('ui.landing.hero_bale') }}','#12b76a','M4 5h16v11H9l-5 4Z'],['{{ __('ui.landing.hero_whatsapp') }}','#25d366','M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z'],['{{ __('ui.landing.hero_instagram') }}','#d62976','M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Z'],['{{ __('ui.landing.hero_website') }}','#0a6b4a','M4 5h16v12H4Z M9 21h6'],['{{ __('ui.landing.hero_phone') }}','#eeb141','M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2Z']];
+var chans=[['{{ __('hero.telegram') }}','#229ed9','M21 4 3 11.2l5.4 2L10 19l3-3.4 4.6 3.4Z'],['{{ __('hero.bale') }}','#12b76a','M4 5h16v11H9l-5 4Z'],['{{ __('hero.whatsapp') }}','#25d366','M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z'],['{{ __('hero.instagram') }}','#d62976','M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Z'],['{{ __('hero.website') }}','#0a6b4a','M4 5h16v12H4Z M9 21h6'],['{{ __('hero.phone') }}','#eeb141','M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2Z']];
 var orbit=$('dh-orbit'),chanEls=[];
 chans.forEach(function(c){var d=document.createElement('div');d.className='dh-chan';d.innerHTML='<span class="dh-ci" style="background:'+c[1]+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+c[2]+'"/></svg></span>'+c[0];orbit.appendChild(d);chanEls.push(d)});
 /* voice wave */
 var wave=$('dh-wave'),heights=[8,14,20,11,24,16,9,19,13,22,10,15];
 heights.forEach(function(h){var i=document.createElement('i');i.style.height=h+'px';wave.appendChild(i)});
-var question='{{ __('ui.landing.hero_question') }}',answer='{{ __('ui.landing.hero_answer') }}';
+var question='{{ __('hero.question') }}',answer='{{ __('hero.answer') }}';
 /* cursor keyframes: t, x%, y% */
 var keys=[[0,88,72],[1.15,50,42],[1.7,50,42],[3.4,66,66],[5.5,80,30],[6.6,30,47],[7.6,72,63],[8.8,72,74],[10,72,85],[11,82,26],[12.2,70,38],[13.4,70,38],[15.5,50,20],[17.5,50,46],[19.5,84,88],[21.8,16,88],[22.6,16,88],[26,50,60],[27.6,50,72],[29,84,30],[30.6,72,52],[33,50,86],[35,50,50],[38,88,72]];
 var clicks=[1.25,6.7,7.7,8.9,10.1,12.3,22.7,27.7,30.7];
