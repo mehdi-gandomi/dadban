@@ -12,6 +12,8 @@ class BotWizard extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSparkles;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?int $navigationSort = -9;
 
     protected string $view = 'filament.pages.bot-wizard';

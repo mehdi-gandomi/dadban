@@ -13,7 +13,8 @@ class ManageLegalSettings extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make(),
+            \Filament\Actions\Action::make('wizard')->label(__('ui.muchat.wizard'))->icon(\Filament\Support\Icons\Heroicon::OutlinedSparkles)->color('info')->url(url('/admin/bot-wizard')),
+            CreateAction::make()->icon(\Filament\Support\Icons\Heroicon::OutlinedPlus),
         ];
     }
 }

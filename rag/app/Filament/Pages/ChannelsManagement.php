@@ -42,6 +42,11 @@ class ChannelsManagement extends Page
         return __('ui.muchat.group_publish');
     }
 
+    protected function getHeaderActions(): array
+    {
+        return [\Filament\Actions\Action::make('embed')->label(__('ui.nav.embed'))->icon(Heroicon::OutlinedCodeBracket)->color('info')->url(url('/admin/embed-management'))];
+    }
+
     /** @return array<int, array{name: string, connected: bool}> */
     public function channels(): array
     {

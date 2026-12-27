@@ -13,6 +13,8 @@ class LlmManagement extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCpuChip;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?int $navigationSort = 2;
 
 
@@ -36,6 +38,11 @@ class LlmManagement extends Page
             ->title($result['message'].' ('.$result['latency_ms'].' '.__('ui.llm_management.ms').')')
             ->{$result['ok'] ? 'success' : 'danger'}()
             ->send();
+    }
+
+    public function getAvalaiCredit(): array
+    {
+        return app(LlmAdminService::class)->avalaiCredit();
     }
 
     public function getUsage(): array

@@ -21,6 +21,16 @@
             </tbody>
         </table>
 
+        @php($avalai = $this->getAvalaiCredit())
+        <div class="dadban-card">
+            <strong>{{ __('ui.llm_management.avalai_credit') }}:</strong>
+            @if ($avalai['ok'])
+                {{ $avalai['credit'] }} {{ __('ui.llm_management.avalai_unit') }}
+            @else
+                {{ $avalai['message'] }}
+            @endif
+        </div>
+
         <h2 class="font-bold">{{ __('ui.llm_management.s11') }}</h2>
         <table class="dadban-table">
             <thead><tr><th>{{ __('ui.llm_management.s8') }}</th><th>{{ __('ui.llm_management.s12') }}</th><th>{{ __('ui.llm_management.s13') }}</th><th>{{ __('ui.llm_management.s14') }}</th><th>{{ __('ui.llm_management.s15') }}</th><th>{{ __('ui.llm_management.s16') }}</th></tr></thead>
@@ -29,7 +39,7 @@
                 <tr>
                     <td>{{ $row['provider'] }}</td><td>{{ $row['model'] }}</td>
                     <td>{{ $row['calls'] }}</td><td>{{ $row['input_tokens'] }}</td>
-                    <td>{{ $row['output_tokens'] }}</td><td>{{ $row['cost'] }}</td>
+                    <td>{{ $row['output_tokens'] }}</td><td>{{ (float) $row['cost'] > 0 ? number_format((float) $row['cost'], 4) : __('ui.usage_report.s3') }}</td>
                 </tr>
             @empty
                 <tr><td colspan="6">{{ __('ui.llm_management.s17') }}</td></tr>

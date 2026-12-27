@@ -10,6 +10,8 @@ use Filament\Support\Icons\Heroicon;
 class EmbedManagement extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCodeBracket;
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?int $navigationSort = 3;
     public static function getNavigationLabel(): string { return __('ui.nav.embed'); }
     public function getTitle(): string { return __('ui.nav.embed_title'); }

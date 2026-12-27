@@ -101,10 +101,10 @@ class LegalSettingResource extends Resource
             TextColumn::make('model')->label(__('ui.legal_settings_legal_setting_resource.s25'))->placeholder(__('ui.legal_settings_legal_setting_resource.s26')),
             IconColumn::make('enabled')->label(__('ui.legal_settings_legal_setting_resource.s18'))->boolean(),
         ])->recordActions([
-            EditAction::make()->label(__('ui.legal_settings_legal_setting_resource.s27')),
-            Action::make('inbox')->label(__('ui.legal_settings_legal_setting_resource.s28'))->url(fn (LegalSetting $record) => url('/admin/inbox-management').'?bot='.$record->id),
-            Action::make('embed')->label(__('ui.legal_settings_legal_setting_resource.s30'))->url(fn (LegalSetting $record) => url('/admin/embed-management').'?bot='.$record->id),
-            Action::make('sources')->label(__('ui.legal_settings_legal_setting_resource.s31'))->url(fn (LegalSetting $record) => url('/admin/knowledge-management').'?bot='.$record->id),
+            EditAction::make()->label(__('ui.legal_settings_legal_setting_resource.s27'))->icon(\Filament\Support\Icons\Heroicon::OutlinedPencilSquare),
+            Action::make('inbox')->label(__('ui.legal_settings_legal_setting_resource.s28'))->icon(\Filament\Support\Icons\Heroicon::OutlinedInbox)->color('success')->url(fn (LegalSetting $record) => url('/admin/inbox-management').'?bot='.$record->id),
+            Action::make('embed')->label(__('ui.legal_settings_legal_setting_resource.s30'))->icon(\Filament\Support\Icons\Heroicon::OutlinedCodeBracket)->color('warning')->url(fn (LegalSetting $record) => url('/admin/embed-management').'?bot='.$record->id),
+            Action::make('sources')->label(__('ui.legal_settings_legal_setting_resource.s31'))->icon(\Filament\Support\Icons\Heroicon::OutlinedBookOpen)->color('info')->url(fn (LegalSetting $record) => url('/admin/knowledge-management').'?bot='.$record->id),
         ]);
     }
 

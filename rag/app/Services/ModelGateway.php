@@ -97,20 +97,10 @@ class ModelGateway
             $question = json_encode(['question' => $question, 'sources' => array_combine(range(1, count($refs)), $refs)], JSON_UNESCAPED_UNICODE);
         }
         $messages[] = ['role' => 'user', 'content' => $question];
-        $payload = $dify ? ['query' => $system."\n\n".$question, 'inputs' => (object) ['custom_instruction' => $custom], 'user' => $user, 'response_mode' => $stream ? 'streaming' : 'blocking'] : ['model' => $bot->model ?: config('legal.webui_model'), 'messages' => $messages, 'stream' => $stream];
+        $payload = $dify ? ['query' => $system."\n\n".$question, 'inputs' => (object) ['custom_instruction' => $custom], 'user' => $user, 'response_mode' => $stream ? 'streaming' : 'blocking'] : ['model' => $bot->model ?: config('legal.webui_model'), 'messages' => $messages, 'stream' => $stream] + ($stream ? ['stream_options' => ['include_usage' => true]] : []);
         $response = $this->request($bot->provider, $dify ? '/chat-messages' : '/chat/completions', $payload, $stream, $bot->chatService);
         if (! $stream || str_contains($response->header('Content-Type'), 'application/json')) {
-            $usage = $response->json('usage') ?? [];
-            if ($usage) {
-                $price = config('legal.prices.'.$bot->provider, []);
-                $cost = (($usage['prompt_tokens'] ?? 0) * ($price['input'] ?? 0) + ($usage['completion_tokens'] ?? 0) * ($price['output'] ?? 0)) / 1000;
-                try {
-                    app(UsageRecorder::class)->record($bot, 'web', $bot->provider, $bot->model,
-                        (int) ($usage['prompt_tokens'] ?? 0), (int) ($usage['completion_tokens'] ?? 0), 0, (float) $cost, [],
-                        preg_match('/^[0-9a-f-]{36}$/i', $user) ? $user : null);
-                } catch (\Throwable) {
-                }
-            }
+            $this->recordUsage($bot, $response->json('usage') ?? $response->json('metadata.usage') ?? [], $user);
 
             $answer = (string) $response->json($dify ? 'answer' : 'choices.0.message.content');
             // Provider gave no stream: emit word by word so the widget
@@ -128,6 +118,7 @@ class ModelGateway
         $buffer = '';
         $last = 0;
         $finished = false;
+        $streamUsage = [];
         $start = microtime(true);
         while (! $body->eof()) {
             if (microtime(true) - $start > 30 || strlen($answer) > 24000) {
@@ -145,6 +136,12 @@ class ModelGateway
             $part = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
             if (isset($part['error']) || ($part['event'] ?? null) === 'error') {
                 throw new RuntimeException('Stream error');
+            }
+            if (isset($part['usage']) && is_array($part['usage'])) {
+                $streamUsage = $part['usage'];
+            }
+            if (isset($part['metadata']['usage']) && is_array($part['metadata']['usage'])) {
+                $streamUsage = $part['metadata']['usage'];
             }
             if ($dify && ($part['event'] ?? '') === 'message_end') {
                 $finished = true;
@@ -168,7 +165,29 @@ class ModelGateway
         if ($buffer !== '') {
             $emit($buffer);
         }
+        $this->recordUsage($bot, $streamUsage, $user);
 
         return $answer;
+    }
+
+    /** Record provider-reported token usage; never break answering. */
+    private function recordUsage(LegalSetting $bot, array $usage, string $user): void
+    {
+        if (! $usage) {
+            return;
+        }
+        $input = (int) ($usage['prompt_tokens'] ?? $usage['input_tokens'] ?? 0);
+        $output = (int) ($usage['completion_tokens'] ?? $usage['output_tokens'] ?? 0);
+        if (! $input && ! $output && isset($usage['total_tokens'])) {
+            $input = (int) $usage['total_tokens'];
+        }
+        $price = config('legal.prices.'.$bot->provider, []);
+        $cost = ($input * ($price['input'] ?? 0) + $output * ($price['output'] ?? 0)) / 1000;
+        try {
+            app(UsageRecorder::class)->record($bot, 'web', $bot->provider, $bot->model,
+                $input, $output, 0, (float) $cost, ['total_tokens' => (int) ($usage['total_tokens'] ?? $input + $output)],
+                preg_match('/^[0-9a-f-]{36}$/i', $user) ? $user : null);
+        } catch (\Throwable) {
+        }
     }
 }
