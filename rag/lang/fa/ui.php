@@ -865,6 +865,7 @@ return [
         'save_improve' => 'ذخیره و آموزش',
         'chunk' => 'تکه',
         'cite_sources' => 'منابع',
+        'cite_sources_count' => 'منابع (:count)',
         'cite_article' => 'ماده',
         'cite_open' => 'مشاهده منبع اصلی',
         'cite_chunk' => 'مشاهده تکه بازیابی‌شده',
