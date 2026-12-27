@@ -48,7 +48,7 @@
 
         <h3>{{ __('ui.usage_report.s25') }}</h3>
         <table class="dadban-table">
-            <thead><tr><th>{{ __('ui.usage_report.s26') }}</th><th>{{ __('ui.usage_report.s27') }}</th><th>{{ __('ui.usage_report.s28') }}</th><th>{{ __('ui.usage_report.s29') }}</th><th>{{ __('ui.usage_report.s30') }}</th><th>{{ __('ui.usage_report.s31') }}</th><th>{{ __('ui.usage_report.s32') }}</th><th>embedding</th><th>{{ __('ui.usage_report.s33') }}</th></tr></thead>
+            <thead><tr><th>{{ __('ui.usage_report.s26') }}</th><th>{{ __('ui.usage_report.s27') }}</th><th>{{ __('ui.usage_report.s28') }}</th><th>{{ __('ui.usage_report.s29') }}</th><th>{{ __('ui.usage_report.s30') }}</th><th>{{ __('ui.usage_report.s31') }}</th><th>{{ __('ui.usage_report.s32') }}</th><th>{{ __('ui.usage_report.embedding_col') }}</th><th>{{ __('ui.usage_report.s33') }}</th></tr></thead>
             <tbody>
             @forelse ($breakdown as $row)
                 <tr>

@@ -30,7 +30,7 @@ class AiServiceResource extends Resource {
                 'avalai' => 'AvalAI', 'openai' => 'OpenAI', 'openwebui' => 'Open WebUI',
                 'ollama' => 'Ollama', 'custom' => __('ui.bot.custom_service'), 'dify' => 'Dify',
             ])->default('custom'),
-            TextInput::make('base_url')->label('Base URL')->url()->maxLength(500)
+            TextInput::make('base_url')->label(__('ui.ai_services_ai_service_resource.base_url'))->url()->maxLength(500)
                 ->helperText(__('ui.ai_services_ai_service_resource.s3')),
             TextInput::make('api_key')->label(__('ui.ai_services_ai_service_resource.s4'))->password()->revealable(false)->dehydrated(fn ($state) => filled($state))
                 ->helperText(__('ui.ai_services_ai_service_resource.s5')),
@@ -41,19 +41,19 @@ class AiServiceResource extends Resource {
         return $table->columns([
             TextColumn::make('name')->label(__('ui.ai_services_ai_service_resource.s7'))->searchable(),
             TextColumn::make('type')->label(__('ui.ai_services_ai_service_resource.s2')),
-            TextColumn::make('base_url')->label('Base URL')->placeholder(__('ui.ai_services_ai_service_resource.s8')),
+            TextColumn::make('base_url')->label(__('ui.ai_services_ai_service_resource.base_url'))->placeholder(__('ui.ai_services_ai_service_resource.s8')),
             TextColumn::make('key_status')->label(__('ui.ai_services_ai_service_resource.s9'))->state(fn (AiService $r) => $r->api_key ? __('ui.ai_services_ai_service_resource.s10') : __('ui.ai_services_ai_service_resource.s11')),
             IconColumn::make('enabled')->label(__('ui.ai_services_ai_service_resource.s6'))->boolean(),
         ])->recordActions([
-            EditAction::make()->label(__('ui.ai_services_ai_service_resource.s12')),
-            Action::make('test')->label(__('ui.ai_services_ai_service_resource.s13'))->action(function (AiService $record) {
+            EditAction::make()->label(__('ui.ai_services_ai_service_resource.s12'))->icon(\Filament\Support\Icons\Heroicon::OutlinedPencilSquare),
+            Action::make('test')->label(__('ui.ai_services_ai_service_resource.s13'))->icon(\Filament\Support\Icons\Heroicon::OutlinedBolt)->action(function (AiService $record) {
                 $result = app(\App\Services\LlmAdminService::class)->modelsForService($record, true);
                 Notification::make()->title($result['message'])->body($result['detail'] ?? implode(__('ui.ai_services_ai_service_resource.s14'), array_slice($result['models'], 0, 10)))
                     ->{$result['ok'] ? 'success' : 'danger'}()->send();
             }),
-            Action::make('clear_key')->label(__('ui.ai_services_ai_service_resource.s15'))->color('danger')->requiresConfirmation()
+            Action::make('clear_key')->label(__('ui.ai_services_ai_service_resource.s15'))->icon(\Filament\Support\Icons\Heroicon::OutlinedKey)->color('danger')->requiresConfirmation()
                 ->action(fn (AiService $record) => $record->update(['api_key' => null])),
-            DeleteAction::make()->label(__('ui.ai_services_ai_service_resource.s16')),
+            DeleteAction::make()->label(__('ui.ai_services_ai_service_resource.s16'))->icon(\Filament\Support\Icons\Heroicon::OutlinedTrash),
         ]);
     }
     public static function getPages(): array { return ['index' => ManageAiServices::route('/')]; }

@@ -21,6 +21,8 @@ x-dadban: &dadban
   environment:
     APP_URL: http://localhost:8077
     APP_TIMEZONE: Asia/Tehran
+    APP_LOCALE: ${APP_LOCALE:-fa}
+    APP_FALLBACK_LOCALE: fa
     TZ: Asia/Tehran
     LOG_CHANNEL: daily
     LOG_DAILY_DAYS: "14"
