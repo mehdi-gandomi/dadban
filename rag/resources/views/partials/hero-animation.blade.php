@@ -59,8 +59,8 @@
 .dh-cap{font-size:19px;font-weight:950;color:#07402e;background:rgba(255,255,255,.75);padding:8px 22px;border-radius:99px}
 .dh-chat{width:min(410px,94%);display:flex;flex-direction:column;gap:13px}
 .dh-bubble{min-width:0;max-width:86%;padding:13px 17px;border-radius:21px;font-size:15.5px;line-height:1.85;box-shadow:0 14px 32px -16px rgba(3,55,39,.35)}
-.dh-user{align-self:flex-start;background:#0a6b4a;color:#fff;border-bottom-right-radius:6px;font-weight:750}
-.dh-bot{align-self:flex-end;background:#fff;border-bottom-left-radius:6px;width:94%;max-width:94%}
+.dh-user{align-self:flex-end;background:#0a6b4a;color:#fff;border-end-end-radius:6px;font-weight:750}
+.dh-bot{align-self:flex-start;background:#fff;border-end-start-radius:6px;width:94%;max-width:94%}
 .dh-bot .dh-who{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:900;color:#0a8a5c;margin-bottom:6px}
 .dh-cite{margin-top:13px;border:1.8px solid #9fd8ba;background:linear-gradient(160deg,#f2fbf5,#e4f6ec);border-radius:17px;padding:13px 15px;position:relative;overflow:hidden}
 .dh-cite:before{content:'';position:absolute;inset-inline-start:0;top:0;bottom:0;width:5px;background:#12b76a}
@@ -68,7 +68,7 @@
 .dh-cite b svg{width:16px;height:16px;color:#0a8a5c;flex:none}
 .dh-cite p{font-size:13px;color:#48665a;line-height:1.8;margin-top:5px}
 .dh-cite .dh-full{color:#0a8a5c;font-weight:900;font-size:13px;margin-top:7px;display:inline-block}
-.dh-input{display:flex;align-items:center;gap:11px;background:#fff;border-radius:99px;padding:9px 10px 9px 20px;box-shadow:0 18px 40px -16px rgba(3,55,39,.35);font-size:15px;font-weight:700;min-height:56px;width:min(410px,94%)}
+.dh-input{display:flex;align-items:center;gap:11px;background:#fff;border-radius:99px;padding-block:9px;padding-inline:10px 20px;box-shadow:0 18px 40px -16px rgba(3,55,39,.35);font-size:15px;font-weight:700;min-height:56px;width:min(410px,94%)}
 .dh-send{width:40px;height:40px;border-radius:50%;background:#0a6b4a;color:#fff;display:grid;place-items:center;flex:none}
 .dh-send svg{width:19px;height:19px;transform:scaleX(-1)}
 .dh-caret{display:inline-block;width:2px;height:19px;background:#0a8a5c;vertical-align:-3px}
@@ -219,7 +219,7 @@ function render(t){
  $('dh-bar').style.width=(pv*100)+'%';$('dh-pct').textContent='٪'+fa(Math.round(pv*100));
  pop($('dh-done'),seg(t,4.35,4.8),14);
  /* 2 settings */
- $('dh-knob').style.right=(48-38*ease(seg(t,5.9,6.8)))+'%';
+ $('dh-knob').style.insetInlineStart=(48-38*ease(seg(t,5.9,6.8)))+'%';
  $('dh-tone-f').className=seg(t,7.7,8.0)>.5?'dh-on':'';$('dh-tone-fr').className=seg(t,7.7,8.0)>.5?'':'dh-on';
  sw($('dh-sw1'),seg(t,8.9,9.3));sw($('dh-sw2'),seg(t,10.1,10.5));
  /* 3 services */
