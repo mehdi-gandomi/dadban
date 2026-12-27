@@ -32,9 +32,9 @@
                     <td>{{ $server->last_status ? ($server->last_status === 'ok' ? __('ui.mcp_management.s13') : __('ui.mcp_management.s14')) : __('ui.mcp_management.s15') }}</td>
                     <td dir="ltr">{{ collect($server->tools ?? [])->pluck('name')->implode(', ') ?: '—' }}</td>
                     <td class="dadban-actions">
-                        <button type="button" wire:click="test({{ $server->id }})">{{ __('ui.mcp_management.s30') }}</button>
-                        <button type="button" wire:click="toggle({{ $server->id }})">{{ $server->enabled ? __('ui.mcp_management.s16') : __('ui.mcp_management.s17') }}</button>
-                        <button type="button" wire:click="deleteServer({{ $server->id }})" wire:confirm="{{ __('ui.mcp_management.confirm_delete') }}">{{ __('ui.mcp_management.s31') }}</button>
+                        <button type="button" wire:click="test({{ $server->id }})"><x-filament::icon icon="heroicon-o-bolt" class="h-4 w-4" /> {{ __('ui.mcp_management.s30') }}</button>
+                        <button type="button" wire:click="toggle({{ $server->id }})"><x-filament::icon icon="heroicon-o-power" class="h-4 w-4" /> {{ $server->enabled ? __('ui.mcp_management.s16') : __('ui.mcp_management.s17') }}</button>
+                        <button type="button" wire:click="deleteServer({{ $server->id }})" wire:confirm="{{ __('ui.mcp_management.confirm_delete') }}"><x-filament::icon icon="heroicon-o-trash" class="h-4 w-4" /> {{ __('ui.mcp_management.s31') }}</button>
                     </td>
                 </tr>
             @empty

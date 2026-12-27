@@ -3,13 +3,19 @@
         <p>{{ __('ui.llm_management.s6') }} <code>rag/.env</code> {{ __('ui.llm_management.s7') }}</p>
 
         <table class="dadban-table">
-            <thead><tr><th>{{ __('ui.llm_management.s8') }}</th><th>{{ __('ui.llm_management.s9') }}</th><th>{{ __('ui.llm_management.s10') }}</th></tr></thead>
+            <thead><tr><th>{{ __('ui.llm_management.s8') }}</th><th>{{ __('ui.llm_management.s9') }}</th><th>{{ __('ui.llm_management.s10') }}</th><th>{{ __('ui.llm_management.actions') }}</th></tr></thead>
             <tbody>
             @foreach ($this->getProviders() as $provider)
                 <tr>
-                    <td>{{ $provider['label'] }}</td>
+                    <td><span style="display:inline-flex;align-items:center;gap:8px"><x-filament::icon :icon="'heroicon-o-'.(['avalai' => 'sparkles', 'openai' => 'cpu-chip', 'custom' => 'adjustments-horizontal', 'openwebui' => 'globe-alt', 'dify' => 'squares-2x2', 'ollama' => 'home-modern'][$provider['key']] ?? 'cpu-chip')" class="h-5 w-5" />{{ $provider['label'] }}</span></td>
                     <td dir="ltr">{{ $provider['url'] ?: '—' }}</td>
                     <td>{{ $provider['configured'] ? __('ui.llm_management.s4') : __('ui.llm_management.s5') }}</td>
+                    <td class="dadban-actions">
+                        <button type="button" wire:click="testProvider('{{ $provider['key'] }}')" wire:loading.attr="disabled"><x-filament::icon icon="heroicon-o-bolt" class="h-4 w-4" /> {{ __('ui.llm_management.test') }}</button>
+                        @isset($this->testResults[$provider['key']])
+                            <div style="margin-top:6px;color:{{ $this->testResults[$provider['key']]['ok'] ? '#059669' : '#dc2626' }}">{{ $this->testResults[$provider['key']]['message'] }} · {{ __('ui.llm_management.latency') }}: {{ number_format($this->testResults[$provider['key']]['latency_ms']) }} {{ __('ui.llm_management.ms') }}</div>
+                        @endisset
+                    </td>
                 </tr>
             @endforeach
             </tbody>

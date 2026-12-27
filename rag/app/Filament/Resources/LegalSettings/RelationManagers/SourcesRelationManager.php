@@ -18,6 +18,8 @@ use Filament\Tables\Table;
 class SourcesRelationManager extends RelationManager {
     protected static string $relationship = 'sources';
     public static function getTitle(\Illuminate\Database\Eloquent\Model $ownerRecord, string $pageClass): string { return __('ui.nav.bot_sources'); }
+    protected static function getModelLabel(): ?string { return __('ui.nav.source_model'); }
+    protected static function getPluralModelLabel(): ?string { return __('ui.nav.sources_plural'); }
     public function form(Schema $schema): Schema {
         return $schema->components([
             TextInput::make('title')->label(__('ui.legal_settings_relation_managers_sources_relation_manager.s1'))->required()->maxLength(200),
