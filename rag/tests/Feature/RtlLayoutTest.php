@@ -9,7 +9,18 @@ test('landing and widget stay Persian RTL even when the app locale is not fa', f
 
     $this->get('/')->assertOk()
         ->assertSee('<html dir="rtl" lang="fa">', false)
-        ->assertSee('class="dh-stage" dir="rtl"', false);
+        ->assertSee('class="dh-stage" dir="rtl"', false)
+        ->assertSee('id="features"', false)
+        ->assertSee('id="how"', false)
+        ->assertSee('id="sample"', false)
+        ->assertSee('id="channels"', false)
+        ->assertSee('id="uses"', false)
+        ->assertSee('id="security"', false)
+        ->assertSee('id="faq"', false)
+        ->assertSee('<footer>', false)
+        ->assertSee(__('ui.landing.feat_title'))
+        ->assertSee(__('ui.landing.footer_legal'))
+        ->assertSee('https://github.com/mehdi-gandomi/dadban', false);
 
     $this->get('/widget/1')->assertOk()
         ->assertSee('<html lang="fa" dir="rtl">', false)
