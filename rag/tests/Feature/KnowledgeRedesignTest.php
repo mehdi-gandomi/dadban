@@ -55,9 +55,9 @@ test('upload limits in docker cover the promised 10MB files', function () {
 });
 
 test('upload errors name the file in Persian, never files.0', function () {
-    expect(__('validation.attributes.files.*'))->toBe('فایل')
-        ->and(__('validation.custom.files.*.max'))->toContain('۱۰ مگابایت')
-        ->and(__('validation.custom.files.*.mimes'))->toContain('PDF');
+    expect(__('validation.attributes')['files.*'])->toBe('فایل')
+        ->and(__('validation.custom')['files.*']['max'])->toContain('۱۰ مگابایت')
+        ->and(__('validation.custom')['files.*']['mimes'])->toContain('PDF');
 });
 
 test('a near-10MB Persian-named PDF uploads through the knowledge page', function () {
