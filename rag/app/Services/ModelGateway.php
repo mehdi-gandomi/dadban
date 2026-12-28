@@ -25,7 +25,7 @@ class ModelGateway
     {
         $config = $service?->config() ?? config("legal.providers.$provider");
         $url = rtrim((string) ($config['url'] ?? ''), '/');
-        if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1|host\.docker\.internal)(?::\d+)?(?:/|$)~i', $url) || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama', 'openwebui'], true))) {
+        if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1|host\.docker\.internal|openwebui)(?::\d+)?(?:/|$)~i', $url) || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama', 'openwebui'], true))) {
             throw new RuntimeException('Missing key or secure endpoint');
         }
         $isEmbedding = $path === '/embeddings';

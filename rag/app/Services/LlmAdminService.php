@@ -57,7 +57,7 @@ class LlmAdminService
         if (! $url || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama', 'openwebui'], true))) {
             return ['ok' => false, 'message' => __('ui.llm_admin_service.s5'), 'latency_ms' => 0];
         }
-        if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1|host\.docker\.internal)(?::\d+)?(?:/|$)~i', $url)) {
+        if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1|host\.docker\.internal|openwebui)(?::\d+)?(?:/|$)~i', $url)) {
             return ['ok' => false, 'message' => __('ui.llm_admin_service.s6'), 'latency_ms' => 0];
         }
 
@@ -96,7 +96,7 @@ class LlmAdminService
             if (! $url || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama', 'openwebui'], true))) {
                 return ['ok' => false, 'models' => [], 'message' => __('ui.llm_admin_service.s12'), 'detail' => $url ?: __('ui.llm_admin_service.s13')];
             }
-            if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1|host\.docker\.internal)(?::\d+)?(?:/|$)~i', $url)) {
+            if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1|host\.docker\.internal|openwebui)(?::\d+)?(?:/|$)~i', $url)) {
                 return ['ok' => false, 'models' => [], 'message' => __('ui.llm_admin_service.s14'), 'detail' => $url];
             }
             try {
