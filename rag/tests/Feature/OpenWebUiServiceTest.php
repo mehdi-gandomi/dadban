@@ -92,3 +92,59 @@ test('localhost service url reaches host gateway when running in docker', functi
     putenv('DADBAN_IN_DOCKER');
     unset($_ENV['DADBAN_IN_DOCKER'], $_SERVER['DADBAN_IN_DOCKER']);
 });
+
+test('provider url guard allows private LAN http and blocks public http and metadata', function () {
+    $allowed = [
+        'http://192.168.1.101:3090/api', // Windows LAN IP from Docker (Kiri gateway unreachable)
+        'http://192.168.80.1:3090/api',
+        'http://10.190.215.171:3090/api',
+        'http://172.16.0.5:11434/v1',
+        'http://172.31.255.254:11434/v1',
+        'http://localhost:3090/api',
+        'http://127.0.0.1:3090/api',
+        'http://host.docker.internal:3090/api',
+        'http://openwebui:8080/api',
+        'https://api.avalai.ir/v1',
+        'https://203.0.113.10/v1',
+    ];
+    foreach ($allowed as $url) {
+        expect(\App\Services\HostUrl::isAllowedProviderUrl($url))->toBeTrue($url);
+    }
+    $blocked = [
+        'http://203.0.113.10/v1', // public HTTP
+        'http://api.example.com/v1', // public hostname HTTP
+        'http://172.32.0.1:11434/v1', // just outside 172.16/12
+        'http://169.254.169.254/latest/meta-data/', // cloud metadata
+        'https://169.254.169.254/latest/meta-data/',
+        'http://metadata.google.internal/computeMetadata/v1/',
+        'http://[fe80::1]:3090/api',
+        'ftp://192.168.1.101:3090/api',
+        'not-a-url',
+        '',
+        null,
+    ];
+    foreach ($blocked as $url) {
+        expect(\App\Services\HostUrl::isAllowedProviderUrl($url))->toBeFalse((string) $url);
+    }
+});
+
+test('openwebui service on a private LAN ip answers through the panel service path', function () {
+    Http::fake(['192.168.1.101:3090/*' => Http::response([
+        'choices' => [['message' => ['content' => 'پاسخ از dadban2 روی LAN']]],
+    ])]);
+    $service = AiService::create([
+        'name' => 'OpenWebUI', 'type' => 'openwebui',
+        'base_url' => 'http://192.168.1.101:3090/api',
+        'api_key' => 'panel-secret', 'enabled' => true,
+    ]);
+    $bot = LegalSetting::create([
+        'name' => 'دادبان ۲', 'provider' => 'custom',
+        'chat_service_id' => $service->id, 'model' => 'dadban2',
+        'stream' => false, 'dadras' => false,
+    ]);
+
+    $result = app(LegalAnswer::class)->answer('سؤال تست', true, $bot);
+
+    expect($result['body'])->toContain('پاسخ از dadban2 روی LAN');
+    Http::assertSent(fn ($request) => $request->url() === 'http://192.168.1.101:3090/api/chat/completions');
+});
