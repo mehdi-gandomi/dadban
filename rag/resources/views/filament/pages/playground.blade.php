@@ -31,6 +31,12 @@
                 <label><input type="checkbox" wire:model="useModel"> {{ __('ui.muchat.pg_external') }}</label>
                 <button class="dadban-btn" wire:loading.attr="disabled" type="submit">{{ __('ui.muchat.pg_ask') }}</button>
             </form>
+            <div wire:loading.flex wire:target="ask" style="align-items:center;gap:8px;padding:10px 14px" role="status">
+                <span style="width:26px;height:26px;border-radius:50%;background:#14532d;display:grid;place-items:center;flex:0 0 auto"><svg viewBox="0 0 60 60" width="19" height="19" aria-hidden="true"><rect x="7" y="15" width="46" height="36" rx="17" fill="#fff9ed"/><rect x="12" y="21" width="36" height="23" rx="12" fill="#063829"/><path d="M18 32q3-7 6 0m12 0q3-7 6 0M26 36q4 4 8 0" fill="none" stroke="#8af9bb" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+                <span>{{ __('ui.widget.s43') }}</span>
+                <span class="dadban-typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <style>.dadban-typing-dots{display:inline-flex;gap:3px}.dadban-typing-dots i{width:6px;height:6px;border-radius:50%;background:#5b8a76;animation:dadbanDot 1.2s ease-in-out infinite}.dadban-typing-dots i:nth-child(2){animation-delay:.15s}.dadban-typing-dots i:nth-child(3){animation-delay:.3s}@keyframes dadbanDot{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-4px);opacity:1}}@media(prefers-reduced-motion:reduce){.dadban-typing-dots i{animation:none}}</style>
+            </div>
             @if($answer !== '')
                 <div><strong>{{ __('ui.muchat.pg_answer') }}</strong>
                     <div>{!! \App\Services\MarkdownRenderer::render($answer) !!}</div>

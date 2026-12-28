@@ -74,8 +74,8 @@ class WidgetController extends Controller
 
     public function voice(Request $request, LegalSetting $bot, SpeechToText $speechToText)
     {
-        $owner = $this->owner($request, $bot);
-        $data = $request->validate(['chat' => 'nullable|uuid', 'external' => 'required|boolean', 'audio' => 'required|file|max:10240']);
+        $this->owner($request, $bot);
+        $data = $request->validate(['audio' => 'required|file|max:10240']);
 
         try {
             $result = $speechToText->transcribe((string) file_get_contents($data['audio']->getRealPath()), $bot);
@@ -88,12 +88,12 @@ class WidgetController extends Controller
             return response()->json(['message' => __('ui.speech_to_text.s4')], $exception->status);
         }
 
-        // Voice transcripts may be longer than typed messages (body is text);
-        // cap them so one recording cannot flood the conversation.
+        // Dictation only: the transcript goes back to the composer for the
+        // visitor to review/edit; no message is stored and no answer is
+        // dispatched until they press send themselves. Audio is not stored.
         $transcript = Str::limit($result['text'], 1000, '');
-        $stored = $this->storeMessage($owner, $bot, $transcript, $data['chat'] ?? null, (bool) $data['external'], false);
 
-        return [...$stored, 'transcript' => $transcript, 'provider' => $result['provider']];
+        return ['transcript' => $transcript, 'provider' => $result['provider']];
     }
 
     /**

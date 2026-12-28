@@ -28,29 +28,51 @@ function widgetVoiceUpload(string $contents, string $name = 'voice.wav'): Upload
     return new UploadedFile($path, $name, 'audio/wav', null, true);
 }
 
-test('widget shows a voice recording button', function () {
+test('widget voice lives inside the composer with a live waveform and no separate bar', function () {
+    $widget = file_get_contents(resource_path('views/widget.blade.php'));
     $this->get('/widget/1')->assertOk()
         ->assertSee('id="mic"', false)
-        ->assertSee('id="voicePreview"', false)
+        ->assertSee('id="voiceInline"', false)
+        ->assertSee('id="voiceWave"', false)
+        ->assertSee('id="voiceConfirm"', false)
+        ->assertDontSee('id="voicePreview"', false)
+        ->assertDontSee('ارسال ویس')
         ->assertSee('ضبط پیام صوتی');
+    expect($widget)->toContain('createAnalyser')
+        ->and($widget)->toContain('getByteFrequencyData')
+        ->and($widget)->toContain("voiceUi('transcribing')")
+        // Dictation only: transcript goes to the editable box, never auto-sent.
+        ->and($widget)->toContain('field.value=(field.value.trim()')
+        ->and($widget)->not->toContain('voiceSend');
 });
 
-test('widget voice defaults to local tinyasr and stores the transcript as the user message', function () {
+test('widget shows a typing indicator with robot avatar and animated dots', function () {
+    $widget = file_get_contents(resource_path('views/widget.blade.php'));
+    expect($widget)->toContain('function showTyping()')
+        ->and($widget)->toContain('typingHead()')
+        ->and($widget)->toContain('ui.widget.s43')
+        ->and($widget)->toContain('dotBounce')
+        ->and($widget)->toContain('prefers-reduced-motion');
+    expect(__('ui.widget.s43'))->toBe('در حال نوشتن');
+});
+
+test('widget voice defaults to local tinyasr and returns the transcript without storing or sending a message', function () {
     Queue::fake();
     Http::fake(['127.0.0.1:9093/*' => Http::response(['text' => 'وضعیت پرونده هزار و دویست و سی و چهار چیست؟'])]);
     $wav = widgetVoiceWavBytes();
 
-    $response = $this->withToken(str_repeat('a', 64))
-        ->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload($wav), 'external' => '1'])
+    $this->withToken(str_repeat('a', 64))
+        ->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload($wav)])
         ->assertOk()
         ->assertJsonPath('transcript', 'وضعیت پرونده هزار و دویست و سی و چهار چیست؟')
-        ->assertJsonPath('provider', 'tinyasr');
+        ->assertJsonPath('provider', 'tinyasr')
+        ->assertJsonMissingPath('id')
+        ->assertJsonMissingPath('pending');
 
-    expect($response->json('id'))->not->toBeEmpty()
-        ->and($response->json('pending'))->not->toBeNull()
-        ->and(LegalMessage::where('role', 'user')->value('body'))->toBe('وضعیت پرونده هزار و دویست و سی و چهار چیست؟')
-        ->and(Consultation::count())->toBe(1);
-    Queue::assertPushed(AnswerChat::class);
+    // Nothing is stored or answered until the visitor edits and presses send.
+    expect(LegalMessage::count())->toBe(0)
+        ->and(Consultation::count())->toBe(0);
+    Queue::assertNothingPushed();
 
     // TinyASR receives raw PCM (no WAV header) with the sample rate.
     Http::assertSent(function ($request) use ($wav) {
@@ -66,14 +88,15 @@ test('widget voice can select vajlabs shur sync with the server-side key only', 
     Http::fake(['api.vajlabs.ir/*' => Http::response(['text' => 'مهلت پرداخت چند روز است؟'])]);
 
     $this->withToken(str_repeat('b', 64))
-        ->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload(widgetVoiceWavBytes()), 'external' => '0'])
+        ->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload(widgetVoiceWavBytes())])
         ->assertOk()
         ->assertJsonPath('transcript', 'مهلت پرداخت چند روز است؟')
         ->assertJsonPath('provider', 'vajlabs')
         ->assertDontSee('test-vajlabs-key-not-real');
 
-    expect(LegalMessage::where('role', 'user')->value('body'))->toBe('مهلت پرداخت چند روز است؟');
-    Queue::assertPushed(AnswerChat::class);
+    expect(LegalMessage::count())->toBe(0)
+        ->and(Consultation::count())->toBe(0);
+    Queue::assertNothingPushed();
     Http::assertSent(function ($request) {
         return $request->url() === 'https://api.vajlabs.ir/v1/transcriptions/sync'
             && ($request->header('Authorization')[0] ?? '') === 'Bearer test-vajlabs-key-not-real'
@@ -88,7 +111,7 @@ test('widget voice with vajlabs selected but no key fails without creating a mes
     Http::preventStrayRequests();
 
     $this->withToken(str_repeat('c', 64))
-        ->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload(widgetVoiceWavBytes()), 'external' => '1'])
+        ->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload(widgetVoiceWavBytes())])
         ->assertStatus(503)->assertJsonPath('message', __('ui.speech_to_text.s4'));
 
     expect(LegalMessage::count())->toBe(0)
@@ -99,7 +122,7 @@ test('widget voice empty transcript is rejected without creating a message', fun
     Http::fake(['127.0.0.1:9093/*' => Http::response(['text' => '  '])]);
 
     $this->withToken(str_repeat('d', 64))
-        ->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload(widgetVoiceWavBytes()), 'external' => '1'])
+        ->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload(widgetVoiceWavBytes())])
         ->assertStatus(422)->assertJsonPath('message', __('ui.speech_to_text.s2'));
 
     expect(LegalMessage::count())->toBe(0)
@@ -110,7 +133,7 @@ test('widget voice rejects a non-wav file without calling the provider', functio
     Http::preventStrayRequests();
 
     $this->withToken(str_repeat('e', 64))
-        ->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload('this is not audio'), 'external' => '1'])
+        ->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload('this is not audio')])
         ->assertStatus(422)->assertJsonPath('message', __('ui.speech_to_text.s3'));
 
     expect(LegalMessage::count())->toBe(0)
@@ -120,7 +143,7 @@ test('widget voice rejects a non-wav file without calling the provider', functio
 test('widget voice requires the visitor token', function () {
     Http::preventStrayRequests();
 
-    $this->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload(widgetVoiceWavBytes()), 'external' => '1'])
+    $this->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload(widgetVoiceWavBytes())])
         ->assertUnauthorized();
 
     expect(LegalMessage::count())->toBe(0);
