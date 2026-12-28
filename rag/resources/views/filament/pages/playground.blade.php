@@ -156,7 +156,7 @@
                                     <div style="font-size:13px;font-weight:800;opacity:.7;margin-top:8px">{{ __('ui.muchat.pg_suggested') }}</div>
                                     <div class="pg-suggested">
                                         @foreach ($this->getSuggestedQuestions() as $suggested)
-                                            <button type="button" class="pg-suggest" wire:click="askSuggested(@js($suggested))" wire:loading.attr="disabled">{{ $suggested }}</button>
+                                            <button type="button" class="pg-suggest" wire:click='askSuggested(@js($suggested))' wire:loading.attr="disabled">{{ $suggested }}</button>
                                         @endforeach
                                     </div>
                                 </div>
