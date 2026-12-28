@@ -75,6 +75,14 @@ x-dadban: &dadban
       condition: service_healthy
     redis:
       condition: service_healthy
+  # Reach services running on the Windows host (Open WebUI via
+  # webui/start.cmd on :3090, Ollama on :11434) as host.docker.internal.
+  # Docker Desktop defines this name itself; Kiri/WSL engines may not, and
+  # without it the panel test fails with cURL error 7. host-gateway maps to
+  # the host gateway IP on every engine. NOTE: localhost/127.0.0.1 inside a
+  # container is the container itself, never the Windows host.
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
   restart: unless-stopped
 
 services:

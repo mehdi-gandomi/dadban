@@ -59,4 +59,11 @@ set "ENABLE_PERSISTENT_CONFIG=false"
 
 echo [dadban] Embedding engine: %EMBEDDING_ENGINE% / model: %EMBEDDING_MODEL% (AvalAI)
 if defined AVALAI_API_KEY (echo [dadban] AVALAI_API_KEY: found) else (echo [dadban] AVALAI_API_KEY: NOT FOUND)
-.venv\Scripts\open-webui.exe serve --host 127.0.0.1 --port 3090
+rem Bind 0.0.0.0 (not 127.0.0.1): dadban runs in Docker and reaches this
+rem process via host.docker.internal:3090, which arrives on the host
+rem gateway interface - a loopback-only bind refuses it (cURL error 7 in
+rem the panel). SECURITY: 0.0.0.0 also exposes Open WebUI to your LAN;
+rem keep WEBUI_AUTH on, use a strong admin password, and allow port 3090
+rem in Windows Firewall for Private networks only (never Public).
+echo [dadban] Open WebUI on http://localhost:3090 (bound 0.0.0.0 so Docker can reach it via host.docker.internal)
+.venv\Scripts\open-webui.exe serve --host 0.0.0.0 --port 3090
