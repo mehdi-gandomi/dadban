@@ -14,19 +14,34 @@ class IndexSource implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 1;
+    public int $tries = 3;
 
-    public function __construct(public int $id, public string $revision) {}
+    /** Seconds a single attempt may run; large law PDFs need far more than
+     *  Laravel's 60s default (the queue worker timeout must exceed this). */
+    public int $timeout = 3600;
 
-    public static function schedule(LegalSource $source): void
+    /** @var array<int, int> */
+    public array $backoff = [30, 120];
+
+    public function __construct(public int $id, public string $revision)
+    {
+        $this->timeout = max(60, (int) config('legal.indexing.timeout', 3600));
+    }
+
+    public static function schedule(LegalSource $source, bool $resume = false): void
     {
         $bot = LegalSetting::findOrFail($source->bot_id);
         $ready = $source->active && $bot->embedding_model;
-        $source->revision = (string) Str::uuid();
+        // Resume (retry after timeout/failure) keeps the revision and the
+        // chunks already embedded, so indexing continues where it stopped
+        // instead of paying for every chunk again from zero.
+        if (! $resume || ! $source->revision) {
+            $source->revision = (string) Str::uuid();
+            DB::table('knowledge_chunks')->where('source_id', $source->id)->delete();
+        }
         $source->index_state = $ready ? 'pending' : 'off';
         $source->index_error = null;
         $source->save();
-        DB::table('knowledge_chunks')->where('source_id', $source->id)->delete();
         if ($ready) {
             self::dispatch($source->id, $source->revision)->afterCommit();
         }
@@ -49,25 +64,52 @@ class IndexSource implements ShouldQueue
                     break;
                 }
             }
-            $records = [];
-            LegalSource::where('revision', $this->revision)->whereKey($this->id)->update(['index_state' => 'embedding']);
-            foreach (array_chunk($chunks, 8) as $batch) {
-                $embeddings = $vectors->embed($bot, array_map(fn ($part) => $source->title."\n".$part, $batch));
-                foreach ($batch as $n => $part) {
-                    $records[] = ['source_id' => $source->id, 'profile' => $vectors->profile($bot), 'excerpt' => $part, 'embedding' => json_encode($embeddings[$n])];
-                }
+            $profile = $vectors->profile($bot);
+            // Chunks from an earlier attempt (same revision + profile) are
+            // already embedded: skip them so a timeout/retry resumes.
+            // A different profile means the embedding model changed, so
+            // those vectors are stale and must go.
+            DB::table('knowledge_chunks')->where('source_id', $source->id)->where('profile', '!=', $profile)->delete();
+            $done = [];
+            foreach (DB::table('knowledge_chunks')->where('source_id', $source->id)->pluck('excerpt') as $excerpt) {
+                $done[$excerpt] = ($done[$excerpt] ?? 0) + 1;
             }
-            DB::transaction(function () use ($records) {
-                if (! LegalSource::where('revision', $this->revision)->whereKey($this->id)->lockForUpdate()->first()) {
-                    return;
+            $pending = [];
+            foreach ($chunks as $part) {
+                if (($done[$part] ?? 0) > 0) {
+                    $done[$part]--;
+                    continue;
                 }
-                DB::table('knowledge_chunks')->where('source_id', $this->id)->delete();
-                foreach (array_chunk($records, 50) as $batch) {
-                    DB::table('knowledge_chunks')->insert($batch);
+                $pending[] = $part;
+            }
+            LegalSource::where('revision', $this->revision)->whereKey($this->id)->update(['index_state' => 'embedding']);
+            $batchSize = max(1, (int) config('legal.indexing.batch', 16));
+            foreach (array_chunk($pending, $batchSize) as $batch) {
+                $embeddings = $vectors->embed($bot, array_map(fn ($part) => $source->title."\n".$part, $batch));
+                // Save each batch immediately: progress (ready/total chunks)
+                // moves live and a later timeout loses at most one batch.
+                if (! LegalSource::where('revision', $this->revision)->whereKey($this->id)->exists()) {
+                    return; // superseded by a newer schedule()
                 }
-                LegalSource::where('revision', $this->revision)->update(['index_state' => 'ready', 'index_error' => null]);
-            });
+                $records = [];
+                foreach ($batch as $n => $part) {
+                    $records[] = ['source_id' => $source->id, 'profile' => $profile, 'excerpt' => $part, 'embedding' => json_encode($embeddings[$n])];
+                }
+                DB::table('knowledge_chunks')->insert($records);
+            }
+            LegalSource::where('revision', $this->revision)->whereKey($this->id)
+                ->update(['index_state' => 'ready', 'index_error' => null]);
         } catch (\Throwable $e) {
+            // Let the queue retry (chunks saved so far stay saved); only the
+            // final attempt marks the source failed.
+            $attempts = 1;
+            try {
+                $attempts = $this->attempts();
+            } catch (\Throwable) {
+            }
+            if ($attempts < $this->tries) {
+                throw $e;
+            }
             $this->failed($e);
         }
     }
@@ -94,6 +136,8 @@ class IndexSource implements ShouldQueue
         $detail = $e ? $e->getMessage() : __('ui.index_source.s5');
         $status = $e instanceof \Illuminate\Http\Client\RequestException ? $e->response->status() : (preg_match('/HTTP (\d{3})/', $detail, $m) ? (int) $m[1] : null);
         $cause = match (true) {
+            str_contains($detail, 'has timed out') || str_contains($detail, 'TimeoutExceeded') =>
+                __('ui.index_source.s17').$this->timeout.__('ui.index_source.s18'),
             $e instanceof \Illuminate\Http\Client\ConnectionException || str_contains($detail, 'cURL error 28') =>
                 __('ui.index_source.s6').\App\Services\ModelGateway::embeddingTimeout().__('ui.index_source.s7'),
             in_array($status, [401, 403], true) => __('ui.index_source.s8'),

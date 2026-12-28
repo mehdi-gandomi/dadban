@@ -144,7 +144,9 @@ case "$1" in
     exec php artisan serve --host=0.0.0.0 --port=8077 --no-reload
     ;;
   queue)
-    exec php artisan queue:work --sleep=1 --tries=1 --timeout=75
+    # Worker timeout must exceed the IndexSource job timeout (3600s default,
+    # config/legal.php indexing.timeout) or large PDFs are killed mid-embed.
+    exec php artisan queue:work --sleep=1 --tries=3 --timeout=3660
     ;;
   reverb)
     exec php artisan reverb:start --host=0.0.0.0 --port=8087

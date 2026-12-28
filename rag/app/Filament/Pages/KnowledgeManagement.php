@@ -71,11 +71,43 @@ class KnowledgeManagement extends Page
 
     public ?array $embeddingTest = null;
 
+    /** @var array<int, string> last index_state seen per source, for
+     *  ready/failed notifications on transition only (no reload spam). */
+    public array $seenStates = [];
+
     public function mount(): void
     {
         $requested = (int) request('bot');
         $this->botId = LegalSetting::visibleTo(auth()->user())->whereKey($requested)->value('id') ?? LegalSetting::visibleTo(auth()->user())->orderBy('id')->value('id');
         $this->embeddingTimeout = ModelGateway::embeddingTimeout();
+        $this->seenStates = $this->botId
+            ? $this->sources()->pluck('index_state', 'id')->map(fn ($state) => (string) $state)->all()
+            : [];
+    }
+
+    /** Called by wire:poll every 3s: notify once when a source finishes. */
+    public function pollSources(): void
+    {
+        if (! $this->botId) {
+            return;
+        }
+        foreach ($this->sources()->get(['id', 'title', 'index_state']) as $source) {
+            $previous = $this->seenStates[$source->id] ?? null;
+            if ($previous !== null && $previous !== $source->index_state
+                && in_array($previous, ['pending', 'chunking', 'embedding'], true)) {
+                if (in_array($source->index_state, ['ready', 'done'], true)) {
+                    Notification::make()
+                        ->title(__('ui.knowledge_management.s92').$source->title)
+                        ->body(number_format($source->readyChunkCount()).__('ui.knowledge_management.s93'))
+                        ->success()->send();
+                } elseif ($source->index_state === 'failed') {
+                    Notification::make()
+                        ->title(__('ui.knowledge_management.s94').$source->title)
+                        ->danger()->send();
+                }
+            }
+            $this->seenStates[$source->id] = (string) $source->index_state;
+        }
     }
 
     public function getBots()
@@ -92,6 +124,9 @@ class KnowledgeManagement extends Page
     public function updatedBotId(): void
     {
         $this->reset(['chunksSourceId', 'testResult', 'embeddingTest', 'files', 'textTitle', 'textBody', 'linkUrl']);
+        $this->seenStates = $this->botId
+            ? $this->sources()->pluck('index_state', 'id')->map(fn ($state) => (string) $state)->all()
+            : [];
     }
 
     public function getSources()
@@ -230,7 +265,9 @@ class KnowledgeManagement extends Page
     public function reindex(int $id): void
     {
         $source = $this->sources()->findOrFail($id);
-        IndexSource::schedule($source);
+        // A failed source resumes from its saved chunks; an explicit
+        // re-index of a healthy source starts fresh.
+        IndexSource::schedule($source, resume: $source->index_state === 'failed');
         Notification::make()->title(__('ui.knowledge_management.s17').$source->title.__('ui.knowledge_management.s18'))->success()->send();
     }
 
@@ -243,7 +280,8 @@ class KnowledgeManagement extends Page
     {
         $sources = $this->sources()->where('index_state', 'failed')->get();
         foreach ($sources as $source) {
-            IndexSource::schedule($source);
+            // Resume: keep chunks already embedded before the failure.
+            IndexSource::schedule($source, resume: true);
         }
         Notification::make()
             ->title($sources->isEmpty() ? __('ui.knowledge_management.s19') : __('ui.knowledge_management.s20').$sources->count().__('ui.knowledge_management.s21'))

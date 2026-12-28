@@ -27,6 +27,14 @@ return [
         'retries' => (int) env('EMBEDDING_RETRIES', 2),
         'retry_backoff_ms' => (int) env('EMBEDDING_RETRY_BACKOFF_MS', 1000),
     ],
+    // Indexing job: a large law PDF can hold thousands of chunks and each
+    // provider batch takes seconds, so one attempt may run up to an hour.
+    // The queue worker timeout (rag/docker/entrypoint.sh) must stay above
+    // this; chunks are saved per batch, so a timeout resumes, not restarts.
+    'indexing' => [
+        'timeout' => (int) env('INDEX_JOB_TIMEOUT_S', 3600),
+        'batch' => (int) env('INDEX_EMBED_BATCH', 16),
+    ],
     // MCP bearer tokens, server-side only; panel shows configured/not only.
     'mcp' => [
         'mcpfarsi_key' => env('MCP_FARSI_API_KEY'),

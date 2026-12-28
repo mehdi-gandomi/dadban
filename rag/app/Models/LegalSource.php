@@ -24,10 +24,13 @@ class LegalSource extends Model
             return min(99, (int) round($readyChunks / $this->totalChunkEstimate($readyChunks) * 100));
         }
 
+        // Real progress: chunks are saved batch by batch, so the percent
+        // above moves as embedding proceeds. Before the first batch lands
+        // only a small stage value is shown (never a fake 70%).
         return match ($this->index_state) {
-            'embedding' => 70,
-            'chunking' => 35,
-            'pending' => 10,
+            'embedding' => 5,
+            'chunking' => 3,
+            'pending' => 1,
             default => 0,
         };
     }

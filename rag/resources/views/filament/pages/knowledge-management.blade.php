@@ -127,7 +127,7 @@
             </div>
         </section>
 
-        <section class="km-panel" wire:poll.3s>
+        <section class="km-panel" wire:poll.3s="pollSources">
             <div class="km-panel-head"><h3>{{ __('knowledge.sources_title') }}</h3></div>
             <div class="km-sources">
             @forelse ($sources as $source)
