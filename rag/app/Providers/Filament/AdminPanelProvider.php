@@ -109,7 +109,7 @@ class AdminPanelProvider extends PanelProvider
                 .km-switch input:checked+.km-track{background:#059669}
                 .km-switch input:checked+.km-track .km-knob{transform:translateX(-22px)}
                 .km-switch input:focus-visible+.km-track{outline:3px solid #da9b31;outline-offset:2px}
-                .km-source{display:flex;gap:16px;border:1px solid rgba(127,127,127,.25);border-radius:18px;padding:18px;background:rgba(127,127,127,.04);transition:transform .25s,box-shadow .25s;animation:km-fade .4s ease}
+                .km-sources{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;align-items:start}.km-source{display:flex;gap:12px;border:1px solid rgba(127,127,127,.25);border-radius:18px;padding:14px;background:rgba(127,127,127,.04);transition:transform .25s,box-shadow .25s;animation:km-fade .4s ease}
                 .km-source:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(0,0,0,.10)}
                 .km-source-main{flex:1;min-width:0;display:grid;gap:8px}
                 .km-source-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center}

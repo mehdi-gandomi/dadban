@@ -119,7 +119,7 @@ class KnowledgeManagement extends Page
             ->orderBy('id')->limit(50)->pluck('excerpt')->all();
     }
 
-    public function upload(): void
+    public function uploadFiles(): void
     {
         LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
         $this->validate([

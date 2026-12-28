@@ -102,7 +102,7 @@
                     <button type="submit" class="dadban-btn km-submit" wire:loading.attr="disabled">{{ __('ui.knowledge_management.s54') }}</button>
                 </form>
             @elseif ($mode === 'file')
-                <form wire:submit="upload" class="space-y-4">
+                <form wire:submit="uploadFiles" class="space-y-4">
                     <p class="km-hint">{{ __('ui.knowledge_management.s55') }}</p>
                     <label class="km-drop">{{ __('ui.knowledge_management.s56') }}
                         <input type="file" wire:model="files" multiple accept=".pdf,.docx,.xlsx,.txt,.md,.csv" class="dadban-input"
@@ -111,7 +111,7 @@
                     @error('files') <p class="dadban-error">{{ $message }}</p> @enderror
                     @error('files.*') <p class="dadban-error">{{ $message }}</p> @enderror
                     <button type="submit" class="dadban-btn km-submit" wire:loading.attr="disabled">{{ __('ui.knowledge_management.s57') }}</button>
-                    <span wire:loading wire:target="upload,files">{{ __('ui.knowledge_management.s58') }}</span>
+                    <span wire:loading wire:target="uploadFiles,files">{{ __('ui.knowledge_management.s58') }}</span>
                 </form>
             @else
                 <form wire:submit="addLink" class="space-y-4">
@@ -129,6 +129,7 @@
 
         <section class="km-panel" wire:poll.3s>
             <div class="km-panel-head"><h3>{{ __('knowledge.sources_title') }}</h3></div>
+            <div class="km-sources">
             @forelse ($sources as $source)
                 @php
                     $stateLabel = ['pending' => __('ui.knowledge_management.s34'), 'chunking' => __('ui.knowledge_management.s35'), 'embedding' => __('ui.knowledge_management.s36'), 'done' => __('ui.knowledge_management.s37'), 'ready' => __('ui.knowledge_management.s38'), 'off' => __('ui.knowledge_management.s39'), 'error' => __('ui.knowledge_management.s40'), 'failed' => __('ui.knowledge_management.s41')][$source->index_state] ?? $source->index_state;
@@ -185,6 +186,7 @@
                     <p>{{ __('ui.knowledge_management.s85') }}</p>
                 </div>
             @endforelse
+            </div>
         </section>
 
         <section class="km-panel">

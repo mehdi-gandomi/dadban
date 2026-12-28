@@ -77,11 +77,27 @@ test('a near-10MB Persian-named PDF uploads through the knowledge page', functio
         ->test(KnowledgeManagement::class)
         ->set('botId', $bot->id)
         ->set('files', [$file])
-        ->call('upload')
+        ->call('uploadFiles')
         ->assertHasNoErrors();
 
     $source = LegalSource::where('bot_id', $bot->id)->sole();
     expect($source->title)->toBe('نسخه چاپی قانون آیین دادرسی کیفری')
         ->and($source->source_type)->toBe('pdf')
         ->and($source->body)->toContain('Dadban law text');
+});
+
+test('upload submit does not use the reserved Livewire upload name and sources are multi-column', function () {
+    // Livewire reserves $wire.upload for its JS file-upload API; a component
+    // method named upload() makes wire:submit="upload" crash in the browser
+    // (UploadManager: Cannot read properties of undefined, reading 'name').
+    $blade = file_get_contents(resource_path('views/filament/pages/knowledge-management.blade.php'));
+    $component = file_get_contents(app_path('Filament/Pages/KnowledgeManagement.php'));
+    $provider = file_get_contents(app_path('Providers/Filament/AdminPanelProvider.php'));
+    expect($blade)->toContain('wire:submit="uploadFiles"')
+        ->toContain('wire:model="files"')
+        ->toContain('class="km-sources"')
+        ->not->toContain('wire:submit="upload"')
+        ->and($component)->toContain('function uploadFiles()')
+        ->not->toContain('function upload()')
+        ->and($provider)->toContain('.km-sources{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))');
 });

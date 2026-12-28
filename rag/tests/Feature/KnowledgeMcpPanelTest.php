@@ -28,7 +28,7 @@ test('knowledge page uploads multiple files and creates sources', function () {
             UploadedFile::fake()->createWithContent('a.txt', 'متن سند اول درباره قرارداد'),
             UploadedFile::fake()->createWithContent('b.md', 'متن سند دوم درباره فسخ'),
         ])
-        ->call('upload')
+        ->call('uploadFiles')
         ->assertHasNoErrors();
     expect(LegalSource::where('bot_id', $bot->id)->count())->toBe(2)
         ->and(LegalSource::pluck('title')->all())->toContain('a', 'b');
