@@ -15,11 +15,16 @@ class DocumentExtractor
             'docx' => $this->zipXml($path, 'word/document.xml'),
             'xlsx' => $this->xlsx($path),
             'pdf' => $this->pdf($path),
-            default => throw new RuntimeException('Unsupported file type'),
+            default => throw new RuntimeException(__('knowledge.extract_unsupported')),
         };
-        $text = trim(preg_replace("/\n{3,}/", "\n\n", $text));
+        if (! mb_check_encoding($text, 'UTF-8')) {
+            // Persian Windows files are often Windows-1256; convert instead of rejecting.
+            $converted = mb_convert_encoding($text, 'UTF-8', 'Windows-1256');
+            $text = is_string($converted) ? $converted : $text;
+        }
+        $text = trim(preg_replace("/\n{3,}/", "\n\n", str_replace("\f", "\n", $text)));
         if ($text === '' || ! mb_check_encoding($text, 'UTF-8')) {
-            throw new RuntimeException('No readable UTF-8 text in file');
+            throw new RuntimeException(__('knowledge.extract_no_text'));
         }
 
         return ['type' => $ext, 'body' => $text];
@@ -41,7 +46,7 @@ class DocumentExtractor
             $offset = $start + $header['compressed'];
         }
         if (! $entries) {
-            throw new RuntimeException('Invalid office document');
+            throw new RuntimeException(__('knowledge.extract_invalid_office'));
         }
 
         return $entries;
@@ -51,7 +56,7 @@ class DocumentExtractor
     {
         $entries = $this->zipEntries($path);
         if (! isset($entries[$entry])) {
-            throw new RuntimeException('Invalid office document');
+            throw new RuntimeException(__('knowledge.extract_invalid_office'));
         }
         $xml = preg_replace('/<w:p[ >]/', "\n<w:p ", $entries[$entry]);
 
@@ -94,8 +99,121 @@ class DocumentExtractor
         return implode("\n", $lines);
     }
 
-    /** Minimal text-layer PDF extraction (FlateDecode streams, Tj/TJ). Scanned PDFs need OCR. */
+    /**
+     * PDF extraction: pdftotext (poppler) first — it honours ToUnicode maps,
+     * which Persian law PDFs need (their text is CID/hex encoded, so a naive
+     * Tj parser sees no readable text). Scanned PDFs with no text layer fall
+     * back to OCR (pdftoppm + tesseract fas+eng) when those tools exist in
+     * the image; otherwise a clear Persian error explains the scan.
+     */
     private function pdf(string $path): string
+    {
+        $text = $this->runTool(['pdftotext', '-layout', '-enc', 'UTF-8', $path, '-']);
+        if ($text !== null && $this->meaningful($text)) {
+            return $text;
+        }
+        $naive = $this->pdfNaive($path);
+        if ($this->meaningful($naive)) {
+            return $naive;
+        }
+        $ocr = $this->pdfOcr($path);
+        if ($ocr !== null && $this->meaningful($ocr)) {
+            return $ocr;
+        }
+        throw new RuntimeException(__($ocr === null
+            ? 'knowledge.extract_scanned_no_ocr'
+            : 'knowledge.extract_scanned_failed'));
+    }
+
+    private function meaningful(string $text): bool
+    {
+        return mb_strlen(trim(preg_replace('/[^\p{L}\p{N}]+/u', '', $text) ?? '')) >= 20;
+    }
+
+    /** Run a CLI tool if present; null when missing or it fails. */
+    private function runTool(array $command, int $timeoutSeconds = 120): ?string
+    {
+        $binary = $this->which($command[0]);
+        if ($binary === null) {
+            return null;
+        }
+        $command[0] = $binary;
+        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        if (! is_resource($process)) {
+            return null;
+        }
+        stream_set_blocking($pipes[1], false);
+        stream_set_blocking($pipes[2], false);
+        $out = '';
+        $deadline = time() + $timeoutSeconds;
+        while (true) {
+            $out .= (string) stream_get_contents($pipes[1]);
+            stream_get_contents($pipes[2]);
+            $status = proc_get_status($process);
+            if (! $status['running']) {
+                $out .= (string) stream_get_contents($pipes[1]);
+                break;
+            }
+            if (time() > $deadline) {
+                proc_terminate($process, 9);
+                break;
+            }
+            usleep(50000);
+        }
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        proc_close($process);
+
+        return $out;
+    }
+
+    private function which(string $name): ?string
+    {
+        foreach (explode(PATH_SEPARATOR, (string) getenv('PATH')) as $dir) {
+            $candidate = rtrim($dir, '/').'/'.$name;
+            if ($dir !== '' && is_executable($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /** OCR a scanned PDF page by page; null when OCR tools are unavailable. */
+    private function pdfOcr(string $path): ?string
+    {
+        if ($this->which('pdftoppm') === null || $this->which('tesseract') === null) {
+            return null;
+        }
+        $dir = sys_get_temp_dir().'/dadban-ocr-'.bin2hex(random_bytes(6));
+        if (! mkdir($dir, 0700, true)) {
+            return '';
+        }
+        try {
+            // 200 dpi is the accuracy/speed sweet spot for Persian print;
+            // cap pages so one huge scan cannot hang the upload forever.
+            $this->runTool(['pdftoppm', '-png', '-r', '200', '-f', '1', '-l', '200', $path, $dir.'/page'], 600);
+            $pages = glob($dir.'/page*.png') ?: [];
+            sort($pages, SORT_NATURAL);
+            $out = [];
+            foreach ($pages as $page) {
+                $text = $this->runTool(['tesseract', $page, 'stdout', '-l', 'fas+eng', '--psm', '6'], 180);
+                if ($text !== null && trim($text) !== '') {
+                    $out[] = trim($text);
+                }
+            }
+
+            return implode("\n\n", $out);
+        } finally {
+            foreach (glob($dir.'/*') ?: [] as $file) {
+                @unlink($file);
+            }
+            @rmdir($dir);
+        }
+    }
+
+    /** Minimal text-layer fallback (FlateDecode streams, Tj/TJ, hex strings). */
+    private function pdfNaive(string $path): string
     {
         $raw = (string) file_get_contents($path);
         $out = [];
@@ -103,12 +221,16 @@ class DocumentExtractor
             foreach ($streams[1] as $stream) {
                 $decoded = @gzuncompress(trim($stream));
                 $content = $decoded === false ? $stream : $decoded;
-                if (preg_match_all('/\((?:\\\\.|[^\\\\()])*\)\s*Tj|\[(.*?)\]\s*TJ/s', $content, $parts)) {
-                    foreach ($parts[0] as $part) {
-                        preg_match_all('/\((?:\\\\.|[^\\\\()])*\)/', $part, $strings);
-                        $line = '';
-                        foreach ($strings[0] as $s) {
-                            $line .= stripcslashes(substr($s, 1, -1));
+                if (preg_match_all('/\((?:\\\\.|[^\\\\()])*\)\s*Tj|\[(.*?)\]\s*TJ|<([0-9A-Fa-f\s]+)>\s*Tj/s', $content, $parts, PREG_SET_ORDER)) {
+                    foreach ($parts as $part) {
+                        if (($part[2] ?? '') !== '') {
+                            $line = $this->decodePdfHex($part[2]);
+                        } else {
+                            preg_match_all('/\((?:\\\\.|[^\\\\()])*\)/', $part[0], $strings);
+                            $line = '';
+                            foreach ($strings[0] as $s) {
+                                $line .= stripcslashes(substr($s, 1, -1));
+                            }
                         }
                         if (trim($line) !== '') {
                             $out[] = $line;
@@ -119,5 +241,21 @@ class DocumentExtractor
         }
 
         return implode("\n", $out);
+    }
+
+    private function decodePdfHex(string $hex): string
+    {
+        $bytes = hex2bin(preg_replace('/\s+/', '', $hex) ?? '');
+        if ($bytes === false || $bytes === '') {
+            return '';
+        }
+        if (str_starts_with($bytes, "\xFE\xFF")) {
+            return (string) mb_convert_encoding(substr($bytes, 2), 'UTF-8', 'UTF-16BE');
+        }
+        if (mb_check_encoding($bytes, 'UTF-8')) {
+            return $bytes;
+        }
+
+        return (string) mb_convert_encoding($bytes, 'UTF-8', 'UTF-16BE');
     }
 }
