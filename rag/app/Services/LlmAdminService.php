@@ -135,7 +135,11 @@ class LlmAdminService
             return [];
         }
 
-        return Cache::remember('owui-knowledge:'.$service->id, now()->addMinutes(5), function () use ($config, $url) {
+        $cached = Cache::get('owui-knowledge:'.$service->id);
+        if (is_array($cached) && $cached) {
+            return $cached;
+        }
+        $collections = (function () use ($config, $url) {
             try {
                 $client = Http::timeout(15)->connectTimeout(5);
                 if ($config['key'] ?? null) {
@@ -163,7 +167,12 @@ class LlmAdminService
             } catch (Throwable) {
                 return [];
             }
-        });
+        })();
+        if ($collections) {
+            Cache::put('owui-knowledge:'.$service->id, $collections, now()->addMinutes(5));
+        }
+
+        return $collections;
     }
 
     public function modelsForService(\App\Models\AiService $service, bool $refresh = false): array
