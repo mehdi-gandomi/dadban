@@ -246,6 +246,22 @@ services:
       OLLAMA_BASE_URL: http://host.docker.internal:11434
       OPENAI_API_BASE_URL: https://api.avalai.ir/v1
       OPENAI_API_KEY: ${AVALAI_API_KEY:-}
+      # Embeddings via AvalAI too: the default local SentenceTransformers
+      # model would need a Hugging Face download on first Knowledge upload.
+      EMBEDDING_ENGINE: openai
+      EMBEDDING_MODEL: text-embedding-3-small
+      EMBEDDING_OPENAI_API_BASE_URL: https://api.avalai.ir/v1
+      EMBEDDING_OPENAI_API_KEY: ${AVALAI_API_KEY:-}
+      EMBEDDING_BATCH_SIZE: "32"
+      EMBEDDING_CONCURRENT_REQUESTS: "4"
+      RAG_EMBEDDING_ENGINE: openai
+      RAG_EMBEDDING_MODEL: text-embedding-3-small
+      RAG_OPENAI_API_BASE_URL: https://api.avalai.ir/v1
+      RAG_OPENAI_API_KEY: ${AVALAI_API_KEY:-}
+      # Saved DB settings win over env vars after first start; env must win
+      # so an existing volume picks up the embedding fix. Settings-page
+      # changes then last only until restart (data/models are unaffected).
+      ENABLE_PERSISTENT_CONFIG: "false"
     ports:
       - "127.0.0.1:3090:8080"
     volumes:
