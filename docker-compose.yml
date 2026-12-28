@@ -264,6 +264,11 @@ services:
       # so an existing volume picks up the embedding fix. Settings-page
       # changes then last only until restart (data/models are unaffected).
       ENABLE_PERSISTENT_CONFIG: "false"
+      # Socket.IO validates the browser Origin exactly; allow both
+      # loopback spellings or localhost tabs loop on reconnect (400).
+      CORS_ALLOW_ORIGIN: "http://localhost:3090;http://127.0.0.1:3090"
+      WEBUI_URL: "http://localhost:3090"
+      ENABLE_WEBSOCKET_SUPPORT: "true"
     ports:
       - "127.0.0.1:3090:8080"
     volumes:
