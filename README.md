@@ -109,6 +109,7 @@ php artisan test
 - [تصمیم‌های شروع و محدودهٔ محصول](docs/README.md)
 - [بررسی ابزارها، مدل‌ها و GitHub](docs/research.md)
 - [معماری، چت زنده و قراردادهای فنی](docs/architecture.md)
+- [اتصال پنل دادبان به Open WebUI — راهنمای کامل](docs/openwebui-connection-fa.md)
 - [تلفن فارسی و اتصال Issabel](docs/voice.md)
 - [نقشهٔ تحویل، هزینه و معیار انتشار](docs/delivery.md)
 - [دادهٔ نمونه برای تست پذیرش](docs/cases.csv)
