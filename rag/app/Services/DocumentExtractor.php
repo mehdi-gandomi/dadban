@@ -127,7 +127,7 @@ class DocumentExtractor
 
     private function meaningful(string $text): bool
     {
-        return mb_strlen(trim(preg_replace('/[^\p{L}\p{N}]+/u', '', $text) ?? '')) >= 20;
+        return mb_strlen(trim(preg_replace('/[^\p{L}\p{N}]+/u', '', $text) ?? '')) >= 10;
     }
 
     /** Run a CLI tool if present; null when missing or it fails. */
