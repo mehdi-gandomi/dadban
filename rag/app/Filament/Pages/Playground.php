@@ -41,6 +41,9 @@ class Playground extends Page
     /** @var array<int, array<string, mixed>> */
     public array $refs = [];
 
+    /** @var array<int, array{role: string, body: string, refs: array<int, array<string, mixed>>}> */
+    public array $history = [];
+
     public function mount(): void
     {
         $bot = LegalSetting::visibleTo(auth()->user())->orderBy('id')->first();
@@ -53,7 +56,7 @@ class Playground extends Page
     public function updatedBotId(): void
     {
         $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
-        $this->reset(['question', 'answer', 'refs', 'model', 'temperature']);
+        $this->reset(['question', 'answer', 'refs', 'history', 'model', 'temperature']);
         $this->draftInstructions = (string) $bot->instructions;
         $this->supportsTemperature = $bot->provider !== 'dify';
         $this->temperature = $bot->temperature === null ? null : (float) $bot->temperature;
@@ -77,7 +80,39 @@ class Playground extends Page
 
     public function getBots()
     {
-        return LegalSetting::visibleTo(auth()->user())->orderBy('id')->get(['id', 'name', 'model']);
+        return LegalSetting::visibleTo(auth()->user())->orderBy('id')->get(['id', 'name', 'model', 'provider', 'enabled', 'color']);
+    }
+
+    public function getCurrentBot(): ?LegalSetting
+    {
+        if (! $this->botId) {
+            return null;
+        }
+
+        return LegalSetting::visibleTo(auth()->user())
+            ->with(['chatService:id,name,type', 'sources:id,bot_id,index_state'])
+            ->find($this->botId);
+    }
+
+    /** @return array<int, string> */
+    public function getSuggestedQuestions(): array
+    {
+        return [
+            __('ui.muchat.pg_suggest_1'),
+            __('ui.muchat.pg_suggest_2'),
+            __('ui.muchat.pg_suggest_3'),
+        ];
+    }
+
+    public function askSuggested(string $question): void
+    {
+        $this->question = $question;
+        $this->ask();
+    }
+
+    public function clearChat(): void
+    {
+        $this->reset(['question', 'answer', 'refs', 'history']);
     }
 
     private function draft(): LegalSetting
@@ -102,6 +137,9 @@ class Playground extends Page
         $result = app(LegalAnswer::class)->answer($this->question, $this->useModel, $draft, null, 'playground');
         $this->answer = $result['body'] ?? '';
         $this->refs = $result['refs'] ?? [];
+        $this->history[] = ['role' => 'user', 'body' => $this->question, 'refs' => []];
+        $this->history[] = ['role' => 'bot', 'body' => $this->answer, 'refs' => $this->refs];
+        $this->question = '';
     }
 
     public function saveFinal(): void
