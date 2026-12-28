@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Http;
 uses(RefreshDatabase::class);
 
 test('openwebui panel service answers from its own knowledge with zero local sources', function () {
-    Http::fake(['host.docker.internal/*' => Http::response([
+    Http::fake(['host.docker.internal:3090/*' => Http::response([
         'choices' => [['message' => ['content' => 'اگر متهم قبل از صدور حکم مبتلا به جنون شود، تعقیب متوقف می‌شود. منبع: قانون آیین دادرسی کیفری']]],
     ])]);
     $service = AiService::create([
