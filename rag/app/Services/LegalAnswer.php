@@ -44,7 +44,12 @@ class LegalAnswer
         if ($external && $settings->organization?->capExceeded()) {
             $external = false;
         }
-        if ($external && in_array($settings->provider, ['openwebui', 'dify'], true)) {
+        // A panel service of type Open Web UI answers from its own
+        // knowledge (e.g. dadban2), exactly like the direct provider:
+        // the question must not be gated by dadban's local sources.
+        $directKnowledge = in_array($settings->provider, ['openwebui', 'dify'], true)
+            || $settings->chatService?->type === 'openwebui';
+        if ($external && $directKnowledge) {
             try {
                 $body = $this->gateway->chat($settings, $q, [], $user, $emit);
                 if (trim($body) !== '') {
