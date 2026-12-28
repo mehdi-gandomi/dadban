@@ -36,10 +36,9 @@ if ($full) {
         if (!(Test-Path $config)) {
             New-Item -ItemType Directory -Force $folder | Out-Null
             $slug = 'preview-' + [guid]::NewGuid().ToString('N').Substring(0,16)
-            $pass = [BitConverter]::ToString((New-PreviewRandomValue)).Replace('-','').ToLowerInvariant()
             $password = [Convert]::ToBase64String((New-PreviewRandomValue))
             Set-Content $account -Encoding ASCII -Value @("Email: $slug@example.test", "Password: $password")
-            Set-Content $config -Encoding ASCII -Value @("FULL_SLUG=$slug", "FULL_PASS=$pass")
+            Set-Content $config -Encoding ASCII -Value @("FULL_SLUG=$slug")
         }
         $password = ((Get-Content $account)[1] -replace '^Password: ','')
         docker compose -p rag-ai -f docker-compose.yml -f docker-compose.dev.yml --profile voice up -d --no-recreate --wait db redis app queue scheduler reverb tinyasr
@@ -54,7 +53,6 @@ if ($full) {
         docker @compose up -d fullgate tunnel
         if ($LASTEXITCODE) { throw 'Public gateway startup failed.' }
     }
-    $token = (ConvertFrom-StringData (Get-Content $config -Raw)).FULL_PASS
 } elseif ($Action -ne 'link') {
     if (!(Test-Path rag/.env)) { throw 'Configure AVALAI_API_KEY in rag/.env first.' }
     if (!(Test-Path voice/tinyasr/models/en-fa.tzf.gz)) {
@@ -64,7 +62,7 @@ if ($full) {
     if (!(Test-Path $config)) {
         New-Item -ItemType Directory -Force rag/storage/logs | Out-Null
         $lines = @('DEMO_APP_KEY=base64:' + [Convert]::ToBase64String((New-PreviewRandomValue)))
-        foreach ($name in 'DEMO_PUBLIC_KEY','DEMO_TOKEN','DEMO_SOCKET_SECRET') {
+        foreach ($name in 'DEMO_PUBLIC_KEY','DEMO_SOCKET_SECRET') {
             $lines += "$name=" + [BitConverter]::ToString((New-PreviewRandomValue)).Replace('-','').ToLowerInvariant()
         }
         Set-Content -LiteralPath $config -Value $lines -Encoding ASCII
@@ -74,20 +72,18 @@ if ($full) {
     docker compose --env-file rag/.env --env-file $config -f docker-compose.demo.yml -p dadban-preview --profile share up -d --no-recreate
     if ($LASTEXITCODE) { throw 'Demo startup failed.' }
 }
-if (!$full) { $token = (ConvertFrom-StringData (Get-Content $config -Raw)).DEMO_TOKEN }
-if ($token -notmatch '^[a-f0-9]{48,64}$') { throw 'Invalid demo token.' }
 $since = docker inspect --format '{{.State.StartedAt}}' $tunnel
 if ($LASTEXITCODE -or (docker inspect --format '{{.State.Running}}' $tunnel) -ne 'true') { throw 'Start the requested demo first.' }
 for ($i=0; $i -lt 20; $i++) {
     $logs = cmd.exe /d /c "docker logs --since $since $tunnel 2>&1"
     $origin = [regex]::Match(($logs -join ' '), 'https://[a-z0-9-]+[.]trycloudflare[.]com').Value
     if ($origin) {
-        $address = "$origin/visit/$token"
+        $address = if ($full) { $origin } else { "$origin/widget/1" }
         try {
             $page = Invoke-WebRequest -UseBasicParsing -Uri $address -TimeoutSec 8
             if ($page.StatusCode -eq 200 -and (($full -and $page.Content.Contains('/widget.js')) -or (!$full -and $page.Content.Contains('window.chatConfig')))) {
                 if ($full) { Write-Host "Customer account for /admin: $account" }
-                Write-Host "Private demo link (keep Docker running):"
+                Write-Host "Demo link (keep Docker running):"
                 Write-Host $address -ForegroundColor Green
                 exit 0
             }

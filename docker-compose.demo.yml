@@ -45,7 +45,6 @@ services:
     volumes:
       - ./rag/docker/demo/gate.conf.template:/etc/nginx/templates/default.conf.template:ro
     environment:
-      PREVIEW_PASS: ${DEMO_TOKEN:?missing demo token}
       PREVIEW_KEY: ${DEMO_PUBLIC_KEY:?missing Reverb key}
       NGINX_ENVSUBST_FILTER: "^PREVIEW_"
     ports:

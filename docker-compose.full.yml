@@ -42,12 +42,8 @@ services:
   fullgate:
     image: nginx:1.31.9-alpine
     depends_on: [fullweb]
-    environment:
-      FULL_PASS: ${FULL_PASS:?missing full access link}
-      NGINX_ENVSUBST_FILTER: "^FULL_"
     volumes:
       - ./rag/docker/demo/full.conf.template:/etc/nginx/templates/default.conf.template:ro
-      - ./rag/docker/demo/invite.html:/usr/share/nginx/html/invite.html:ro
     networks: [default, main]
   tunnel:
     image: cloudflare/cloudflared:latest
