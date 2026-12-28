@@ -64,7 +64,8 @@ class LegalAnswer
                 $refs = collect([$refs[0] ?? null, ...$semantic, ...array_slice($refs, 1)])->filter()->unique('text')->take(4)->values()->all();
             } catch (Throwable $e) {
                 app(ErrorRecorder::class)->record('embedding', $e, $settings->id);
-                $warning = __('ui.legal_answer.s20').$settings->embedding_provider.' / '.$settings->embedding_model.__('ui.legal_answer.s21');
+                // Internal diagnostic only: end users must not see provider
+                // failures; the error log already recorded it above.
             }
         }
         if ($external && $settings->dadras) {
@@ -76,10 +77,12 @@ class LegalAnswer
                 }
             } catch (Throwable $e) {
                 app(ErrorRecorder::class)->record('mcp', $e, $settings->id);
-                $warning = __('ui.legal_answer.s22');
+                // Dadras is an optional external source; its failure is
+                // logged, not shown to the visitor.
             }
         }
         $refs = array_values(array_filter($refs, fn (array $ref) => $this->search->matchesIdentifiers($q, ($ref['title'] ?? '').' '.($ref['text'] ?? ''))));
+        $refs = array_slice($this->search->rerank($refs, $q), 0, 4);
         if (! $refs) {
             return ['body' => $warning.__('ui.legal_answer.s23'), 'refs' => []];
         }
@@ -87,20 +90,49 @@ class LegalAnswer
         if ($external && $settings->model && $p && $p['url'] && ($p['key'] || in_array($settings->provider, ['custom', 'ollama'], true))) {
             try {
                 $answer = $this->gateway->chat($settings, $q, $refs, $user, $emit);
-                if (is_string($answer) && preg_match_all('/\[(\d+)\]/', $answer, $ids) && min($ids[1]) >= 1 && max($ids[1]) <= count($refs)) {
-                    return ['body' => $warning.$answer, 'refs' => $refs];
+                if (is_string($answer) && trim($answer) !== '') {
+                    // Sources are shown separately under the answer, so a
+                    // model reply without [n] markers is still usable;
+                    // discarding it used to dump the raw chunk instead.
+                    // Only out-of-range markers are removed.
+                    $answer = preg_replace_callback('/\[(\d+)\]/', fn ($m) => (int) $m[1] >= 1 && (int) $m[1] <= count($refs) ? $m[0] : '', $answer);
+
+                    return ['body' => $warning.trim($answer), 'refs' => $refs];
                 }
             } catch (Throwable $e) {
                 app(ErrorRecorder::class)->record('llm', $e, $settings->id);
             }
-            $warning .= __('ui.legal_answer.s24');
+            // Model unavailable: fall through to the clean excerpt below.
         }
 
-        $body = $warning.__('ui.legal_answer.s25').$refs[0]['title'].'» [1]: '.$refs[0]['text'];
+        $body = $warning.$this->excerptAnswer($q, $refs[0]);
         foreach (preg_split('/(?<=\s)/u', $body) as $word) {
             $emit($word);
         }
 
         return ['body' => $body, 'refs' => $refs];
+    }
+
+    /** Clean fallback when the model cannot answer: the most relevant
+     *  sentences of the best source, quoted — never a raw chunk dump. */
+    private function excerptAnswer(string $q, array $ref): string
+    {
+        $text = PersianText::clean($ref['text']);
+        $stop = explode(' ', 'و یا از به را در با برای یک چیست چه چیه است قانون ماده درباره شرایط طبق آیا هست که اگه اگر بشه شود میشه');
+        $words = array_values(array_diff(array_unique(PersianText::tokens($q)), $stop));
+        $sentences = preg_split('/(?<=[.؟!؛])\s+|\n+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [$text];
+        $scored = [];
+        foreach ($sentences as $i => $sentence) {
+            $tokens = array_unique(PersianText::tokens($sentence));
+            $scored[] = ['i' => $i, 's' => trim($sentence), 'n' => count(array_intersect($words, $tokens))];
+        }
+        $picked = collect($scored)->filter(fn ($x) => $x['n'] > 0)->sortByDesc('n')->take(3)->sortBy('i');
+        if ($picked->isEmpty()) {
+            $picked = collect($scored)->take(2);
+        }
+        $quote = $picked->map(fn ($x) => $x['s'])->implode(' ');
+        $quote = mb_strimwidth($quote, 0, 700, '…');
+
+        return __('ui.legal_answer.s25').$ref['title'].'» [1]:'."\n\n> ".$quote;
     }
 }

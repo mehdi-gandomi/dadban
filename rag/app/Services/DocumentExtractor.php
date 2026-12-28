@@ -1,5 +1,7 @@
 <?php
+
 namespace App\Services;
+
 use Illuminate\Http\UploadedFile;
 use RuntimeException;
 
@@ -22,7 +24,7 @@ class DocumentExtractor
             $converted = mb_convert_encoding($text, 'UTF-8', 'Windows-1256');
             $text = is_string($converted) ? $converted : $text;
         }
-        $text = trim(preg_replace("/\n{3,}/", "\n\n", str_replace("\f", "\n", $text)));
+        $text = PersianText::clean(str_replace("\f", "\n", $text));
         if ($text === '' || ! mb_check_encoding($text, 'UTF-8')) {
             throw new RuntimeException(__('knowledge.extract_no_text'));
         }

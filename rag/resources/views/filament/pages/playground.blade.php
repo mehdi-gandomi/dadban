@@ -26,7 +26,7 @@
         <div class="dadban-card">
             <form wire:submit="ask" style="display:grid;gap:12px">
                 <label>{{ __('ui.muchat.pg_question') }}
-                    <textarea wire:model="question" rows="3" class="dadban-input"></textarea>
+                    <textarea wire:model="question" rows="1" class="dadban-input" style="resize:none;overflow-y:hidden;max-height:160px;line-height:1.8" x-data x-init="$el.style.height='auto';$el.style.height=Math.min($el.scrollHeight,160)+'px'" x-on:input="$el.style.height='auto';$el.style.height=Math.min($el.scrollHeight,160)+'px';$el.style.overflowY=$el.scrollHeight>160?'auto':'hidden'"></textarea>
                 </label>
                 <label><input type="checkbox" wire:model="useModel"> {{ __('ui.muchat.pg_external') }}</label>
                 <button class="dadban-btn" wire:loading.attr="disabled" type="submit">{{ __('ui.muchat.pg_ask') }}</button>

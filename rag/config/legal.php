@@ -37,6 +37,13 @@ return [
         // Parallel embedding requests; provider latency is the bottleneck,
         // not local CPU, so concurrency (not a Python worker) is the lever.
         'concurrency' => (int) env('INDEX_EMBED_CONCURRENCY', 4),
+        // Chunking engine: 'laravel' (default, native) or 'python'
+        // (optional indexer worker, compose profile "indexer"). The
+        // panel setting overrides this. Fallback keeps indexing alive
+        // (with an error-log entry) if the worker is down.
+        'engine' => env('INDEXER_ENGINE', 'laravel'),
+        'indexer_url' => env('INDEXER_URL', 'http://indexer:8091'),
+        'indexer_fallback' => filter_var(env('INDEXER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
     ],
     // MCP bearer tokens, server-side only; panel shows configured/not only.
     'mcp' => [

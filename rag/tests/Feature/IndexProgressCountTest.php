@@ -19,11 +19,11 @@ function insertChunks(LegalSource $source, int $count): void
 
 test('ready chunk count never exceeds total and progress reads ready of total', function () {
     $bot = LegalSetting::create(['name' => 'دادبان', 'embedding_model' => 'text-embedding-3-small']);
-    // 4300 chars chunk into exactly 6 pieces (800 size, 700 step); the old
-    // /1050 estimate said 4, so the panel showed 6 ready of about 4.
+    // 5600 chars chunk into exactly 6 pieces under the article-aware
+    // chunker (max 1000 chars); estimate must match the real chunker.
     $source = LegalSource::create([
         'bot_id' => $bot->id, 'title' => 'مستاجر', 'url' => '',
-        'body' => str_repeat('م', 4300), 'active' => true, 'index_state' => 'embedding',
+        'body' => str_repeat('م', 5600), 'active' => true, 'index_state' => 'embedding',
     ]);
     expect($source->totalChunkEstimate(0))->toBe(6);
 

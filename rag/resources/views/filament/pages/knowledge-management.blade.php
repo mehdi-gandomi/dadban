@@ -200,11 +200,21 @@
                 <button type="button" class="dadban-btn" wire:click="saveEmbeddingTimeout">{{ __('ui.knowledge_management.s66') }}</button>
                 @endif
                 <button type="button" class="dadban-btn" wire:click="testEmbedding" wire:loading.attr="disabled">{{ __('ui.knowledge_management.s67') }}</button>
+                @if(auth()->user()->managesInstallation())
+                <label>{{ __('knowledge.engine_title') }}
+                    <select wire:model="indexerEngine" class="dadban-input">
+                        <option value="laravel">{{ __('knowledge.engine_laravel') }}</option>
+                        <option value="python">{{ __('knowledge.engine_python') }}</option>
+                    </select>
+                </label>
+                <button type="button" class="dadban-btn" wire:click="saveIndexerEngine">{{ __('ui.knowledge_management.s66') }}</button>
+                @endif
                 @if ($this->failedCount() > 0)
                     <button type="button" class="dadban-btn dadban-btn-danger" wire:click="retryFailed">{{ __('ui.knowledge_management.s68') }}{{ $this->failedCount() }})</button>
                 @endif
             </div>
             @error('embeddingTimeout') <p class="dadban-error">{{ $message }}</p> @enderror
+            <p class="km-hint">{{ __('knowledge.engine_hint') }}</p>
             @if ($embeddingTest)
                 <p class="{{ $embeddingTest['ok'] ? '' : 'dadban-error' }}">
                     {{ __('ui.knowledge_management.s69') }}{{ isset($embeddingTest['service']) ? __('ui.knowledge_management.s29').$embeddingTest['service'].__('ui.knowledge_management.s30').$embeddingTest['model'] : '' }}:

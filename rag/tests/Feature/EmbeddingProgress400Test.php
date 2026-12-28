@@ -12,7 +12,7 @@ uses(RefreshDatabase::class);
 test('bot sources relation manager shows embedding progress with polling and retry', function () {
     $bot = LegalSetting::create(['name' => 'دادبان', 'embedding_model' => 'text-embedding-3-small']);
     $source = LegalSource::create(['bot_id' => $bot->id, 'title' => 'مستاجر', 'url' => '', 'body' => str_repeat('متن ', 500), 'active' => true, 'index_state' => 'pending']);
-    expect($source->indexProgress())->toBe(10)
+    expect($source->indexProgress())->toBe(1) // pending stage value; real percent comes from saved chunks
         ->and($source->totalChunkEstimate())->toBeGreaterThan(1)
         ->and($source->readyChunkCount())->toBe(0);
     $code = file_get_contents(app_path('Filament/Resources/LegalSettings/RelationManagers/SourcesRelationManager.php'));

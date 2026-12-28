@@ -4,9 +4,14 @@ namespace App\Jobs;
 
 use App\Models\LegalSetting;
 use App\Models\LegalSource;
+use App\Services\ErrorRecorder;
+use App\Services\IndexerEngine;
+use App\Services\ModelGateway;
 use App\Services\VectorSearch;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -56,14 +61,9 @@ class IndexSource implements ShouldQueue
         $bot = LegalSetting::findOrFail($source->bot_id);
         LegalSource::where('revision', $this->revision)->whereKey($this->id)->update(['index_state' => 'chunking']);
         try {
-            $chunks = [];
-            $text = $source->body;
-            for ($i = 0,$len = mb_strlen($text); $i < $len; $i += LegalSource::CHUNK_STEP) {
-                $chunks[] = mb_substr($text, $i, LegalSource::CHUNK_SIZE);
-                if ($i + LegalSource::CHUNK_SIZE >= $len) {
-                    break;
-                }
-            }
+            // Article-aware chunking on OCR-cleaned text; fixed windows
+            // mixed unrelated articles and hurt retrieval quality.
+            $chunks = app(IndexerEngine::class)->chunks($source->body);
             $profile = $vectors->profile($bot);
             // Chunks from an earlier attempt (same revision + profile) are
             // already embedded: skip them so a timeout/retry resumes.
@@ -78,6 +78,7 @@ class IndexSource implements ShouldQueue
             foreach ($chunks as $part) {
                 if (($done[$part] ?? 0) > 0) {
                     $done[$part]--;
+
                     continue;
                 }
                 $pending[] = $part;
@@ -124,7 +125,9 @@ class IndexSource implements ShouldQueue
     {
         $bot = LegalSetting::find(LegalSource::where('revision', $this->revision)->value('bot_id'));
         $message = $this->persianError($bot, $e);
-        if ($e) { app(\App\Services\ErrorRecorder::class)->record('embedding', $e, $bot?->id, null, ['source_id' => $this->id, 'message' => $message]); }
+        if ($e) {
+            app(ErrorRecorder::class)->record('embedding', $e, $bot?->id, null, ['source_id' => $this->id, 'message' => $message]);
+        }
         LegalSource::where('revision', $this->revision)->update([
             'index_state' => 'failed',
             'index_error' => $message,
@@ -140,12 +143,11 @@ class IndexSource implements ShouldQueue
         $who = __('ui.index_source.s3').$service.($bot?->embedding_provider ? ' ('.$bot->embedding_provider.')' : '')
             .($bot?->embedding_model ? __('ui.index_source.s4').$bot->embedding_model : '');
         $detail = $e ? $e->getMessage() : __('ui.index_source.s5');
-        $status = $e instanceof \Illuminate\Http\Client\RequestException ? $e->response->status() : (preg_match('/HTTP (\d{3})/', $detail, $m) ? (int) $m[1] : null);
+        $status = $e instanceof RequestException ? $e->response->status() : (preg_match('/HTTP (\d{3})/', $detail, $m) ? (int) $m[1] : null);
         $cause = match (true) {
-            str_contains($detail, 'has timed out') || str_contains($detail, 'TimeoutExceeded') =>
-                __('ui.index_source.s17').$this->timeout.__('ui.index_source.s18'),
-            $e instanceof \Illuminate\Http\Client\ConnectionException || str_contains($detail, 'cURL error 28') =>
-                __('ui.index_source.s6').\App\Services\ModelGateway::embeddingTimeout().__('ui.index_source.s7'),
+            str_contains($detail, 'INDEXER_DOWN') => __('knowledge.indexer_down'),
+            str_contains($detail, 'has timed out') || str_contains($detail, 'TimeoutExceeded') => __('ui.index_source.s17').$this->timeout.__('ui.index_source.s18'),
+            $e instanceof ConnectionException || str_contains($detail, 'cURL error 28') => __('ui.index_source.s6').ModelGateway::embeddingTimeout().__('ui.index_source.s7'),
             in_array($status, [401, 403], true) => __('ui.index_source.s8'),
             $status === 400 => __('ui.index_source.s16'),
             $status === 404 => __('ui.index_source.s9'),

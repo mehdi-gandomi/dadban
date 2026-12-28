@@ -7,6 +7,7 @@ use App\Models\AppSetting;
 use App\Models\LegalSetting;
 use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -29,10 +30,10 @@ class ModelGateway
             throw new RuntimeException('Missing key or secure endpoint');
         }
         $isEmbedding = $path === '/embeddings';
-        $timeout = $isEmbedding ? self::embeddingTimeout() : 26;
+        $timeout = $isEmbedding ? self::embeddingTimeout() : 45;
         $connectTimeout = $isEmbedding
             ? max(2, min($timeout, (int) config('legal.embedding.connect_timeout', 10)))
-            : 4;
+            : 8;
         // Embedding is a read-only computation, so retrying a network
         // failure, rate limit or provider 5xx is safe. Chat is not retried
         // here because a streamed answer may already be partly delivered.
@@ -89,7 +90,7 @@ class ModelGateway
      * (429/5xx/400), which keeps retry and batch-splitting behaviour.
      *
      * @param  array<int, array>  $bodies  request bodies, one per batch
-     * @return array<int, \Illuminate\Http\Client\Response>
+     * @return array<int, Response>
      */
     public function embeddingsPool(string $provider, array $bodies, ?AiService $service = null): array
     {
@@ -114,8 +115,8 @@ class ModelGateway
         $out = [];
         foreach ($bodies as $i => $body) {
             $response = $responses[(string) $i] ?? null;
-            if (! $response instanceof \Illuminate\Http\Client\Response || $response->failed()) {
-                $status = $response instanceof \Illuminate\Http\Client\Response ? $response->status() : 0;
+            if (! $response instanceof Response || $response->failed()) {
+                $status = $response instanceof Response ? $response->status() : 0;
                 throw new RuntimeException('HTTP '.$status.' from provider='.$provider.' path=/embeddings model='.($body['model'] ?? '-'));
             }
             $out[$i] = $response;
@@ -170,7 +171,7 @@ class ModelGateway
         $streamUsage = [];
         $start = microtime(true);
         while (! $body->eof()) {
-            if (microtime(true) - $start > 30 || strlen($answer) > 24000) {
+            if (microtime(true) - $start > 60 || strlen($answer) > 24000) {
                 throw new RuntimeException('Stream limit');
             }
             $line = trim(Utils::readLine($body, 65536));

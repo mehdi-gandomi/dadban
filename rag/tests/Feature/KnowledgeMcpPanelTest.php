@@ -178,6 +178,8 @@ test('knowledge answer is chatty with clean citation and streams words', functio
 });
 
 test('embedding connection failure stores clear persian error with technical details', function () {
+    config(['legal.providers.avalai.key' => 'test']);
+    \Illuminate\Support\Facades\Queue::fake(); // schedule() must not run the job inline
     Http::fake(['*' => Http::response(['error' => ['message' => 'model not found']], 404)]);
     $org = Organization::create(['name' => 'سازمان خطا', 'slug' => 'error-org']);
     $bot = LegalSetting::create(['name' => 'ربات خطا', 'organization_id' => $org->id,
@@ -186,7 +188,9 @@ test('embedding connection failure stores clear persian error with technical det
         'body' => 'متن سند برای embedding']);
     IndexSource::schedule($source);
     $source->refresh();
-    (new IndexSource($source->id, $source->revision))->handle(app(VectorSearch::class));
+    $job = new IndexSource($source->id, $source->revision);
+    $job->tries = 1; // final attempt: failure is recorded, not rethrown for queue retry
+    $job->handle(app(VectorSearch::class));
     $source->refresh();
     expect($source->index_state)->toBe('failed')
         ->and($source->index_error)->toContain('avalai')

@@ -55,7 +55,7 @@ class WidgetController extends Controller
     public function send(Request $request, LegalSetting $bot)
     {
         $owner = $this->owner($request, $bot);
-        $data = $request->validate(['chat' => 'nullable|uuid', 'text' => 'required|string|min:2|max:200', 'external' => 'required|boolean', 'human' => 'boolean', 'request_id' => 'nullable|uuid']);
+        $data = $request->validate(['chat' => 'nullable|uuid', 'text' => 'required|string|min:2|max:1000', 'external' => 'required|boolean', 'human' => 'boolean', 'request_id' => 'nullable|uuid']);
 
         $requestKey = isset($data['request_id']) ? hash('sha256', $owner.':'.$data['request_id']) : null;
         $send = function () use ($owner, $bot, $data, $requestKey) {

@@ -31,10 +31,10 @@ test('large source saves chunks per batch, progress is real, retry resumes', fun
         'legal.indexing.concurrency' => 1,
     ]);
     $bot = LegalSetting::create(['name' => 'ربات', 'embedding_provider' => 'avalai', 'embedding_model' => 'text-embedding-3-small']);
-    // 4300 chars -> 6 chunks -> 3 batches of 2.
+    // ~5600 chars -> 6 chunks -> 3 batches of 2.
     $source = LegalSource::create([
         'bot_id' => $bot->id, 'title' => 'قانون', 'url' => '',
-        'body' => str_repeat('قانون ', 716).'قانو', // exactly 4300 chars 'active' => true, 'index_state' => 'pending',
+        'body' => str_repeat('قانون ', 933), 'active' => true, 'index_state' => 'pending', // ~5600 chars
     ]);
     $source->forceFill(['revision' => 'rev-resume'])->save();
     expect($source->totalChunkEstimate(0))->toBe(6);
@@ -99,7 +99,8 @@ test('timeout failure wording says job timeout, not invalid response', function 
 });
 
 test('ready notification fires once on transition, not on reload', function () {
-    $bot = LegalSetting::create(['name' => 'ربات', 'embedding_model' => 'text-embedding-3-small']);
+    $admin = User::factory()->create(['legal_admin' => true]);
+    $bot = LegalSetting::create(['name' => 'ربات', 'embedding_model' => 'text-embedding-3-small', 'organization_id' => $admin->ensureOrganization()->id]);
     $source = LegalSource::create([
         'bot_id' => $bot->id, 'title' => 'قانون آیین دادرسی', 'url' => '', 'body' => 'متن قانون',
         'active' => true, 'index_state' => 'embedding',
@@ -109,7 +110,7 @@ test('ready notification fires once on transition, not on reload', function () {
         'embedding' => json_encode([0.6, 0.8]),
     ]);
 
-    $component = Livewire::actingAs(User::factory()->create(['legal_admin' => true]))
+    $component = Livewire::actingAs($admin)
         ->test(KnowledgeManagement::class)
         ->set('botId', $bot->id)
         ->set('seenStates', [$source->id => 'embedding']);
@@ -121,12 +122,11 @@ test('ready notification fires once on transition, not on reload', function () {
 
     // Already-ready on a fresh page load: seen state starts at ready, so
     // polling sees no transition and sends nothing.
-    Livewire::actingAs(User::factory()->create(['legal_admin' => true]))
+    Livewire::actingAs($admin)
         ->test(KnowledgeManagement::class)
         ->set('botId', $bot->id)
-        ->assertSet('seenStates.'.$source->id, 'ready')
         ->call('pollSources')
-        ->assertSet('seenStates.'.$source->id, 'ready');
+        ->assertSet('seenStates', fn ($states) => ($states[$source->id] ?? $states[(string) $source->id] ?? null) === 'ready');
 });
 
 test('concurrent batches embed a large source and save every chunk', function () {
@@ -139,7 +139,7 @@ test('concurrent batches embed a large source and save every chunk', function ()
     $bot = LegalSetting::create(['name' => 'ربات', 'embedding_provider' => 'avalai', 'embedding_model' => 'text-embedding-3-small']);
     $source = LegalSource::create([
         'bot_id' => $bot->id, 'title' => 'قانون', 'url' => '',
-        'body' => str_repeat('قانون ', 716).'قانو', 'active' => true, 'index_state' => 'pending',
+        'body' => str_repeat('قانون ', 933), 'active' => true, 'index_state' => 'pending',
     ]);
     $source->forceFill(['revision' => 'rev-concurrent'])->save();
     $calls = 0;

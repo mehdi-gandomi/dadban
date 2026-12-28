@@ -52,6 +52,8 @@ x-dadban: &dadban
     # VAJLABS_API_KEY. In Docker these are interpolated from the shell /
     # root .env next to this file and override rag/.env. Empty defaults
     # keep VajLabs inactive. See docs/voice-issabel.md.
+    INDEXER_ENGINE: ${INDEXER_ENGINE:-laravel}
+    INDEXER_URL: ${INDEXER_URL:-http://indexer:8091}
     STT_PROVIDER: ${STT_PROVIDER:-tinyasr}
     TINYASR_URL: ${TINYASR_URL:-http://tinyasr:9093/transcribe}
     VAJLABS_API_KEY: ${VAJLABS_API_KEY:-}
@@ -269,6 +271,32 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
+
+  # Optional Python indexer worker (Persian normalization + article-aware
+  # chunking). NOT started by plain `docker compose up`; Laravel native
+  # chunking is the default. To use it:
+  #   docker compose --profile indexer up -d indexer
+  # then switch the engine in the panel (منابع دانش -> موتور قطعه‌بندی)
+  # or set INDEXER_ENGINE=python. If the worker is down, indexing falls
+  # back to Laravel and logs the error (INDEXER_FALLBACK=false to fail).
+  indexer:
+    profiles: ["indexer"]
+    build:
+      context: ./indexer
+      args:
+        INSTALL_HAZM: ${INSTALL_HAZM:-0}
+    image: dadban-indexer:latest
+    ports:
+      - "127.0.0.1:8091:8091"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/health')"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+
 
 volumes:
   dadban-db:

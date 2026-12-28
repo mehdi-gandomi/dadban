@@ -8,6 +8,7 @@ use App\Models\LegalSetting;
 use App\Models\LegalSource;
 use App\Services\DocumentExtractor;
 use App\Services\ErrorRecorder;
+use App\Services\IndexerEngine;
 use App\Services\KnowledgeSync;
 use App\Services\LegalAnswer;
 use App\Services\LlmAdminService;
@@ -69,6 +70,8 @@ class KnowledgeManagement extends Page
 
     public int $embeddingTimeout = 60;
 
+    public string $indexerEngine = 'laravel';
+
     public ?array $embeddingTest = null;
 
     /** @var array<int, string> last index_state seen per source, for
@@ -80,6 +83,7 @@ class KnowledgeManagement extends Page
         $requested = (int) request('bot');
         $this->botId = LegalSetting::visibleTo(auth()->user())->whereKey($requested)->value('id') ?? LegalSetting::visibleTo(auth()->user())->orderBy('id')->value('id');
         $this->embeddingTimeout = ModelGateway::embeddingTimeout();
+        $this->indexerEngine = IndexerEngine::engine();
         $this->seenStates = $this->botId
             ? $this->sources()->pluck('index_state', 'id')->map(fn ($state) => (string) $state)->all()
             : [];
@@ -294,6 +298,14 @@ class KnowledgeManagement extends Page
         $this->validate(['embeddingTimeout' => 'required|integer|min:10|max:300'], [], ['embeddingTimeout' => __('ui.knowledge_management.s22')]);
         AppSetting::put('embedding_timeout_seconds', (string) $this->embeddingTimeout);
         Notification::make()->title(__('ui.knowledge_management.s23').$this->embeddingTimeout.__('ui.knowledge_management.s24'))->success()->send();
+    }
+
+    public function saveIndexerEngine(): void
+    {
+        abort_unless(auth()->user()->managesInstallation(), 403);
+        $this->validate(['indexerEngine' => 'required|in:laravel,python']);
+        AppSetting::put('indexer_engine', $this->indexerEngine);
+        Notification::make()->title(__('knowledge.engine_saved'))->success()->send();
     }
 
     public function testEmbedding(): void

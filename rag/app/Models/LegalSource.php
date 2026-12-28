@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\PersianChunker;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -53,10 +54,7 @@ class LegalSource extends Model
         if (in_array($this->index_state, ['ready', 'done'], true) && $readyChunks > 0) {
             return $readyChunks;
         }
-        $length = mb_strlen((string) $this->body);
-        $estimate = $length <= self::CHUNK_SIZE
-            ? 1
-            : 1 + (int) ceil(($length - self::CHUNK_SIZE) / self::CHUNK_STEP);
+        $estimate = max(1, count(PersianChunker::chunks((string) $this->body)));
 
         return max($estimate, $readyChunks, 1);
     }

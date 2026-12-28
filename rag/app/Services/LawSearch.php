@@ -36,9 +36,14 @@ class LawSearch
     public function rerank(array $hits, string $query): array
     {
         $phrase = $this->normalize($query);
+        $stop = explode(' ', 'و یا از به را در با برای یک چیست چه چیه است قانون ماده درباره شرایط طبق می گوید بگو توضیح بده متن آیا هست که اگه اگر بشه شود میشه');
+        $words = array_values(array_diff(array_unique(explode(' ', $phrase)), $stop, ['']));
         foreach ($hits as &$hit) {
             $text = $this->normalize($hit['title'].' '.$hit['text']);
+            $tokens = array_unique(explode(' ', $text));
+            $overlap = $words ? count(array_intersect($words, $tokens)) / count($words) : 0;
             $hit['score'] = ($hit['score'] ?? 0)
+                + $overlap * 4
                 + ($phrase !== '' && str_contains($text, $phrase) ? 5 : 0)
                 + count(array_filter(explode(' ', $phrase), fn ($w) => is_numeric($w) && str_contains($text, $w))) * 3;
         }
@@ -55,7 +60,7 @@ class LawSearch
         $hits = [];
         foreach (LegalSource::where('bot_id', $bot)->where('active', true)->lazyById(25) as $s) {
             $best = 0;
-            foreach (preg_split('/\n\s*\n|(?=^ماده\s+[۰-۹0-9]+)/mu', $s->body, -1, PREG_SPLIT_NO_EMPTY) as $part) {
+            foreach (PersianChunker::chunks($s->body) as $part) {
                 $tokens = explode(' ', $this->normalize($s->title.' '.$part));
                 $score = count(array_intersect($words, $tokens));
                 if ($score > $best && $this->matchesIdentifiers($query, $s->title.' '.$part) && $score >= ceil(count($words) * 0.6) && ! array_diff(array_filter($words, 'is_numeric'), $tokens)) {
