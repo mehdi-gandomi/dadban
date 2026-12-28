@@ -56,11 +56,17 @@ class AdminPanelProvider extends PanelProvider
                 .dadban-modal-actions{display:flex;gap:10px;justify-content:flex-start}
                 .dadban-btn-danger{background:#dc2626}.dadban-chunk{border-inline-start:3px solid #059669;padding:6px 12px;margin:8px 0;white-space:pre-wrap}
                 code{direction:ltr;unicode-bidi:isolate}
-                [role=switch]{direction:ltr;flex:none}
-                .fi-toggle,.fi-ta-toggle{direction:ltr;flex:none}
-                .fi-fo-toggle .fi-fo-field-wrp-label{display:flex;align-items:center;gap:.75rem;direction:rtl;text-align:right;width:100%}
-                .fi-fo-toggle .fi-fo-field-wrp-label>span:first-child{flex:1;min-width:0}
-                .fi-fo-toggle .fi-fo-field-wrp-label .fi-toggle{margin-inline-start:auto}
+                /* Filament 5 toggle: label right, switch at row end, knob LTR inside track */
+                .fi-fo-toggle-wrp{display:flex;align-items:center;gap:.85rem;direction:rtl;width:100%;min-width:0}
+                .fi-fo-toggle-wrp .fi-fo-field-label-col{flex:1 1 auto;min-width:0}
+                .fi-fo-toggle-wrp .fi-fo-field-label,.fi-fo-toggle-wrp .fi-fo-field-label-ctn{display:flex;align-items:center;gap:.6rem;min-width:0}
+                .fi-fo-toggle-wrp .fi-fo-field-label-content{overflow-wrap:break-word;line-height:1.8;text-align:right}
+                .fi-fo-toggle-wrp .fi-fo-field-content-col{flex:0 0 auto;width:auto;min-width:0}
+                .fi-fo-toggle-wrp .fi-fo-field-content-ctn{width:auto}
+                .fi-toggle,.fi-ta-toggle,[role=switch]{direction:ltr;flex:none;margin:0}
+                .fi-toggle.fi-toggle-on>:first-child{transform:translateX(1.25rem)}
+                .fi-toggle.fi-toggle-off>:first-child{transform:translateX(0)}
+                @media (max-width:640px){.fi-fo-toggle-wrp{gap:.65rem}.fi-fo-toggle-wrp .fi-fo-field-label-content{font-size:.8125rem}}
                 .km-wrap{display:grid;gap:20px}
                 .km-hero{position:relative;overflow:hidden;display:flex;gap:18px;align-items:center;padding:26px;border-radius:22px;color:#fff;background:linear-gradient(135deg,#064e3b,#059669 55%,#0d9488);box-shadow:0 18px 40px rgba(5,150,105,.28)}
                 .km-hero::before,.km-hero::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.14)}
@@ -102,7 +108,9 @@ class AdminPanelProvider extends PanelProvider
                 .km-form{animation:km-fade .35s ease}
                 .km-submit{transition:transform .2s,box-shadow .2s}.km-submit:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(5,150,105,.35)}
                 .km-drop{border:2px dashed rgba(5,150,105,.55);border-radius:16px;padding:18px;display:grid;gap:10px;background:rgba(5,150,105,.06)}
-                .km-switch-row{display:flex;align-items:center;justify-content:space-between;gap:14px;font-weight:700}
+                .km-switch-row{display:flex;align-items:center;justify-content:space-between;gap:14px;font-weight:700;direction:rtl;min-width:0}
+                .km-switch-row>span:first-child{flex:1;min-width:0;overflow-wrap:break-word;line-height:1.8}
+                .km-switch{flex:none;line-height:0}
                 .km-switch input{position:absolute;opacity:0;width:0;height:0}
                 .km-track{display:inline-block;width:52px;height:30px;border-radius:999px;background:rgba(127,127,127,.45);position:relative;transition:background .25s;flex:none;cursor:pointer}
                 .km-knob{position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3);transition:transform .25s}

@@ -40,11 +40,17 @@ test('bot edit sources add button goes to the knowledge cards, no plain create f
 });
 
 test('toggle labels are rtl with the switch pushed to the far end', function () {
+    // Filament 5 markup: wrapper .fi-fo-toggle-wrp > .fi-fo-field-label-col
+    // + .fi-fo-field-content-col > button.fi-toggle.fi-fo-toggle.
+    // The old .fi-fo-field-wrp-label selector does not exist in v5.
     $provider = file_get_contents(app_path('Providers/Filament/AdminPanelProvider.php'));
     expect($provider)
-        ->toContain('.fi-fo-toggle .fi-fo-field-wrp-label{display:flex;align-items:center;gap:.75rem;direction:rtl')
-        ->toContain('margin-inline-start:auto')
-        ->not->toContain('.fi-fo-toggle .fi-fo-field-wrp-label,.fi-toggle{direction:ltr}');
+        ->toContain('.fi-fo-toggle-wrp{display:flex;align-items:center;gap:.85rem;direction:rtl')
+        ->toContain('.fi-fo-toggle-wrp .fi-fo-field-label-col{flex:1 1 auto;min-width:0}')
+        ->toContain('.fi-fo-toggle-wrp .fi-fo-field-content-col{flex:0 0 auto')
+        ->toContain('.fi-toggle.fi-toggle-on>:first-child{transform:translateX(1.25rem)}')
+        ->toContain('.fi-toggle.fi-toggle-off>:first-child{transform:translateX(0)}')
+        ->not->toContain('fi-fo-field-wrp-label');
 });
 
 test('upload limits in docker cover the promised 10MB files', function () {
