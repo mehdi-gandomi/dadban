@@ -5,14 +5,22 @@ namespace App\Filament\Pages;
 use App\Models\AppSetting;
 use App\Services\AnalyticsService;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportsManagement extends Page
 {
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->hasWorkspaceRole('owner', 'supervisor') ?? false;
+    }
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPresentationChartLine;
 
     protected static ?int $navigationSort = 6;
@@ -25,7 +33,7 @@ class ReportsManagement extends Page
 
     public function mount(): void
     {
-        $this->weeklyExport = (bool) AppSetting::get('weekly_export') === '1';
+        $this->weeklyExport = AppSetting::get('weekly_export.'.$this->organizationId()) === '1';
     }
 
     public static function getNavigationLabel(): string
@@ -45,27 +53,46 @@ class ReportsManagement extends Page
 
     protected function getHeaderActions(): array
     {
-        return [\Filament\Actions\Action::make('usage')->label(__('ui.nav.usage'))->icon(Heroicon::OutlinedChartBar)->color('info')->url(url('/admin/usage-report'))];
+        return [Action::make('usage')->label(__('ui.nav.usage'))->icon(Heroicon::OutlinedChartBar)->color('info')->url(url('/admin/usage-report'))];
     }
 
     public function report(): array
     {
-        $orgId = auth()->user()->organizations()->value('organizations.id')
-            ?? auth()->user()->ensureOrganization()->id;
+        return app(AnalyticsService::class)->report($this->organizationId(), $this->period());
+    }
 
-        return app(AnalyticsService::class)->report((int) $orgId, $this->days);
+    private function organizationId(): int
+    {
+        return auth()->user()->ensureOrganization()->id;
+    }
+
+    private function period(): int
+    {
+        return max(1, min(365, $this->days));
+    }
+
+    private function conversations(): Builder
+    {
+        return DB::table('consultations')->whereIn('bot_id', DB::table('legal_settings')
+            ->where('organization_id', $this->organizationId())->select('id'));
+    }
+
+    private function recent(): Builder
+    {
+        return $this->conversations()->where('created_at', '>=', now()->subDays($this->period()));
     }
 
     public function messageCount(): int
     {
-        return DB::table('legal_messages')->where('created_at', '>=', now()->subDays($this->days))->count();
+        return DB::table('legal_messages')->whereIn('consultation_id', $this->conversations()->select('id'))
+            ->where('created_at', '>=', now()->subDays($this->period()))->count();
     }
 
     /** @return array<string, int> */
     public function topics(): array
     {
         $topics = [];
-        foreach (DB::table('consultations')->whereNotNull('tags')->pluck('tags') as $tags) {
+        foreach ($this->recent()->whereNotNull('tags')->pluck('tags') as $tags) {
             foreach ((array) json_decode((string) $tags, true) as $tag) {
                 $topics[$tag] = ($topics[$tag] ?? 0) + 1;
             }
@@ -79,16 +106,33 @@ class ReportsManagement extends Page
     public function sentiment(): array
     {
         return [
-            'positive' => DB::table('consultations')->where('csat', '>=', 4)->count(),
-            'neutral' => DB::table('consultations')->where('csat', 3)->count(),
-            'negative' => DB::table('consultations')->whereNotNull('csat')->where('csat', '<=', 2)->count(),
+            'positive' => $this->recent()->where('csat', '>=', 4)->count(),
+            'neutral' => $this->recent()->where('csat', 3)->count(),
+            'negative' => $this->recent()->whereNotNull('csat')->where('csat', '<=', 2)->count(),
         ];
     }
 
     public function saveSchedule(): void
     {
-        AppSetting::put('weekly_export', $this->weeklyExport ? '1' : '0');
+        AppSetting::put('weekly_export.'.$this->organizationId(), $this->weeklyExport ? '1' : '0');
         Notification::make()->title(__('ui.muchat.export_saved'))->success()->send();
+    }
+
+    private function weeklyPath(): string
+    {
+        return 'reports/'.$this->organizationId().'/weekly.json';
+    }
+
+    public function hasWeeklyReport(): bool
+    {
+        return Storage::disk('local')->exists($this->weeklyPath());
+    }
+
+    public function downloadWeekly(): StreamedResponse
+    {
+        abort_unless($this->hasWeeklyReport(), 404);
+
+        return Storage::disk('local')->download($this->weeklyPath(), 'weekly.json');
     }
 
     public function export(): StreamedResponse
@@ -97,9 +141,9 @@ class ReportsManagement extends Page
 
         return response()->streamDownload(function () use ($report): void {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['metric', 'value']);
+            fputcsv($out, ['metric', 'value'], escape: '');
             foreach ($report as $key => $value) {
-                fputcsv($out, [$key, is_array($value) ? json_encode($value, JSON_UNESCAPED_UNICODE) : $value]);
+                fputcsv($out, [$key, is_array($value) ? json_encode($value, JSON_UNESCAPED_UNICODE) : $value], escape: '');
             }
             fclose($out);
         }, 'dadban-report.csv', ['Content-Type' => 'text/csv']);

@@ -1,5 +1,7 @@
 <?php
+
 namespace App\Services;
+
 use App\Models\LegalSetting;
 use App\Models\Organization;
 use App\Models\User;
@@ -11,13 +13,15 @@ class OnboardingService
     public static function templates(): array
     {
         return [
-        'legal' => ['name' => __('ui.onboarding_service.s1'), 'welcome' => __('ui.onboarding_service.s2'),
-            'instructions' => __('ui.onboarding_service.s3')],
-        'shop' => ['name' => __('ui.onboarding_service.s4'), 'welcome' => __('ui.onboarding_service.s5'),
-            'instructions' => __('ui.onboarding_service.s6')],
-        'clinic' => ['name' => __('ui.onboarding_service.s7'), 'welcome' => __('ui.onboarding_service.s8'),
-            'instructions' => __('ui.onboarding_service.s9')],
-    ];
+            'general' => ['name' => 'پشتیبانی', 'welcome' => 'سلام، چطور می‌توانم کمک کنم؟',
+                'instructions' => 'از منابع کسب‌وکار پاسخ بده. برای موارد نامشخص سؤال تکمیلی بپرس یا گفتگو را به همکار انسانی ارجاع بده.'],
+            'legal' => ['name' => __('ui.onboarding_service.s1'), 'welcome' => __('ui.onboarding_service.s2'),
+                'instructions' => __('ui.onboarding_service.s3')],
+            'shop' => ['name' => __('ui.onboarding_service.s4'), 'welcome' => __('ui.onboarding_service.s5'),
+                'instructions' => __('ui.onboarding_service.s6')],
+            'clinic' => ['name' => __('ui.onboarding_service.s7'), 'welcome' => __('ui.onboarding_service.s8'),
+                'instructions' => __('ui.onboarding_service.s9')],
+        ];
     }
 
     public const PLANS = [
@@ -33,7 +37,7 @@ class OnboardingService
             $limits = self::PLANS[$plan] ?? self::PLANS['free'];
             $org = Organization::create([
                 'name' => $name,
-                'slug' => Str::slug($name) ?: 'org-'.Str::random(6),
+                'slug' => (Str::slug($name) ?: 'org').'-'.Str::lower(Str::random(10)),
                 'plan' => $plan,
                 'monthly_conversation_quota' => $limits['monthly_conversation_quota'],
                 'monthly_cost_cap' => $limits['monthly_cost_cap'],

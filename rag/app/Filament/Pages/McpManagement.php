@@ -12,13 +12,25 @@ use Filament\Support\Icons\Heroicon;
 
 class McpManagement extends Page
 {
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->managesInstallation() ?? false;
+    }
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedServerStack;
 
     protected static ?int $navigationSort = 4;
 
+    public static function getNavigationLabel(): string
+    {
+        return __('ui.nav.mcp');
+    }
 
-    public static function getNavigationLabel(): string { return __('ui.nav.mcp'); }
-    public function getTitle(): string { return __('ui.nav.mcp_title'); }
+    public function getTitle(): string
+    {
+        return __('ui.nav.mcp_title');
+    }
+
     protected string $view = 'filament.pages.mcp-management';
 
     public string $name = '';
@@ -47,11 +59,14 @@ class McpManagement extends Page
 
     public function getBots()
     {
-        return LegalSetting::orderBy('id')->get(['id', 'name']);
+        return LegalSetting::visibleTo(auth()->user())->orderBy('id')->get(['id', 'name']);
     }
 
     public function add(): void
     {
+        if ($this->botId) {
+            LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        }
         $this->validate([
             'name' => 'required|string|max:80',
             'url' => 'nullable|required_without:command|url:http,https|max:2000',
@@ -82,5 +97,8 @@ class McpManagement extends Page
         Notification::make()->title(__('ui.mcp_management.s9'))->success()->send();
     }
 
-    public static function getNavigationGroup(): ?string { return __('ui.muchat.group_system'); }
+    public static function getNavigationGroup(): ?string
+    {
+        return __('ui.muchat.group_system');
+    }
 }

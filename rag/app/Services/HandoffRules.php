@@ -1,12 +1,23 @@
 <?php
+
 namespace App\Services;
 
 class HandoffRules
 {
+    public function wantsOperator(string $text): bool
+    {
+        $text = PersianText::normalize($text);
+        if (preg_match('/نمی\s*خوا|وصل نکن|نیازی ندار|لازم ندار|نمی\s*خوام/u', $text)) {
+            return false;
+        }
+
+        return (bool) preg_match('/^(?:سلام\s*)?(?:لطفا\s*)?(?:پشتیبان|اپراتور|انسان|پشتیبانی)(?: انسانی)?(?: می\s*خوا(?:هم|م)| لطفا)?[.!؟، ]*$|(?:به |با )(?:آدم|انسان|پشتیبان|اپراتور|کارشناس)(?: انسانی)?.*(?:وصل|صحبت|ارتباط)|(?:اپراتور|پشتیبان انسانی).*می\s*خوا/u', $text);
+    }
+
     /** Returns handoff reason or null. Low confidence and sensitive topics never guess. */
     public function reason(string $text, float $confidence, bool $hasSource): ?string
     {
-        if (preg_match('/اپراتور|پشتیبان انسانی|به انسان|آدم وصل/u', $text)) {
+        if ($this->wantsOperator($text)) {
             return __('ui.handoff_rules.s1');
         }
         if (preg_match('/ناراضی|شکایت|عصبانی|کلاهبرداری/u', $text)) {

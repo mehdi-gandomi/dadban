@@ -26,7 +26,7 @@ test('documents are embedded, retrieved by similarity, and removed when unpublis
     expect($engine->answer('زمان ارسال', false, $bot)['refs'])->toBeEmpty();
     $other = LegalSetting::create(['name' => 'other', 'dadras' => false, 'embedding_model' => 'example', 'embedding_provider' => 'avalai']);
     expect($engine->answer('زمان ارسال', true, $other)['refs'])->toBeEmpty();
-    $this->post('/admin/1/sources/1', $source)->assertRedirect();
+    $this->post('/admin/1/sources/'.$bot->sources()->sole()->id, $source)->assertRedirect();
     $this->assertDatabaseCount('knowledge_chunks', 0);
     Http::assertSentCount(2);
 });

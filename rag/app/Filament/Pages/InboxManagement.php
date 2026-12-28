@@ -1,9 +1,13 @@
 <?php
+
 namespace App\Filament\Pages;
+
+use App\Jobs\IndexSource;
+use App\Models\AppSetting;
+use App\Models\CannedReply;
 use App\Models\Consultation;
 use App\Models\LegalMessage;
 use App\Models\LegalSetting;
-use App\Models\CannedReply;
 use App\Models\LegalSource;
 use App\Services\ChatSocket;
 use BackedEnum;
@@ -11,42 +15,155 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Livewire\Attributes\Locked;
 
 /** Team inbox inside Filament (replaces the old Blade workspace inbox tab). */
 class InboxManagement extends Page
 {
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->hasWorkspaceRole('owner', 'operator', 'supervisor') ?? false;
+    }
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedInbox;
+
     protected static ?int $navigationSort = 2;
-    public static function getNavigationLabel(): string { return __('ui.nav.inbox'); }
-    public function getTitle(): string { return __('ui.nav.inbox_title'); }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('ui.nav.inbox');
+    }
+
+    public function getTitle(): string
+    {
+        return __('ui.nav.inbox_title');
+    }
+
     protected string $view = 'filament.pages.inbox-management';
 
     public ?int $botId = null;
+
     public ?string $chatId = null;
+
     public string $search = '';
+
+    public string $filterPriority = '';
+
+    public string $filterChannel = '';
+
+    public bool $oldestFirst = false;
+
+    #[Locked]
+    public int $queuePage = 1;
+
+    public function updated(string $property): void
+    {
+        if (in_array($property, ['filterPriority', 'filterChannel', 'oldestFirst', 'search', 'inboxView'], true)) {
+            $this->queuePage = 1;
+        }
+    }
+
+    public function nextQueuePage(): void
+    {
+        if ($this->threads()->count() > 50) {
+            $this->queuePage++;
+        }
+    }
+
+    public function previousQueuePage(): void
+    {
+        $this->queuePage = max(1, $this->queuePage - 1);
+    }
+
+    public bool $hasDefaultView = false;
+
+    private function viewKey(): string
+    {
+        abort_unless($this->getBot(), 404);
+
+        return 'inbox_view.'.$this->botId.'.'.auth()->id();
+    }
+
+    public function saveDefaultView(): void
+    {
+        $key = $this->viewKey();
+        $this->validate([
+            'filterPriority' => 'in:urgent,high,normal,low',
+            'filterChannel' => [Rule::in($this->channelNames())],
+            'inboxView' => 'required|in:all,mine,waiting,bot,done',
+        ]);
+        AppSetting::put($key, json_encode($this->only(['filterPriority', 'filterChannel', 'oldestFirst', 'inboxView']), JSON_THROW_ON_ERROR));
+        $this->hasDefaultView = true;
+        Notification::make()->title('نمای پیش‌فرض شما برای این ربات ذخیره شد')->success()->send();
+    }
+
+    public function forgetDefaultView(): void
+    {
+        AppSetting::where('key', $this->viewKey())->delete();
+        $this->hasDefaultView = false;
+        $this->resetFilters();
+    }
+
+    private function loadDefaultView(): void
+    {
+        $this->hasDefaultView = false;
+        if (! $this->getBot()) {
+            return;
+        }
+        $filters = json_decode(AppSetting::get($this->viewKey(), '{}'), true);
+        if (! is_array($filters) || ! $filters) {
+            return;
+        }
+        $this->hasDefaultView = true;
+        $this->setView($filters['inboxView'] ?? 'all');
+        $this->filterPriority = $filters['filterPriority'] ?? '';
+        $channel = $filters['filterChannel'] ?? '';
+        $this->filterChannel = $channel && in_array($channel, $this->channelNames(), true) ? $channel : '';
+        $this->oldestFirst = (bool) ($filters['oldestFirst'] ?? false);
+    }
+
+    public function resetFilters(): void
+    {
+        $this->queuePage = 1;
+        $this->reset(['filterPriority', 'filterChannel', 'oldestFirst', 'search', 'inboxView']);
+    }
+
+    public function channelNames(): array
+    {
+        if (! $this->getBot()) {
+            return [];
+        }
+
+        return Consultation::where('bot_id', $this->botId)->whereNotNull('channel')->distinct()->orderBy('channel')->pluck('channel')->all();
+    }
+
     public string $replyText = '';
+
     public ?int $inspectId = null;
+
     public string $improveQuestion = '';
+
     public string $improveAnswer = '';
+
     public string $inboxView = 'all';
+
     public string $noteText = '';
 
     public function mount(): void
     {
-        $this->botId = $this->visibleBots()->whereKey((int) request('bot'))->value('id')
+        $this->botId = $this->visibleBots()->whereKey(request()->integer('bot'))->value('id')
             ?? $this->visibleBots()->value('id');
-        $this->chatId = request('chat') ?: null;
+        $chat = request()->query('chat');
+        $this->chatId = is_string($chat) && Str::isUuid($chat) ? $chat : null;
+        $this->loadDefaultView();
     }
 
     private function visibleBots()
     {
-        $user = auth()->user();
-        $orgIds = $user->organizations()->pluck('organizations.id');
-        if ($orgIds->isEmpty()) {
-            $orgIds = collect([$user->ensureOrganization()->id]);
-        }
-
-        return LegalSetting::whereIn('organization_id', $orgIds)->orderBy('id');
+        return LegalSetting::visibleTo(auth()->user())->orderBy('id');
     }
 
     public function getBots()
@@ -59,6 +176,20 @@ class InboxManagement extends Page
         return $this->visibleBots()->find($this->botId);
     }
 
+    public function isAvailable(): bool
+    {
+        return DB::table('operator_presence')->where('user_id', auth()->id())
+            ->where('available', true)->where('last_seen_at', '>=', now()->subSeconds(150))->exists();
+    }
+
+    public function setAvailability(bool $available): void
+    {
+        DB::table('operator_presence')->upsert([
+            'user_id' => auth()->id(), 'available' => $available, 'last_seen_at' => now(),
+            'created_at' => now(), 'updated_at' => now(),
+        ], ['user_id'], ['available', 'last_seen_at', 'updated_at']);
+    }
+
     public function threads()
     {
         if (! $this->getBot()) {
@@ -66,19 +197,25 @@ class InboxManagement extends Page
         }
 
         return Consultation::where('bot_id', $this->botId)
+            ->when($this->filterPriority !== '', fn ($q) => $q->where('priority', $this->filterPriority))
+            ->when($this->filterChannel !== '', fn ($q) => $q->where('channel', $this->filterChannel))
+            ->when(! in_array($this->inboxView, ['all', 'done'], true), fn ($q) => $q->where('status', '!=', 'resolved'))
             ->when($this->inboxView === 'mine', fn ($q) => $q->where('operator_id', auth()->id()))
             ->when($this->inboxView === 'waiting', fn ($q) => $q->where('state', 'waiting'))
             ->when($this->inboxView === 'bot', fn ($q) => $q->where('state', 'bot'))
-            ->when($this->inboxView === 'done', fn ($q) => $q->whereNotNull('resolved_at'))
+            ->when($this->inboxView === 'done', fn ($q) => $q->where('status', 'resolved'))
             ->when($this->search, fn ($q) => $q->where(fn ($w) => $w->where('title', 'like', "%{$this->search}%")
                 ->orWhereHas('messages', fn ($m) => $m->where('body', 'like', "%{$this->search}%"))))
+            ->orderByRaw("case when status='resolved' then 1 else 0 end")
+            ->orderByRaw("case priority when 'urgent' then 0 when 'high' then 1 when 'low' then 3 else 2 end")
             ->orderByRaw("case when state='waiting' then 0 when state='human' then 1 else 2 end")
-            ->latest('updated_at')->limit(50)->get();
+            ->orderBy('updated_at', $this->oldestFirst ? 'asc' : 'desc')->orderBy('id')
+            ->offset(($this->queuePage - 1) * 50)->limit(51)->get();
     }
 
     public function chat(): ?Consultation
     {
-        return $this->chatId
+        return $this->chatId && Str::isUuid($this->chatId) && $this->getBot()
             ? Consultation::where('bot_id', $this->botId)->find($this->chatId)
             : null;
     }
@@ -90,7 +227,27 @@ class InboxManagement extends Page
 
     public function selectChat(string $id): void
     {
+        $this->reset(['inspectId', 'replyText', 'improveAnswer', 'improveQuestion', 'noteText']);
         $this->chatId = $id;
+    }
+
+    public function updatedBotId(): void
+    {
+        $this->resetFilters();
+        $this->loadDefaultView();
+        $this->reset(['chatId', 'inspectId', 'replyText', 'improveAnswer', 'improveQuestion', 'noteText', 'search']);
+    }
+
+    private function answer(int $id): ?LegalMessage
+    {
+        if (! $this->getBot()) {
+            return null;
+        }
+
+        return LegalMessage::where('role', 'bot')
+            ->whereHas('consultation', fn ($q) => $q->where('bot_id', $this->botId)
+                ->when($this->chatId, fn ($q) => $q->whereKey($this->chatId)))
+            ->find($id);
     }
 
     public function sendReply(): void
@@ -113,7 +270,7 @@ class InboxManagement extends Page
             $c = Consultation::lockForUpdate()->findOrFail($chat->id);
             abort_if($c->operator_id && $c->operator_id != auth()->id(), 409);
             $c->update(['state' => $resume ? 'bot' : 'human', 'operator_id' => $resume ? null : auth()->id(),
-                'first_response_at' => $c->first_response_at ?? now()]);
+                'status' => 'open', 'resolved_at' => null, 'first_response_at' => $c->first_response_at ?? ($resume ? null : now())]);
             $message = $c->messages()->create(['role' => $resume ? 'system' : 'human',
                 'body' => $resume ? __('ui.desk_controller.s7') : $this->replyText]);
 
@@ -123,19 +280,25 @@ class InboxManagement extends Page
         Notification::make()->title(__('ui.nav.inbox_sent'))->success()->send();
     }
 
-
-    public function inspectMessage(int $id): void { $this->inspectId = $this->inspectId === $id ? null : $id; }
+    public function inspectMessage(int $id): void
+    {
+        $this->inspectId = $this->inspectId === $id ? null : $id;
+    }
 
     public function inspectedRefs(): array
     {
-        if (! $this->inspectId) { return []; }
-        $message = LegalMessage::find($this->inspectId);
+        if (! $this->inspectId) {
+            return [];
+        }
+        $message = $this->answer($this->inspectId);
+
         return is_array($message?->refs) ? $message->refs : [];
     }
 
     public function startImprove(int $id): void
     {
-        $message = LegalMessage::find($id);
+        $message = $this->answer($id);
+        abort_unless($message, 404);
         $previous = LegalMessage::where('consultation_id', $message?->consultation_id)->where('id', '<', $id)->where('role', 'user')->latest('id')->first();
         $this->improveQuestion = $previous?->body ?? '';
         $this->improveAnswer = $message?->body ?? '';
@@ -143,38 +306,81 @@ class InboxManagement extends Page
 
     public function saveImprove(): void
     {
-        \Illuminate\Support\Facades\Validator::make(['improveQuestion'=>$this->improveQuestion,'improveAnswer'=>$this->improveAnswer], ['improveQuestion' => 'required|string|max:2000', 'improveAnswer' => 'required|string|max:10000'])->validate();
-        LegalSource::create(['bot_id' => $this->botId, 'title' => mb_substr($this->improveQuestion, 0, 180),
+        abort_unless(auth()->user()->hasWorkspaceRole('owner', 'supervisor'), 403);
+        Validator::make(['improveQuestion' => $this->improveQuestion, 'improveAnswer' => $this->improveAnswer], ['improveQuestion' => 'required|string|max:2000', 'improveAnswer' => 'required|string|max:10000'])->validate();
+        abort_unless($this->getBot(), 404);
+        $source = LegalSource::create(['bot_id' => $this->botId, 'title' => mb_substr($this->improveQuestion, 0, 180),
             'body' => $this->improveQuestion."\n".$this->improveAnswer, 'url' => '', 'active' => true, 'source_type' => 'qa']);
+        IndexSource::schedule($source);
         $this->improveQuestion = $this->improveAnswer = '';
         Notification::make()->title(__('ui.muchat.improve_done'))->success()->send();
     }
 
-
-    public function setView(string $view): void { $this->inboxView = in_array($view, ['all','mine','waiting','bot','done'], true) ? $view : 'all'; }
+    public function setView(string $view): void
+    {
+        $this->queuePage = 1;
+        $this->inboxView = in_array($view, ['all', 'mine', 'waiting', 'bot', 'done'], true) ? $view : 'all';
+    }
 
     public function assignMe(): void
     {
-        $this->chat()?->update(['operator_id' => auth()->id(), 'state' => 'human', 'assigned_at' => now()]);
+        $this->triage(['operator_id' => auth()->id(), 'state' => 'human', 'assigned_at' => now(), 'status' => 'open', 'resolved_at' => null]);
+    }
+
+    public function setPriority(string $priority): void
+    {
+        abort_unless(in_array($priority, ['low', 'normal', 'high', 'urgent'], true), 422);
+        $this->triage(['priority' => $priority]);
+    }
+
+    public function setStatus(string $status): void
+    {
+        abort_unless(in_array($status, ['open', 'pending', 'resolved'], true), 422);
+        $this->triage(['status' => $status, 'resolved_at' => $status === 'resolved' ? now() : null]);
+    }
+
+    private function triage(array $changes): void
+    {
+        $chat = $this->chat();
+        abort_unless($chat, 404);
+        $updated = DB::transaction(function () use ($chat, $changes) {
+            $locked = Consultation::lockForUpdate()->findOrFail($chat->id);
+            abort_if($locked->operator_id && $locked->operator_id != auth()->id(), 409);
+            $locked->update($changes);
+
+            return $locked;
+        });
+        ChatSocket::publish($updated, (int) $updated->messages()->max('id'));
     }
 
     public function addNote(): void
     {
         $this->validate(['noteText' => 'required|string|max:3000']);
-        $this->chat()?->notes()->create(['user_id' => auth()->id(), 'body' => $this->noteText]);
+        $chat = $this->chat();
+        abort_unless($chat, 404);
+        $chat->notes()->create(['user_id' => auth()->id(), 'body' => $this->noteText]);
+        ChatSocket::refreshDesk($chat);
         $this->noteText = '';
         Notification::make()->title(__('ui.muchat.note_saved'))->success()->send();
     }
 
     public function cannedReplies()
     {
-        return CannedReply::orderBy('title')->get();
+        $bot = $this->getBot();
+        if (! $bot) {
+            return collect();
+        }
+
+        return CannedReply::where('organization_id', $bot->organization_id)->orderBy('title')->get();
     }
 
     public function useCanned(int $id): void
     {
-        $this->replyText = (string) CannedReply::find($id)?->body;
+        $this->replyText = (string) $this->cannedReplies()->firstWhere('id', $id)?->body;
     }
 
-    public static function getNavigationGroup(): ?string { return __('ui.muchat.group_bot'); }
+    public static function getNavigationGroup(): ?string
+    {
+        return __('ui.muchat.group_bot');
+    }
 }

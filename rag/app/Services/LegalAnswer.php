@@ -72,18 +72,19 @@ class LegalAnswer
                 $refs = array_slice(array_merge($refs, $this->search->dadras($q)), 0, 6);
                 try {
                     app(UsageRecorder::class)->record($settings, 'mcp', 'dadras', 'search_iranian_law');
-                } catch (\Throwable) {
+                } catch (Throwable) {
                 }
             } catch (Throwable $e) {
                 app(ErrorRecorder::class)->record('mcp', $e, $settings->id);
                 $warning = __('ui.legal_answer.s22');
             }
         }
+        $refs = array_values(array_filter($refs, fn (array $ref) => $this->search->matchesIdentifiers($q, ($ref['title'] ?? '').' '.($ref['text'] ?? ''))));
         if (! $refs) {
             return ['body' => $warning.__('ui.legal_answer.s23'), 'refs' => []];
         }
-        $p = config('legal.providers.'.$settings->provider);
-        if ($external && $settings->model && $p && $p['url'] && ($p['key'] || $settings->provider === 'custom')) {
+        $p = $settings->chatService?->config() ?? config('legal.providers.'.$settings->provider);
+        if ($external && $settings->model && $p && $p['url'] && ($p['key'] || in_array($settings->provider, ['custom', 'ollama'], true))) {
             try {
                 $answer = $this->gateway->chat($settings, $q, $refs, $user, $emit);
                 if (is_string($answer) && preg_match_all('/\[(\d+)\]/', $answer, $ids) && min($ids[1]) >= 1 && max($ids[1]) <= count($refs)) {

@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Models\LegalSetting;
+use App\Services\OnboardingService;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -16,6 +17,28 @@ class BotHome extends Page
     protected static ?int $navigationSort = -10;
 
     protected string $view = 'filament.pages.bot-home';
+
+    public string $workspaceName = '';
+
+    public string $template = 'general';
+
+    public function switchWorkspace(int $id): void
+    {
+        abort_unless(auth()->user()->belongsToOrganization($id), 403);
+        session()->put('workspace_id', $id);
+        $this->redirect('/admin/bot-home');
+    }
+
+    public function createWorkspace(): void
+    {
+        abort_unless(auth()->user()->managesInstallation(), 403);
+        $this->validate([
+            'workspaceName' => 'required|string|max:90',
+            'template' => 'required|in:general,shop,clinic,legal',
+        ]);
+        $workspace = app(OnboardingService::class)->createOrganization(auth()->user(), trim($this->workspaceName), $this->template);
+        $this->switchWorkspace($workspace->id);
+    }
 
     public static function getNavigationLabel(): string
     {
@@ -35,7 +58,7 @@ class BotHome extends Page
     /** @return array<int, array<string, mixed>> */
     public function getBots(): array
     {
-        return LegalSetting::query()->orderBy('id')->get()->map(function (LegalSetting $bot): array {
+        return LegalSetting::visibleTo(auth()->user())->orderBy('id')->get()->map(function (LegalSetting $bot): array {
             $activity = array_fill(0, 7, 0);
             if (Schema::hasTable('consultations')) {
                 $rows = DB::table('consultations')->where('bot_id', $bot->id)

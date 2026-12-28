@@ -10,13 +10,25 @@ use Filament\Support\Icons\Heroicon;
 
 class VoiceManagement extends Page
 {
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->managesInstallation() ?? false;
+    }
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMicrophone;
 
     protected static ?int $navigationSort = 3;
 
+    public static function getNavigationLabel(): string
+    {
+        return __('ui.nav.voice');
+    }
 
-    public static function getNavigationLabel(): string { return __('ui.nav.voice'); }
-    public function getTitle(): string { return __('ui.nav.voice_title'); }
+    public function getTitle(): string
+    {
+        return __('ui.nav.voice_title');
+    }
+
     protected string $view = 'filament.pages.voice-management';
 
     /** @var array<string, array{ok: bool, message: string, latency_ms: int}> */
@@ -56,6 +68,8 @@ class VoiceManagement extends Page
         return app(VoiceAdminService::class)->ttsStatus();
     }
 
-
-    public static function getNavigationGroup(): ?string { return __('ui.muchat.group_system'); }
+    public static function getNavigationGroup(): ?string
+    {
+        return __('ui.muchat.group_system');
+    }
 }

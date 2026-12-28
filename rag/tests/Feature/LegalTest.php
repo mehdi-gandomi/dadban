@@ -17,20 +17,22 @@ function deskAdmin(): User
 test('only administrators manage bots and their individual sources', function () {
     $this->get('/admin/legal-settings')->assertRedirect('/admin/login');
     $this->actingAs(User::factory()->create())->get('/admin/legal-settings')->assertForbidden();
-    $this->actingAs(deskAdmin())->post('/admin/bots', ['name' => 'فروشگاه'])->assertRedirect('/admin/legal-settings/2/edit');
-    $this->get('/admin/workspace?bot=2&tab=inbox')->assertRedirect('/admin/inbox-management?bot=2');
-    $this->get('/admin/workspace?bot=2&tab=embed')->assertRedirect('/admin/embed-management?bot=2');
-    $this->get('/admin/inbox-management?bot=2')->assertOk()->assertSee('فروشگاه');
-    $this->get('/admin/embed-management?bot=2')->assertOk()->assertSee('فروشگاه');
-    $this->get('/admin/workspace?bot=2&tab=sources')->assertRedirect('/admin/knowledge-management?bot=2');
-    $this->get('/admin/workspace?bot=2&tab=settings')->assertRedirect('/admin/legal-settings/2/edit');
-    $this->post('/admin/2/sources', ['title' => 'ارسال', 'body' => 'ارسال رایگان', 'url' => 'https://example.org', 'active' => 1])->assertRedirect();
-    $this->delete('/admin/1/sources/1')->assertNotFound();
+    $response = $this->actingAs(deskAdmin())->post('/admin/bots', ['name' => 'فروشگاه']);
+    $shop = LegalSetting::where('name', 'فروشگاه')->sole();
+    $response->assertRedirect("/admin/legal-settings/{$shop->id}/edit");
+    $this->get("/admin/workspace?bot={$shop->id}&tab=inbox")->assertRedirect("/admin/inbox-management?bot={$shop->id}");
+    $this->get("/admin/workspace?bot={$shop->id}&tab=embed")->assertRedirect("/admin/embed-management?bot={$shop->id}");
+    $this->get("/admin/inbox-management?bot={$shop->id}")->assertOk()->assertSee('فروشگاه');
+    $this->get("/admin/embed-management?bot={$shop->id}")->assertOk()->assertSee('فروشگاه');
+    $this->get("/admin/workspace?bot={$shop->id}&tab=sources")->assertRedirect("/admin/knowledge-management?bot={$shop->id}");
+    $this->get("/admin/workspace?bot={$shop->id}&tab=settings")->assertRedirect("/admin/legal-settings/{$shop->id}/edit");
+    $this->post("/admin/{$shop->id}/sources", ['title' => 'ارسال', 'body' => 'ارسال رایگان', 'url' => 'https://example.org', 'active' => 1])->assertRedirect();
+    $this->delete('/admin/1/sources/'.$shop->sources()->sole()->id)->assertNotFound();
     Http::preventStrayRequests();
-    foreach ([1, 2] as $id) {
+    foreach ([1, $shop->id] as $expectedRefs => $id) {
         $url = '/api/widget/'.$id;
         $response = $this->withToken(str_repeat('a', 64))->postJson($url, ['text' => 'ارسال', 'external' => false])->assertOk()->json();
-        $this->getJson($url)->assertJsonCount($id - 1, 'messages.1.refs');
+        $this->getJson($url)->assertJsonCount($expectedRefs, 'messages.1.refs');
     }
 });
 test('widget, origin restrictions and disabled bots', function () {

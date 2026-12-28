@@ -39,7 +39,8 @@ x-dadban: &dadban
     REDIS_PORT: "6379"
     REDIS_PASSWORD: "null"
     BROADCAST_CONNECTION: reverb
-    REVERB_HOST: 127.0.0.1
+    REVERB_HOST: reverb
+    REVERB_PUBLIC_HOST: ${REVERB_PUBLIC_HOST:-127.0.0.1}
     REVERB_PORT: "8087"
     REVERB_SCHEME: http
     REVERB_SERVER_HOST: 0.0.0.0
@@ -120,6 +121,12 @@ services:
   queue:
     <<: *dadban
     command: ["queue"]
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(str_contains(file_get_contents('/proc/1/cmdline'), 'queue:work') ? 0 : 1);"]
+      interval: 15s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
     depends_on:
       db:
         condition: service_healthy
@@ -131,6 +138,12 @@ services:
   reverb:
     <<: *dadban
     command: ["reverb"]
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 8087, timeout: 2) ? 0 : 1);"]
+      interval: 15s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
     ports:
       - "8087:8087"
     depends_on:
@@ -144,6 +157,12 @@ services:
   scheduler:
     <<: *dadban
     command: ["scheduler"]
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(str_contains(file_get_contents('/proc/1/cmdline'), 'schedule:work') ? 0 : 1);"]
+      interval: 15s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
     depends_on:
       db:
         condition: service_healthy
@@ -166,7 +185,14 @@ services:
       TINYASR_HOST: 0.0.0.0
       TINYASR_MODEL: ${TINYASR_MODEL:-en-fa}
     ports:
-      - "9093:9093"
+      - "127.0.0.1:9093:9093"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9093/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
     command: ["node", "tinyasr_server.mjs"]
 
   voice:

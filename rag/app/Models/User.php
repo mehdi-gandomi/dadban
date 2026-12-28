@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
@@ -41,23 +43,66 @@ class User extends Authenticatable implements FilamentUser
         return $this->organizations()->whereKey($id)->first()?->pivot->role;
     }
 
-    /** First organization, bootstrapping legacy legal admins into the default one. */
+    public function hasWorkspaceRole(string ...$roles): bool
+    {
+        return $this->legal_admin && in_array($this->roleIn($this->ensureOrganization()), $roles, true);
+    }
+
+    /** Resolve the selected workspace only through current memberships. */
     public function ensureOrganization(): Organization
     {
+        $selected = session('workspace_id');
+        if ($selected && ($org = $this->organizations()->whereKey($selected)->first())) {
+            return $org;
+        }
+
         $org = $this->organizations()->orderBy('organizations.id')->first();
         if ($org) {
             return $org;
         }
-        $org = Organization::firstOrCreate(['slug' => 'dadban'], ['name' => 'دادبان']);
-        $this->organizations()->syncWithoutDetaching([$org->id => ['role' => 'owner']]);
-        LegalSetting::whereNull('organization_id')->update(['organization_id' => $org->id]);
+        abort_unless($this->legal_admin, 403);
 
-        return $org;
+        return DB::transaction(function () {
+            $default = Organization::where('slug', 'dadban')->lockForUpdate()->firstOrFail();
+            $org = $this->organizations()->orderBy('organizations.id')->first();
+            if ($org) {
+                return $org;
+            }
+
+            // Only the first legacy administrator can claim the initial installation.
+            if ($default->members()->exists()) {
+                $org = Organization::create(['slug' => 'workspace-'.Str::uuid(), 'name' => $this->name]);
+            } else {
+                $org = $default;
+                LegalSetting::whereNull('organization_id')->update(['organization_id' => $org->id]);
+            }
+
+            $this->organizations()->attach($org->id, ['role' => 'owner']);
+
+            return $org;
+        });
+    }
+
+    public function managesInstallation(): bool
+    {
+        if (! $this->legal_admin) {
+            return false;
+        }
+
+        return $this->ensureOrganization()->slug === 'dadban' && $this->hasWorkspaceRole('owner');
     }
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return (bool) $this->legal_admin;
+        return $this->legal_admin && $this->canUseDemoHost();
+    }
+
+    public function canUseDemoHost(): bool
+    {
+        $slug = config('app.demo_workspace');
+
+        return ! $slug || ($this->organizations()->count() === 1
+            && $this->organizations()->where('slug', $slug)->exists());
     }
 
     /**
@@ -69,6 +114,7 @@ class User extends Authenticatable implements FilamentUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'legal_admin' => 'boolean',
             'password' => 'hashed',
         ];
     }

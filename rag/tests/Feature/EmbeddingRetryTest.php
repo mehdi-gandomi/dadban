@@ -2,9 +2,11 @@
 
 use App\Filament\Pages\ErrorLogManagement;
 use App\Filament\Pages\KnowledgeManagement;
+use App\Jobs\IndexSource;
 use App\Models\AppSetting;
 use App\Models\LegalSetting;
 use App\Models\LegalSource;
+use App\Models\User;
 use App\Services\ModelGateway;
 use App\Services\VectorSearch;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -52,7 +54,7 @@ test('retry all failed sources requeues only failed ones and marks them pending'
     $failed = LegalSource::create(['bot_id' => $bot->id, 'title' => 'خراب', 'url' => '', 'body' => 'متن', 'active' => true, 'index_state' => 'failed', 'index_error' => 'خطا']);
     $ready = LegalSource::create(['bot_id' => $bot->id, 'title' => 'سالم', 'url' => '', 'body' => 'متن', 'active' => true, 'index_state' => 'ready']);
 
-    Livewire::test(KnowledgeManagement::class)
+    Livewire::actingAs(User::factory()->create(['legal_admin' => true]))->test(KnowledgeManagement::class)
         ->set('botId', $bot->id)
         ->call('retryFailed')
         ->assertHasNoErrors();
@@ -60,7 +62,7 @@ test('retry all failed sources requeues only failed ones and marks them pending'
     expect($failed->fresh()->index_state)->toBe('pending')
         ->and($failed->fresh()->index_error)->toBeNull()
         ->and($ready->fresh()->index_state)->toBe('ready');
-    Queue::assertPushed(\App\Jobs\IndexSource::class, 1);
+    Queue::assertPushed(IndexSource::class, 1);
 });
 
 test('embedding timeout setting and connection test are usable from knowledge page', function () {
@@ -68,7 +70,7 @@ test('embedding timeout setting and connection test are usable from knowledge pa
     Http::fake(['api.avalai.ir/*' => Http::response(['data' => [['id' => 'embed-x']]], 200)]);
     $bot = LegalSetting::create(['name' => 'ربات', 'embedding_provider' => 'avalai', 'embedding_model' => 'embed-x']);
 
-    Livewire::test(KnowledgeManagement::class)
+    Livewire::actingAs(User::factory()->create(['legal_admin' => true]))->test(KnowledgeManagement::class)
         ->set('botId', $bot->id)
         ->set('embeddingTimeout', 75)
         ->call('saveEmbeddingTimeout')

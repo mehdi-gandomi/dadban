@@ -107,6 +107,6 @@ section{padding-block:42px}.foot-grid{grid-template-columns:1fr 1fr}.final{margi
 </div>
 <div class="foot-legal"><p>{{ __('ui.landing.footer_legal') }}</p><p>© {{$bot->name}} — {{ __('ui.landing.footer_rights') }}</p></div>
 </footer>
-@if($bot->enabled)<script src="/embed/1/widget.js"></script>
+@if($bot->enabled)<script src="/embed/{{ $bot->id }}/widget.js"></script>
 <script>document.querySelectorAll('[data-ask]').forEach(el=>el.onclick=()=>window.Dadban?.open(el.dataset.ask))</script>@endif
 </html>

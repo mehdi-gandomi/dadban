@@ -1,8 +1,8 @@
 import Pusher from 'pusher-js';
 
-async function connect() {
-    const {key, host, port, tls, id} = window.chatConfig;
-    const {visitor, update, sync, status} = window.chatHandlers;
+async function connect(config, handlers) {
+    const {key, host, port, tls, id} = config;
+    const {visitor, update, sync, status} = handlers;
     const headers = {Accept: 'application/json'};
     let channel = 'private-desk.' + id;
     if (visitor) {
@@ -11,7 +11,7 @@ async function connect() {
         const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
         channel = 'private-widget.' + Array.from(hash, n => n.toString(16).padStart(2,'0')).join('');
     } else {
-        headers['X-CSRF-TOKEN'] = document.querySelector('[name=_token]').value;
+        headers['X-CSRF-TOKEN'] = document.querySelector('meta[name="csrf-token"]')?.content ?? document.querySelector('[name=_token]').value;
     }
     const client = new Pusher(key, {
         cluster: 'mt1', wsHost: host, wsPort: port, wssPort: port,
@@ -22,13 +22,64 @@ async function connect() {
         }
     });
     client.connection.bind('state_change', ({current})=>{
-        if (current !== 'connected') status(window.chatConfig.strings.reconnecting);
+        if (current !== 'connected') status(config.strings.reconnecting);
     });
     const subscription = client.subscribe(channel);
-    subscription.bind('pusher:subscription_succeeded',()=>{status(window.chatConfig.strings.connected);sync()});
-    subscription.bind('pusher:subscription_error',()=>status(window.chatConfig.strings.access_error));
+    subscription.bind('pusher:subscription_succeeded',()=>{status(config.strings.connected);sync()});
+    subscription.bind('pusher:subscription_error',()=>status(config.strings.access_error));
     subscription.bind('chat.updated',update);
-    subscription.bind('chat.delta',window.chatHandlers.delta);
-    window.addEventListener('pageshow',e=>{if(e.persisted)sync()});
+    if (handlers.delta) subscription.bind('chat.delta',handlers.delta);
+    const restore = e => { if (e.persisted) sync(); };
+    window.addEventListener('pageshow', restore);
+    return () => {
+        window.removeEventListener('pageshow', restore);
+        client.unsubscribe(channel);
+        client.disconnect();
+    };
 }
-connect().catch(()=>window.chatHandlers.status(window.chatConfig.strings.unavailable));
+
+if (window.chatConfig && window.chatHandlers) {
+    connect(window.chatConfig, window.chatHandlers).catch(()=>window.chatHandlers.status(window.chatConfig.strings.unavailable));
+}
+
+class InboxSocket extends HTMLElement {
+    connectedCallback() {
+        const config = JSON.parse(this.dataset.config);
+        const owner = this.closest('[wire\\:id]').getAttribute('wire:id');
+        const status = text => { this.textContent = text; };
+        const refresh = () => {
+            clearTimeout(this.timer);
+            this.timer = setTimeout(() => {
+                if (this.isConnected) window.Livewire?.find(owner)?.$refresh();
+            }, 120);
+        };
+        // Only renew an existing opt-in. Never re-enable a pause from another tab.
+        this.heartbeat = setInterval(async () => {
+            if (!this.parentElement?.querySelector('[data-presence="1"]')) return;
+            try {
+                const result = await fetch('/admin/presence', {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    body: JSON.stringify({heartbeat: true}),
+                });
+                if (!result.ok || !(await result.json()).ok) refresh();
+            } catch {
+                status(config.strings.reconnecting);
+            }
+        }, 60000);
+        this.connection = connect(config, {status, update: refresh, sync: refresh})
+            .catch(() => status(config.strings.unavailable));
+    }
+
+    disconnectedCallback() {
+        clearInterval(this.heartbeat);
+        clearTimeout(this.timer);
+        this.connection?.then(disconnect => disconnect?.());
+    }
+}
+
+if (!customElements.get('dadban-inbox')) customElements.define('dadban-inbox', InboxSocket);

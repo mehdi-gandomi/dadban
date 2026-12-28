@@ -420,7 +420,7 @@ class VoiceGateway:
                 },
             }
         )
-        print(json.dumps(session.turns[-1], ensure_ascii=False), flush=True)
+        print(json.dumps({"event": "voice_turn", "latency_ms": session.turns[-1]["latency_ms"]}), flush=True)
         if result.get("handoff") or (result.get("confidence") or 0) < 0.35:
             session.handoff = True
         await self._play(writer, audio)

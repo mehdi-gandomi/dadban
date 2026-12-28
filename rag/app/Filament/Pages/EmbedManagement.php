@@ -1,48 +1,64 @@
 <?php
+
 namespace App\Filament\Pages;
+
 use App\Models\LegalSetting;
 use BackedEnum;
-use Filament\Pages\Page;
 use Filament\Notifications\Notification;
+use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 
 /** Widget install + live test inside Filament (replaces old Blade embed tab). */
 class EmbedManagement extends Page
 {
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->hasWorkspaceRole('owner') ?? false;
+    }
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCodeBracket;
+
     protected static bool $shouldRegisterNavigation = false;
 
     protected static ?int $navigationSort = 3;
-    public static function getNavigationLabel(): string { return __('ui.nav.embed'); }
-    public function getTitle(): string { return __('ui.nav.embed_title'); }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('ui.nav.embed');
+    }
+
+    public function getTitle(): string
+    {
+        return __('ui.nav.embed_title');
+    }
+
     protected string $view = 'filament.pages.embed-management';
 
     public ?int $botId = null;
+
     public string $widgetName = '';
+
     public string $widgetColor = '#145DEE';
+
     public string $widgetWelcome = '';
+
     public string $codeTab = 'html';
 
     public function mount(): void
     {
-        $user = auth()->user();
-        $orgIds = $user->organizations()->pluck('organizations.id');
-        if ($orgIds->isEmpty()) {
-            $orgIds = collect([$user->ensureOrganization()->id]);
-        }
-        $visible = LegalSetting::whereIn('organization_id', $orgIds)->orderBy('id');
-        $this->botId = $visible->whereKey((int) request('bot'))->value('id') ?? $visible->value('id');
+        $visible = LegalSetting::visibleTo(auth()->user())->orderBy('id');
+        $this->botId = (clone $visible)->whereKey(request()->integer('bot'))->value('id') ?? $visible->value('id');
         $this->loadWidget();
     }
 
     public function getBots()
     {
-        return LegalSetting::orderBy('id')->get(['id', 'name', 'enabled']);
+        return LegalSetting::visibleTo(auth()->user())->orderBy('id')->get(['id', 'name', 'enabled']);
     }
 
     public function getBot(): ?LegalSetting
     {
-        return $this->botId ? LegalSetting::find($this->botId) : null;
+        return $this->botId ? LegalSetting::visibleTo(auth()->user())->find($this->botId) : null;
     }
 
     public function embedCode(): string
@@ -50,8 +66,10 @@ class EmbedManagement extends Page
         return '<script async src="'.url('/embed/'.$this->botId.'/widget.js').'"></script>';
     }
 
-
-    public function updatedBotId(): void { $this->loadWidget(); }
+    public function updatedBotId(): void
+    {
+        $this->loadWidget();
+    }
 
     private function loadWidget(): void
     {
@@ -71,6 +89,7 @@ class EmbedManagement extends Page
     public function installCode(): string
     {
         $src = url('/embed/'.$this->botId.'/widget.js');
+
         return match ($this->codeTab) {
             'react' => "useEffect(() => { const s = document.createElement('script'); s.src = '{$src}'; s.async = true; document.body.appendChild(s); }, []);",
             'next' => "<Script src=\"{$src}\" strategy=\"lazyOnload\" />",
@@ -78,5 +97,8 @@ class EmbedManagement extends Page
         };
     }
 
-    public static function getNavigationGroup(): ?string { return __('ui.muchat.group_publish'); }
+    public static function getNavigationGroup(): ?string
+    {
+        return __('ui.muchat.group_publish');
+    }
 }

@@ -1,11 +1,23 @@
 <?php
 
 use App\Http\Controllers\DeskController;
+use App\Http\Controllers\JoinTeamController;
 use App\Http\Controllers\WidgetController;
 use App\Http\Middleware\LegalAdmin;
 use App\Models\LegalSetting;
 use Illuminate\Support\Facades\Route;
 
+Route::view('/join', 'team-join');
+Route::get('/join/login', function () {
+    if (auth()->check()) {
+        return redirect('/join');
+    }
+
+    redirect()->setIntendedUrl(url('/join'));
+
+    return redirect('/admin/login');
+});
+Route::post('/join', JoinTeamController::class)->middleware('throttle:10,1');
 Route::get('/', fn () => view('landing', ['bot' => LegalSetting::current()]));
 Route::get('/widget/{bot}', [WidgetController::class, 'show']);
 Route::get('/embed/{bot}/widget.js', [WidgetController::class, 'script']);

@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <div class="dadban-rtl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">
+    <div class="dadban-rtl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px">
         <div class="dadban-card">
             <label>{{ __('ui.nav.bots_model') }}
                 <select wire:model.live="botId" class="dadban-input">
@@ -12,9 +12,12 @@
                     @foreach($this->getBots() as $bot)@if($bot->model)<option value="{{ $bot->model }}">{{ $bot->model }}</option>@endif @endforeach
                 </select>
             </label>
-            <label>{{ __('ui.muchat.pg_temperature') }}: {{ $temperature }}
-                <input type="range" min="0" max="1" step="0.1" wire:model.live="temperature" style="width:100%">
+            @if($supportsTemperature)
+            <label>{{ __('ui.muchat.pg_temperature') }} · {{ $temperature ?? __('ui.muchat.pg_default') }}
+                <input type="range" min="0" max="1" step="0.1" wire:model.change="temperature" style="width:100%">
             </label>
+            <button type="button" wire:click="$set('temperature', null)">{{ __('ui.muchat.pg_default') }}</button>
+            @endif
             <label>{{ __('ui.muchat.pg_draft') }}
                 <textarea wire:model="draftInstructions" rows="8" class="dadban-input"></textarea>
             </label>
@@ -25,7 +28,8 @@
                 <label>{{ __('ui.muchat.pg_question') }}
                     <textarea wire:model="question" rows="3" class="dadban-input"></textarea>
                 </label>
-                <button class="dadban-btn" type="submit">{{ __('ui.muchat.pg_ask') }}</button>
+                <label><input type="checkbox" wire:model="useModel"> {{ __('ui.muchat.pg_external') }}</label>
+                <button class="dadban-btn" wire:loading.attr="disabled" type="submit">{{ __('ui.muchat.pg_ask') }}</button>
             </form>
             @if($answer !== '')
                 <div><strong>{{ __('ui.muchat.pg_answer') }}</strong>

@@ -24,10 +24,24 @@ class ChatSocket
         }
         foreach (mb_str_split($delta, 550) as $text) {
             try {
-                Broadcast::connection('reverb')->broadcast(['private-widget.'.$chat->owner, 'private-desk.'.$chat->bot_id], 'chat.delta', ['id' => $chat->id, 'turn' => $turn, 'text' => $text]);
+                Broadcast::connection('reverb')->broadcast(['private-widget.'.$chat->owner], 'chat.delta', ['id' => $chat->id, 'turn' => $turn, 'text' => $text]);
             } catch (Throwable $exception) {
                 report($exception);
             }
+        }
+    }
+
+    public static function refreshDesk(Consultation $chat): void
+    {
+        if (config('broadcasting.default') !== 'reverb') {
+            return;
+        }
+        try {
+            Broadcast::connection('reverb')->broadcast(['private-desk.'.$chat->bot_id], 'chat.updated', [
+                'chat' => $chat->only('id'),
+            ]);
+        } catch (Throwable $exception) {
+            report($exception);
         }
     }
 
@@ -36,12 +50,13 @@ class ChatSocket
         if (config('broadcasting.default') !== 'reverb') {
             return;
         }
-        $payload = ['chat' => $chat->only('id', 'title', 'state'), 'messages' => $chat->messages()->where('id', '>', $after)->get(['id', 'role', 'body', 'refs'])->all()];
+        self::refreshDesk($chat);
+        $payload = ['chat' => $chat->only('id', 'title', 'state', 'status', 'csat'), 'messages' => $chat->messages()->where('id', '>', $after)->get(['id', 'role', 'body', 'refs'])->all()];
         if (strlen(json_encode($payload)) > 7800) {
             unset($payload['messages']);
         }
         try {
-            Broadcast::connection('reverb')->broadcast(['private-widget.'.$chat->owner, 'private-desk.'.$chat->bot_id], 'chat.updated', $payload);
+            Broadcast::connection('reverb')->broadcast(['private-widget.'.$chat->owner], 'chat.updated', $payload);
         } catch (Throwable $exception) {
             report($exception);
         }

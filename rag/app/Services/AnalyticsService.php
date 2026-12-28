@@ -1,5 +1,7 @@
 <?php
+
 namespace App\Services;
+
 use Illuminate\Support\Facades\DB;
 
 class AnalyticsService
@@ -11,7 +13,7 @@ class AnalyticsService
         $chats = DB::table('consultations')->whereIn('bot_id', $botIds)->where('created_at', '>=', $since);
         $total = (clone $chats)->count();
         $resolved = (clone $chats)->where('status', 'resolved')->count();
-        $autoResolved = (clone $chats)->where('status', 'resolved')->whereNull('operator_id')->count();
+        $autoResolved = (clone $chats)->where('status', 'resolved')->whereNull('operator_id')->whereNull('first_response_at')->whereNull('handoff_reason')->count();
         $handoffReasons = (clone $chats)->whereNotNull('handoff_reason')
             ->selectRaw('handoff_reason, count(*) as c')->groupBy('handoff_reason')
             ->pluck('c', 'handoff_reason')->all();
@@ -22,7 +24,7 @@ class AnalyticsService
             ->join('consultations', 'consultations.id', '=', 'legal_messages.consultation_id')
             ->whereIn('consultations.bot_id', $botIds)
             ->where('legal_messages.role', 'bot')
-            ->where(fn ($q) => $q->whereNull('legal_messages.refs')->orWhere('legal_messages.refs', '[]'))
+            ->where(fn ($q) => $q->whereNull('legal_messages.refs')->orWhereJsonLength('legal_messages.refs', 0))
             ->where('legal_messages.created_at', '>=', $since)
             ->selectRaw('consultations.title, count(*) as c')->groupBy('consultations.title')
             ->orderByDesc('c')->limit(10)->get()

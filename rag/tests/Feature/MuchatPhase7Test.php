@@ -20,6 +20,6 @@ test('reports show kpis topics sentiment and scheduled export setting', function
         ->and($page->sentiment()['positive'])->toBe(1);
     $page->weeklyExport = true;
     $page->saveSchedule();
-    expect(AppSetting::get('weekly_export'))->toBe('1');
+    expect(AppSetting::get('weekly_export.'.$bot->organization_id))->toBe('1');
     $this->get('/admin/reports-management')->assertOk()->assertSee(__('ui.muchat.topics'));
 });

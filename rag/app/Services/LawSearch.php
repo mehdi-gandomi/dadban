@@ -14,6 +14,24 @@ class LawSearch
         return trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', PersianText::normalize($text)));
     }
 
+    /** Keep identifiers exact across lexical retrieval, vector candidates and remote snippets. */
+    public function matchesIdentifiers(string $query, string $passage): bool
+    {
+        $query = PersianText::normalize($query);
+        $passage = PersianText::normalize($passage);
+        foreach (['/ماده\s*([0-9]+)/u', '/نسخه\s*([0-9]+(?:[.٫][0-9]+)*)/u', '/\b([a-z]+[-_]\d+)\b/iu'] as $pattern) {
+            if (! preg_match_all($pattern, $query, $requested)) {
+                continue;
+            }
+            preg_match_all($pattern, $passage, $available);
+            if (! array_intersect($requested[1], $available[1])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /** Rerank: exact phrase and numeric matches outrank plain token overlap. */
     public function rerank(array $hits, string $query): array
     {
@@ -40,7 +58,7 @@ class LawSearch
             foreach (preg_split('/\n\s*\n|(?=^ماده\s+[۰-۹0-9]+)/mu', $s->body, -1, PREG_SPLIT_NO_EMPTY) as $part) {
                 $tokens = explode(' ', $this->normalize($s->title.' '.$part));
                 $score = count(array_intersect($words, $tokens));
-                if ($score > $best && $score >= ceil(count($words) * 0.6) && ! array_diff(array_filter($words, 'is_numeric'), $tokens)) {
+                if ($score > $best && $this->matchesIdentifiers($query, $s->title.' '.$part) && $score >= ceil(count($words) * 0.6) && ! array_diff(array_filter($words, 'is_numeric'), $tokens)) {
                     $best = $score;
                     $hits[$s->id] = ['source_id' => $s->id, 'title' => $s->title, 'url' => $s->url, 'text' => mb_strimwidth(trim($part), 0, 2000, '…'), 'score' => $score, 'source' => __('ui.law_search.s1')];
                 }

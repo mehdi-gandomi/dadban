@@ -11,6 +11,11 @@ use Filament\Support\Icons\Heroicon;
 
 class Playground extends Page
 {
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->hasWorkspaceRole('owner', 'knowledge_admin', 'supervisor') ?? false;
+    }
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBeaker;
 
     protected static ?int $navigationSort = -8;
@@ -21,7 +26,11 @@ class Playground extends Page
 
     public string $model = 'auto';
 
-    public float $temperature = 0.0;
+    public ?float $temperature = null;
+
+    public bool $useModel = false;
+
+    public bool $supportsTemperature = true;
 
     public string $draftInstructions = '';
 
@@ -34,9 +43,21 @@ class Playground extends Page
 
     public function mount(): void
     {
-        $bot = LegalSetting::orderBy('id')->first();
+        $bot = LegalSetting::visibleTo(auth()->user())->orderBy('id')->first();
         $this->botId = $bot?->id;
-        $this->draftInstructions = (string) $bot?->instructions;
+        if ($bot) {
+            $this->updatedBotId();
+        }
+    }
+
+    public function updatedBotId(): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        $this->reset(['question', 'answer', 'refs', 'model', 'temperature']);
+        $this->draftInstructions = (string) $bot->instructions;
+        $this->supportsTemperature = $bot->provider !== 'dify';
+        $this->temperature = $bot->temperature === null ? null : (float) $bot->temperature;
+        $this->useModel = false;
     }
 
     public static function getNavigationLabel(): string
@@ -56,30 +77,36 @@ class Playground extends Page
 
     public function getBots()
     {
-        return LegalSetting::orderBy('id')->get(['id', 'name', 'model']);
+        return LegalSetting::visibleTo(auth()->user())->orderBy('id')->get(['id', 'name', 'model']);
+    }
+
+    private function draft(): LegalSetting
+    {
+        $this->validate(['temperature' => 'nullable|numeric|between:0,1', 'draftInstructions' => 'nullable|string|max:10000', 'model' => 'required|string|max:120']);
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        $bot->instructions = $this->draftInstructions;
+        if ($bot->provider !== 'dify') {
+            $bot->temperature = $this->temperature;
+        }
+        if ($this->model !== 'auto') {
+            $bot->model = $this->model;
+        }
+
+        return $bot;
     }
 
     public function ask(): void
     {
         $this->validate(['question' => 'required|string|max:2000']);
-        $bot = LegalSetting::findOrFail($this->botId);
-        $draft = clone $bot;
-        $draft->instructions = $this->draftInstructions;
-        if ($this->model !== 'auto' && $this->model !== '') {
-            $draft->model = $this->model;
-        }
-        $result = app(LegalAnswer::class)->answer($this->question, false, $draft, null, 'playground');
+        $draft = $this->draft();
+        $result = app(LegalAnswer::class)->answer($this->question, $this->useModel, $draft, null, 'playground');
         $this->answer = $result['body'] ?? '';
         $this->refs = $result['refs'] ?? [];
     }
 
     public function saveFinal(): void
     {
-        $bot = LegalSetting::findOrFail($this->botId);
-        $bot->update([
-            'instructions' => $this->draftInstructions,
-            'model' => $this->model === 'auto' ? $bot->model : $this->model,
-        ]);
+        $this->draft()->save();
         Notification::make()->title(__('ui.muchat.pg_saved'))->success()->send();
     }
 }

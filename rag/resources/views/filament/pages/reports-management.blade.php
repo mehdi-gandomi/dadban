@@ -1,5 +1,12 @@
 <x-filament-panels::page>
     @php($report = $this->report())
+    <label>{{ __('ui.muchat.period') }}
+        <select wire:model.live="days" class="dadban-input">
+            @foreach([7,30,90] as $period)
+                <option value="{{ $period }}">{{ $period }}</option>
+            @endforeach
+        </select>
+    </label>
     <div class="dadban-rtl" style="display:grid;gap:16px">
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
             <div class="dadban-card"><span>{{ __('ui.muchat.kpi_conversations') }}</span><strong>{{ $report['total_conversations'] }}</strong></div>
@@ -20,7 +27,10 @@
         <div class="dadban-actions">
             <button type="button" class="dadban-btn" wire:click="export">{{ __('ui.muchat.export_now') }}</button>
             <label><input type="checkbox" wire:model="weeklyExport"> {{ __('ui.muchat.export_schedule') }}</label>
-            <button type="button" class="dadban-btn" wire:click="saveSchedule">{{ __('ui.muchat.save_improve') }}</button>
+            <button type="button" class="dadban-btn" wire:click="saveSchedule">{{ __('ui.muchat.save_schedule') }}</button>
+            @if($this->hasWeeklyReport())
+                <button type="button" class="dadban-btn" wire:click="downloadWeekly">{{ __('ui.muchat.download_weekly') }}</button>
+            @endif
         </div>
     </div>
 </x-filament-panels::page>

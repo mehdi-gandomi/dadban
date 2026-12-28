@@ -89,7 +89,7 @@ test('widget voice with vajlabs selected but no key fails without creating a mes
 
     $this->withToken(str_repeat('c', 64))
         ->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload(widgetVoiceWavBytes()), 'external' => '1'])
-        ->assertStatus(503);
+        ->assertStatus(503)->assertJsonPath('message', __('ui.speech_to_text.s4'));
 
     expect(LegalMessage::count())->toBe(0)
         ->and(Consultation::count())->toBe(0);
@@ -100,7 +100,7 @@ test('widget voice empty transcript is rejected without creating a message', fun
 
     $this->withToken(str_repeat('d', 64))
         ->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload(widgetVoiceWavBytes()), 'external' => '1'])
-        ->assertStatus(422);
+        ->assertStatus(422)->assertJsonPath('message', __('ui.speech_to_text.s2'));
 
     expect(LegalMessage::count())->toBe(0)
         ->and(Consultation::count())->toBe(0);
@@ -111,7 +111,7 @@ test('widget voice rejects a non-wav file without calling the provider', functio
 
     $this->withToken(str_repeat('e', 64))
         ->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload('this is not audio'), 'external' => '1'])
-        ->assertStatus(422);
+        ->assertStatus(422)->assertJsonPath('message', __('ui.speech_to_text.s3'));
 
     expect(LegalMessage::count())->toBe(0)
         ->and(Consultation::count())->toBe(0);

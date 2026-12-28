@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\IndexSource;
 use App\Models\LegalSetting;
 use App\Models\LegalSource;
 use Illuminate\Support\Facades\Http;
@@ -18,7 +19,7 @@ class WordPressSync
         }
         $count = 0;
         foreach (['posts', 'pages'] as $type) {
-            $response = Http::timeout(20)->get($base.'/wp-json/wp/v2/'.$type, ['per_page' => 20]);
+            $response = Http::withoutRedirecting()->timeout(20)->get($base.'/wp-json/wp/v2/'.$type, ['per_page' => 20]);
             if (! $response->successful()) {
                 continue;
             }
@@ -28,11 +29,14 @@ class WordPressSync
                 if ($title === '' || mb_strlen($body) < 50) {
                     continue;
                 }
-                LegalSource::updateOrCreate(
+                $source = LegalSource::updateOrCreate(
                     ['bot_id' => $bot->id, 'url' => $item['link'] ?? $base],
                     ['title' => $title, 'body' => $body, 'active' => true, 'source_type' => 'wordpress',
                         'auto_sync' => true, 'content_hash' => hash('sha256', $body), 'synced_at' => now()]
                 );
+                if ($source->wasRecentlyCreated || $source->wasChanged(['title', 'body', 'active'])) {
+                    IndexSource::schedule($source);
+                }
                 $count++;
             }
         }

@@ -3,23 +3,35 @@
 namespace App\Filament\Pages;
 
 use App\Services\LlmAdminService;
-use Filament\Actions\Action;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 
 class LlmManagement extends Page
 {
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->managesInstallation() ?? false;
+    }
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCpuChip;
 
     protected static bool $shouldRegisterNavigation = false;
 
     protected static ?int $navigationSort = 2;
 
+    public static function getNavigationLabel(): string
+    {
+        return __('ui.nav.llm');
+    }
 
-    public static function getNavigationLabel(): string { return __('ui.nav.llm'); }
-    public function getTitle(): string { return __('ui.nav.llm_title'); }
+    public function getTitle(): string
+    {
+        return __('ui.nav.llm_title');
+    }
+
     protected string $view = 'filament.pages.llm-management';
 
     /** @var array<string, array{ok: bool, message: string, latency_ms: int}> */
@@ -63,5 +75,8 @@ class LlmManagement extends Page
             })];
     }
 
-    public static function getNavigationGroup(): ?string { return __('ui.muchat.group_system'); }
+    public static function getNavigationGroup(): ?string
+    {
+        return __('ui.muchat.group_system');
+    }
 }

@@ -1,0 +1,61 @@
+services:
+  preview:
+    image: dadban:latest
+    entrypoint: ["/bin/sh", "/demo/start.sh"]
+    volumes:
+      - ./rag/app:/var/www/html/app:ro
+      - ./rag/routes:/var/www/html/routes:ro
+      - ./rag/config:/var/www/html/config:ro
+      - ./rag/database/migrations:/var/www/html/database/migrations:ro
+      - ./rag/resources:/var/www/html/resources:ro
+      - ./rag/public:/var/www/html/public:ro
+      - ./rag/lang:/var/www/html/lang:ro
+      - ./rag/docker/demo:/demo:ro
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_LOCALE: fa
+      APP_TIMEZONE: Asia/Tehran
+      APP_KEY: ${DEMO_APP_KEY:?missing demo key}
+      AVALAI_API_KEY: ${AVALAI_API_KEY:?missing AvalAI key}
+      LOG_CHANNEL: stderr
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /tmp/preview.sqlite
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      SESSION_DRIVER: array
+      BROADCAST_CONNECTION: reverb
+      REVERB_APP_ID: "8751"
+      REVERB_APP_KEY: ${DEMO_PUBLIC_KEY:?missing Reverb key}
+      REVERB_APP_SECRET: ${DEMO_SOCKET_SECRET:?missing Reverb secret}
+      REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM: none
+      REVERB_HOST: 127.0.0.1
+      REVERB_PORT: "8087"
+      REVERB_SCHEME: http
+      REVERB_PUBLIC_HOST: preview.invalid
+      REVERB_PUBLIC_PORT: "443"
+      REVERB_PUBLIC_SCHEME: https
+      TINYASR_URL: http://tinyasr:9093/transcribe
+      STT_PROVIDER: tinyasr
+    networks: [default, speech]
+    tmpfs: [/tmp]
+  gate:
+    image: nginx:1.31.9-alpine
+    depends_on: [preview]
+    volumes:
+      - ./rag/docker/demo/gate.conf.template:/etc/nginx/templates/default.conf.template:ro
+    environment:
+      PREVIEW_PASS: ${DEMO_TOKEN:?missing demo token}
+      PREVIEW_KEY: ${DEMO_PUBLIC_KEY:?missing Reverb key}
+      NGINX_ENVSUBST_FILTER: "^PREVIEW_"
+    ports:
+      - "127.0.0.1:8177:80"
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [share]
+    command: ["tunnel","--no-autoupdate","--protocol","http2","--url","http://gate:80"]
+    depends_on: [gate]
+networks:
+  speech:
+    external: true
+    name: rag-ai_default

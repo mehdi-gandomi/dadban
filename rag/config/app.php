@@ -28,6 +28,8 @@ return [
 
     'env' => env('APP_ENV', 'production'),
 
+    'demo_workspace' => env('DADBAN_DEMO_WORKSPACE'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Debug Mode

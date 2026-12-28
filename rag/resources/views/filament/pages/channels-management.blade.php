@@ -1,9 +1,13 @@
 <x-filament-panels::page>
+    <label>ربات<select class="dadban-input" wire:model.live="botId">
+        @foreach($this->bots() as $bot)<option value="{{ $bot->id }}">{{ $bot->name }}</option>@endforeach
+    </select></label>
     <div class="dadban-rtl" style="display:grid;gap:16px">
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px">
             @foreach($this->channels() as $channel)
                 <div class="dadban-card"><strong>{{ $channel['name'] }}</strong>
-                    <span class="dadban-badge">{{ $channel['connected'] ? __('ui.muchat.channel_connected') : __('ui.muchat.channel_setup') }}</span>
+                    <span class="dadban-badge">{{ $channel['connected'] ? 'تنظیمات ثبت شده' : __('ui.muchat.channel_setup') }}</span>
+                    <input aria-label="نشانی وب‌هوک {{ $channel['name'] }}" readonly dir="ltr" class="dadban-input" onclick="this.select()" value="{{ $channel['webhook'] }}">
                 </div>
             @endforeach
             <div class="dadban-card"><strong>WordPress / WooCommerce</strong>

@@ -10,13 +10,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class LegalSetting extends Model
 {
-    protected $fillable = ['stream', 'embedding_provider', 'embedding_model', 'provider', 'model', 'dadras', 'name', 'color', 'welcome', 'origins', 'instructions', 'enabled', 'organization_id', 'chat_service_id', 'embedding_service_id', 'show_sources'];
+    protected $fillable = ['temperature', 'stream', 'embedding_provider', 'embedding_model', 'provider', 'model', 'dadras', 'name', 'color', 'welcome', 'origins', 'instructions', 'enabled', 'organization_id', 'chat_service_id', 'embedding_service_id', 'show_sources'];
 
-    protected $attributes = ['show_sources' => true, 'dadras' => true, 'provider' => 'avalai', 'name' => 'دادبان', 'color' => '#18564c'];
+    protected $attributes = ['show_sources' => true, 'dadras' => false, 'welcome' => '', 'provider' => 'avalai', 'name' => 'دادبان', 'color' => '#18564c'];
 
     public function getWelcomeAttribute(?string $value): string
     {
-        return $value ?: __('ui.bot.welcome_default');
+        return $value ?: str_replace(__('ui.brand'), $this->name, __('ui.bot.welcome_default'));
     }
 
     protected static function booted(): void
@@ -33,11 +33,24 @@ class LegalSetting extends Model
         return $this->hasMany(LegalSource::class, 'bot_id');
     }
 
-    public function chatService(): BelongsTo { return $this->belongsTo(AiService::class, 'chat_service_id'); }
-    public function embeddingService(): BelongsTo { return $this->belongsTo(AiService::class, 'embedding_service_id'); }
+    public function chatService(): BelongsTo
+    {
+        return $this->belongsTo(AiService::class, 'chat_service_id');
+    }
+
+    public function embeddingService(): BelongsTo
+    {
+        return $this->belongsTo(AiService::class, 'embedding_service_id');
+    }
+
     public function organization(): BelongsTo
     {
         return $this->belongsTo(Organization::class);
+    }
+
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        return $query->where('organization_id', $user->ensureOrganization()->id);
     }
 
     public function scopeForOrganization(Builder $query, Organization|int $organization): Builder
@@ -47,6 +60,11 @@ class LegalSetting extends Model
 
     public static function current(): self
     {
+        if ($slug = config('app.demo_workspace')) {
+            return static::whereHas('organization', fn ($org) => $org->where('slug', $slug))
+                ->orderByDesc('enabled')->orderBy('id')->firstOrFail();
+        }
+
         return self::find(1) ?? new self;
     }
 }

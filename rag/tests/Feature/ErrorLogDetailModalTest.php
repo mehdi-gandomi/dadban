@@ -3,6 +3,7 @@
 use App\Filament\Pages\ErrorLogManagement;
 use App\Models\ErrorLog;
 use App\Models\LegalSetting;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 
@@ -16,7 +17,7 @@ test('error detail opens in a modal with metadata and closes', function () {
         'detail' => 'ConnectionException: cURL error 28 Operation timed out for https://api.avalai.ir/v1/embeddings',
     ]);
 
-    Livewire::test(ErrorLogManagement::class)
+    Livewire::actingAs(User::factory()->create(['legal_admin' => true]))->test(ErrorLogManagement::class)
         ->assertDontSee('dadban-modal-backdrop', false)
         ->call('openDetail', $log->id)
         ->assertSet('selectedLogId', $log->id)

@@ -1,19 +1,40 @@
 <?php
+
 namespace App\Filament\Pages;
+
 use App\Models\ErrorLog;
 use BackedEnum;
 use Carbon\CarbonInterface;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
-class ErrorLogManagement extends Page {
+
+class ErrorLogManagement extends Page
+{
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->managesInstallation() ?? false;
+    }
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedExclamationTriangle;
+
     protected static ?int $navigationSort = 6;
 
-    public static function getNavigationLabel(): string { return __('ui.nav.error_log'); }
-    public function getTitle(): string { return __('ui.nav.error_log_title'); }
+    public static function getNavigationLabel(): string
+    {
+        return __('ui.nav.error_log');
+    }
+
+    public function getTitle(): string
+    {
+        return __('ui.nav.error_log_title');
+    }
+
     protected string $view = 'filament.pages.error-log-management';
+
     public string $search = '';
+
     public string $area = '';
+
     public ?int $selectedLogId = null;
 
     public static function areas(): array
@@ -33,15 +54,25 @@ class ErrorLogManagement extends Page {
         ];
     }
 
-    public function getLogs() {
+    public function getLogs()
+    {
         return ErrorLog::with('bot')->when($this->area, fn ($q) => $q->where('area', $this->area))
             ->when($this->search, fn ($q) => $q->where(fn ($w) => $w->where('message', 'like', "%{$this->search}%")->orWhere('detail', 'like', "%{$this->search}%")))
             ->latest()->limit(200)->get();
     }
 
-    public function openDetail(int $id): void { $this->selectedLogId = $id; }
-    public function closeDetail(): void { $this->selectedLogId = null; }
-    public function getSelectedLog(): ?ErrorLog {
+    public function openDetail(int $id): void
+    {
+        $this->selectedLogId = $id;
+    }
+
+    public function closeDetail(): void
+    {
+        $this->selectedLogId = null;
+    }
+
+    public function getSelectedLog(): ?ErrorLog
+    {
         return $this->selectedLogId ? ErrorLog::with('bot')->find($this->selectedLogId) : null;
     }
 
@@ -90,5 +121,8 @@ class ErrorLogManagement extends Page {
         return [$jy, 7 + intdiv($days, 30), 1 + ($days % 30)];
     }
 
-    public static function getNavigationGroup(): ?string { return __('ui.muchat.group_system'); }
+    public static function getNavigationGroup(): ?string
+    {
+        return __('ui.muchat.group_system');
+    }
 }

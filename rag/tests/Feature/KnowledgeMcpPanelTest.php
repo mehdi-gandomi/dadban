@@ -1,12 +1,18 @@
 <?php
 
 use App\Filament\Pages\KnowledgeManagement;
+use App\Jobs\IndexSource;
 use App\Models\LegalSetting;
 use App\Models\LegalSource;
 use App\Models\McpServer;
+use App\Models\Organization;
+use App\Models\User;
+use App\Services\LegalAnswer;
 use App\Services\McpClient;
+use App\Services\VectorSearch;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
@@ -16,7 +22,7 @@ uses(RefreshDatabase::class);
 test('knowledge page uploads multiple files and creates sources', function () {
     Queue::fake();
     $bot = LegalSetting::create(['name' => 'ربات تست', 'embedding_model' => 'bge-m3', 'organization_id' => null]);
-    Livewire::test(KnowledgeManagement::class)
+    Livewire::actingAs(auth()->user() ?? User::factory()->create(['legal_admin' => true]))->test(KnowledgeManagement::class)
         ->set('botId', $bot->id)
         ->set('files', [
             UploadedFile::fake()->createWithContent('a.txt', 'متن سند اول درباره قرارداد'),
@@ -62,7 +68,7 @@ test('persian mcp servers are seeded and key status is env based', function () {
 test('knowledge page adds a text source in text mode', function () {
     Queue::fake();
     $bot = LegalSetting::create(['name' => 'ربات متن', 'embedding_model' => 'bge-m3']);
-    Livewire::test(KnowledgeManagement::class)
+    Livewire::actingAs(auth()->user() ?? User::factory()->create(['legal_admin' => true]))->test(KnowledgeManagement::class)
         ->set('botId', $bot->id)->call('setMode', 'text')
         ->set('textTitle', 'ماده نمونه')->set('textBody', 'متن کامل ماده نمونه برای آموزش ربات')
         ->call('addText')->assertHasNoErrors();
@@ -76,7 +82,7 @@ test('knowledge page scrapes a link, extracts title and main text, and resyncs',
         .str_repeat('شرایط فسخ قرارداد در این صفحه توضیح داده شده است. ', 10).'</p></main><footer>پانویس</footer></body></html>';
     Http::fake(['https://example.test/law' => Http::response($html, 200, ['Content-Type' => 'text/html'])]);
     $bot = LegalSetting::create(['name' => 'ربات پیوند', 'embedding_model' => 'bge-m3']);
-    Livewire::test(KnowledgeManagement::class)
+    Livewire::actingAs(auth()->user() ?? User::factory()->create(['legal_admin' => true]))->test(KnowledgeManagement::class)
         ->set('botId', $bot->id)->call('setMode', 'link')
         ->set('linkUrl', 'https://example.test/law')
         ->call('addLink')->assertHasNoErrors();
@@ -87,7 +93,7 @@ test('knowledge page scrapes a link, extracts title and main text, and resyncs',
         ->and($source->body)->not->toContain('پانویس')
         ->and($source->synced_at)->not->toBeNull();
     // افزودن دوباره همان پیوند منبع تکراری نمی‌سازد و همگام‌سازی کار می‌کند
-    Livewire::test(KnowledgeManagement::class)
+    Livewire::actingAs(auth()->user() ?? User::factory()->create(['legal_admin' => true]))->test(KnowledgeManagement::class)
         ->set('botId', $bot->id)->call('syncSource', $source->id)->assertHasNoErrors();
     expect(LegalSource::where('bot_id', $bot->id)->count())->toBe(1);
 });
@@ -96,7 +102,7 @@ test('knowledge page rejects non-https link with clear error and no source', fun
     Queue::fake();
     Http::preventStrayRequests();
     $bot = LegalSetting::create(['name' => 'ربات خطا', 'embedding_model' => 'bge-m3']);
-    Livewire::test(KnowledgeManagement::class)
+    Livewire::actingAs(auth()->user() ?? User::factory()->create(['legal_admin' => true]))->test(KnowledgeManagement::class)
         ->set('botId', $bot->id)->call('setMode', 'link')
         ->set('linkUrl', 'http://example.test/law')
         ->call('addLink')->assertHasErrors('linkUrl');
@@ -106,27 +112,27 @@ test('knowledge page rejects non-https link with clear error and no source', fun
 test('adding a new source indexes only itself and keeps previous chunks', function () {
     $bot = LegalSetting::create(['name' => 'ربات افزایشی', 'embedding_model' => 'bge-m3']);
     $old = LegalSource::create(['bot_id' => $bot->id, 'title' => 'قدیمی', 'url' => '', 'body' => 'متن قدیمی', 'active' => true, 'index_state' => 'ready']);
-    \Illuminate\Support\Facades\DB::table('knowledge_chunks')->insert([
+    DB::table('knowledge_chunks')->insert([
         'source_id' => $old->id, 'profile' => 'p', 'excerpt' => 'متن قدیمی', 'embedding' => json_encode([0.1, 0.2]),
     ]);
     Queue::fake();
-    Livewire::test(KnowledgeManagement::class)
+    Livewire::actingAs(auth()->user() ?? User::factory()->create(['legal_admin' => true]))->test(KnowledgeManagement::class)
         ->set('botId', $bot->id)->call('setMode', 'text')
         ->set('textTitle', 'جدید')->set('textBody', 'متن منبع جدید برای آموزش ربات')
         ->call('addText')->assertHasNoErrors();
     $new = LegalSource::where('bot_id', $bot->id)->where('title', 'جدید')->sole();
     expect($new->index_state)->toBe('pending')
         ->and($old->fresh()->index_state)->toBe('ready')
-        ->and(\Illuminate\Support\Facades\DB::table('knowledge_chunks')->where('source_id', $old->id)->count())->toBe(1);
-    Queue::assertPushed(\App\Jobs\IndexSource::class, 1);
-    Queue::assertPushed(\App\Jobs\IndexSource::class, fn ($job) => $job->id === $new->id);
+        ->and(DB::table('knowledge_chunks')->where('source_id', $old->id)->count())->toBe(1);
+    Queue::assertPushed(IndexSource::class, 1);
+    Queue::assertPushed(IndexSource::class, fn ($job) => $job->id === $new->id);
 });
 
 test('knowledge page bot test answers from sources with refs', function () {
     $bot = LegalSetting::create(['name' => 'ربات تست پاسخ']);
     LegalSource::create(['bot_id' => $bot->id, 'title' => 'فسخ قرارداد', 'url' => '', 'active' => true,
         'body' => 'شرایط فسخ قرارداد شامل خیار شرط و تخلف از شرط است و باید در مهلت مقرر اعمال شود.']);
-    Livewire::test(KnowledgeManagement::class)
+    Livewire::actingAs(auth()->user() ?? User::factory()->create(['legal_admin' => true]))->test(KnowledgeManagement::class)
         ->set('botId', $bot->id)->set('testQuestion', 'شرایط فسخ قرارداد چیست؟')
         ->call('askBot')->assertHasNoErrors()
         ->assertSet('testResult.refs.0.title', 'فسخ قرارداد');
@@ -136,7 +142,7 @@ test('greeting and about questions answer without source retrieval', function ()
     $bot = LegalSetting::create(['name' => 'دادبان']);
     LegalSource::create(['bot_id' => $bot->id, 'title' => 'فسخ', 'url' => '', 'active' => true,
         'body' => 'سلام و چه کاری می‌کنی در این متن آمده تا اگر جستجو شود پیدا شود.']);
-    $answer = app(\App\Services\LegalAnswer::class);
+    $answer = app(LegalAnswer::class);
     foreach (['سلام', 'چه کاری می‌کنی؟'] as $q) {
         $result = $answer->answer($q, true, $bot);
         expect($result['refs'])->toBe([])
@@ -153,14 +159,15 @@ test('welcome message is per-bot configurable with dadban default', function () 
     expect($bot->fresh()->welcome)->toBe('سلام، من پاسخگوی فروشگاه هستم.');
 });
 
-
 test('knowledge answer is chatty with clean citation and streams words', function () {
     $bot = LegalSetting::create(['name' => 'دادبان']);
     LegalSource::create(['bot_id' => $bot->id, 'title' => 'قانون فسخ', 'url' => 'https://example.test/law', 'active' => true,
         'body' => 'شرایط فسخ قرارداد شامل خیار شرط است و باید در مهلت مقرر اعمال شود.']);
     $deltas = [];
-    $result = app(\App\Services\LegalAnswer::class)->answer('شرایط فسخ قرارداد چیست؟', false, $bot,
-        function ($delta) use (&$deltas) { $deltas[] = $delta; });
+    $result = app(LegalAnswer::class)->answer('شرایط فسخ قرارداد چیست؟', false, $bot,
+        function ($delta) use (&$deltas) {
+            $deltas[] = $delta;
+        });
     expect($result['body'])->toContain('بر اساس منبع «قانون فسخ» [1]')
         ->and($result['body'])->not->toContain('نزدیک‌ترین نتیجهٔ جست‌وجو')
         ->and($result['refs'][0]['title'])->toBe('قانون فسخ')
@@ -170,17 +177,16 @@ test('knowledge answer is chatty with clean citation and streams words', functio
         ->and(count($deltas))->toBeGreaterThan(3);
 });
 
-
 test('embedding connection failure stores clear persian error with technical details', function () {
     Http::fake(['*' => Http::response(['error' => ['message' => 'model not found']], 404)]);
-    $org = \App\Models\Organization::create(['name' => 'سازمان خطا', 'slug' => 'error-org']);
+    $org = Organization::create(['name' => 'سازمان خطا', 'slug' => 'error-org']);
     $bot = LegalSetting::create(['name' => 'ربات خطا', 'organization_id' => $org->id,
         'embedding_provider' => 'avalai', 'embedding_model' => 'missing-model']);
     $source = LegalSource::create(['bot_id' => $bot->id, 'title' => 'سند', 'url' => '', 'active' => true,
         'body' => 'متن سند برای embedding']);
-    \App\Jobs\IndexSource::schedule($source);
+    IndexSource::schedule($source);
     $source->refresh();
-    (new \App\Jobs\IndexSource($source->id, $source->revision))->handle(app(\App\Services\VectorSearch::class));
+    (new IndexSource($source->id, $source->revision))->handle(app(VectorSearch::class));
     $source->refresh();
     expect($source->index_state)->toBe('failed')
         ->and($source->index_error)->toContain('avalai')

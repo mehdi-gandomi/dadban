@@ -1,0 +1,66 @@
+services:
+  fullweb:
+    image: dadban:latest
+    entrypoint: ["php", "-d", "upload_max_filesize=12M", "-d", "post_max_size=16M", "-S", "0.0.0.0:8077", "-t", "public", "docker/demo/https.php"]
+    env_file: ./rag/.env
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_LOCALE: fa
+      APP_TIMEZONE: Asia/Tehran
+      DADBAN_DEMO_WORKSPACE: ${FULL_SLUG:?missing full workspace}
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_DATABASE: ${DB_DATABASE:-dadban}
+      DB_USERNAME: ${DB_USERNAME:-dadban}
+      DB_PASSWORD: ${DB_PASSWORD:-dadban-local-only}
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      SESSION_DRIVER: redis
+      SESSION_COOKIE: dadban_full
+      SESSION_SECURE_COOKIE: "true"
+      REDIS_HOST: redis
+      REDIS_PASSWORD: "null"
+      BROADCAST_CONNECTION: reverb
+      REVERB_HOST: reverb
+      REVERB_PORT: "8087"
+      REVERB_SCHEME: http
+      TINYASR_URL: http://tinyasr:9093/transcribe
+      STT_PROVIDER: tinyasr
+    volumes:
+      - ./rag:/var/www/html:ro
+      - vendor:/var/www/html/vendor:ro
+      - storage:/var/www/html/storage
+    tmpfs: [/var/www/html/bootstrap/cache]
+    networks: [default, main]
+    healthcheck:
+      test: ["CMD","php","-r","exit(@file_get_contents('http://127.0.0.1:8077/up')===false?1:0);"]
+      interval: 15s
+      timeout: 6s
+      start_period: 10s
+  fullgate:
+    image: nginx:1.31.9-alpine
+    depends_on: [fullweb]
+    environment:
+      FULL_PASS: ${FULL_PASS:?missing full access link}
+      NGINX_ENVSUBST_FILTER: "^FULL_"
+    volumes:
+      - ./rag/docker/demo/full.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./rag/docker/demo/invite.html:/usr/share/nginx/html/invite.html:ro
+    networks: [default, main]
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    depends_on: [fullgate]
+    command: ["tunnel","--no-autoupdate","--protocol","http2","--url","http://fullgate:80"]
+networks:
+  main:
+    external: true
+    name: rag-ai_default
+volumes:
+  vendor:
+    external: true
+    name: rag-ai_dadban-vendor
+  storage:
+    external: true
+    name: rag-ai_dadban-storage

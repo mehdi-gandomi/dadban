@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\LegalSetting;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -9,20 +10,37 @@ use Illuminate\Support\Facades\DB;
 
 class UsageReport extends Page
 {
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->hasWorkspaceRole('owner', 'supervisor') ?? false;
+    }
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBar;
 
     protected static bool $shouldRegisterNavigation = false;
 
     protected static ?int $navigationSort = 5;
 
+    public static function getNavigationLabel(): string
+    {
+        return __('ui.nav.usage');
+    }
 
-    public static function getNavigationLabel(): string { return __('ui.nav.usage'); }
-    public function getTitle(): string { return __('ui.nav.usage_title'); }
+    public function getTitle(): string
+    {
+        return __('ui.nav.usage_title');
+    }
+
     protected string $view = 'filament.pages.usage-report';
 
     public int $days = 30;
+
     public ?int $botId = null;
-    public function mount(): void { $this->botId = request()->integer('bot') ?: null; }
+
+    public function mount(): void
+    {
+        $this->botId = request()->integer('bot') ?: null;
+    }
 
     public function setDays(int $days): void
     {
@@ -31,8 +49,8 @@ class UsageReport extends Page
 
     private function base()
     {
-        return DB::table('usage_events')->when($this->botId, fn ($q) => $q->where('usage_events.bot_id', $this->botId))
-            ->where('created_at', '>=', $this->days === 1 ? now()->startOfDay() : now()->subDays($this->days));
+        return DB::table('usage_events')->whereIn('usage_events.bot_id', LegalSetting::visibleTo(auth()->user())->select('id'))->when($this->botId, fn ($q) => $q->where('usage_events.bot_id', $this->botId))
+            ->where('usage_events.created_at', '>=', $this->days === 1 ? now()->startOfDay() : now()->subDays($this->days));
     }
 
     public function getTotals(): array
@@ -54,7 +72,7 @@ class UsageReport extends Page
     public function getDaily()
     {
         return $this->base()
-            ->selectRaw("date(created_at) as day, count(*) as calls, coalesce(sum(input_tokens+output_tokens+embedding_tokens),0) as tokens, coalesce(sum(cost),0) as cost")
+            ->selectRaw('date(created_at) as day, count(*) as calls, coalesce(sum(input_tokens+output_tokens+embedding_tokens),0) as tokens, coalesce(sum(cost),0) as cost')
             ->groupBy('day')->orderBy('day')->get();
     }
 
@@ -73,5 +91,8 @@ class UsageReport extends Page
         return (bool) array_filter((array) $price);
     }
 
-    public static function getNavigationGroup(): ?string { return __('ui.muchat.group_reports'); }
+    public static function getNavigationGroup(): ?string
+    {
+        return __('ui.muchat.group_reports');
+    }
 }

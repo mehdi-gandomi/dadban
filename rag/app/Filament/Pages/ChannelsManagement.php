@@ -6,12 +6,18 @@ use App\Models\LegalSetting;
 use App\Services\ChannelGateway;
 use App\Services\WordPressSync;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 
 class ChannelsManagement extends Page
 {
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->hasWorkspaceRole('owner') ?? false;
+    }
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedShare;
 
     protected static ?int $navigationSort = 4;
@@ -24,7 +30,7 @@ class ChannelsManagement extends Page
 
     public function mount(): void
     {
-        $this->botId = LegalSetting::orderBy('id')->value('id');
+        $this->botId = LegalSetting::visibleTo(auth()->user())->orderBy('id')->value('id');
     }
 
     public static function getNavigationLabel(): string
@@ -44,22 +50,34 @@ class ChannelsManagement extends Page
 
     protected function getHeaderActions(): array
     {
-        return [\Filament\Actions\Action::make('embed')->label(__('ui.nav.embed'))->icon(Heroicon::OutlinedCodeBracket)->color('info')->url(url('/admin/embed-management'))];
+        return [Action::make('embed')->label(__('ui.nav.embed'))->icon(Heroicon::OutlinedCodeBracket)->color('info')->url(url('/admin/embed-management'))];
     }
 
     /** @return array<int, array{name: string, connected: bool}> */
     public function channels(): array
     {
-        return collect(ChannelGateway::CHANNELS)->map(fn (string $channel): array => [
-            'name' => $channel,
-            'connected' => (bool) (config('legal.channels.'.$channel.'.token') ?? config('legal.channels.'.$channel.'.key')),
-        ])->all();
+        $bot = LegalSetting::visibleTo(auth()->user())->find($this->botId);
+        if (! $bot) {
+            return [];
+        }
+
+        return collect(ChannelGateway::CHANNELS)->map(function (string $channel) use ($bot) {
+            $settings = app(ChannelGateway::class)->settings($bot, $channel);
+
+            return ['name' => $channel, 'connected' => ! empty($settings['token']) && ! empty($settings['webhook_secret']),
+                'webhook' => url('/api/channels/'.$channel.'/'.$bot->id)];
+        })->all();
+    }
+
+    public function bots()
+    {
+        return LegalSetting::visibleTo(auth()->user())->orderBy('id')->get(['id', 'name']);
     }
 
     public function syncWordPress(): void
     {
         $this->validate(['wordpressUrl' => 'required|url|max:500']);
-        $bot = LegalSetting::findOrFail($this->botId);
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
         app(WordPressSync::class)->sync($bot, $this->wordpressUrl);
         Notification::make()->title(__('ui.muchat.wp_done'))->success()->send();
     }

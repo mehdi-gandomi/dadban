@@ -67,10 +67,12 @@
             <h3>{{ __('ui.knowledge_management.s63') }}</h3>
             <p>{{ __('ui.knowledge_management.s64') }}</p>
             <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+                @if(auth()->user()->managesInstallation())
                 <label>{{ __('ui.knowledge_management.s65') }}
                     <input type="number" min="10" max="300" wire:model="embeddingTimeout" class="dadban-input" style="max-width:160px">
                 </label>
                 <button type="button" class="dadban-btn" wire:click="saveEmbeddingTimeout">{{ __('ui.knowledge_management.s66') }}</button>
+                @endif
                 <button type="button" class="dadban-btn" wire:click="testEmbedding" wire:loading.attr="disabled">{{ __('ui.knowledge_management.s67') }}</button>
                 @if ($this->failedCount() > 0)
                     <button type="button" class="dadban-btn dadban-btn-danger" wire:click="retryFailed">{{ __('ui.knowledge_management.s68') }}{{ $this->failedCount() }})</button>

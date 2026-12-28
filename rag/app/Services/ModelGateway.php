@@ -2,8 +2,9 @@
 
 namespace App\Services;
 
-use App\Models\LegalSetting;
+use App\Models\AiService;
 use App\Models\AppSetting;
+use App\Models\LegalSetting;
 use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -20,7 +21,7 @@ class ModelGateway
         return max(10, min(300, $timeout));
     }
 
-    public function request(string $provider, string $path, array $body, bool $stream = false, ?\App\Models\AiService $service = null)
+    public function request(string $provider, string $path, array $body, bool $stream = false, ?AiService $service = null)
     {
         $config = $service?->config() ?? config("legal.providers.$provider");
         $url = rtrim((string) ($config['url'] ?? ''), '/');
@@ -51,10 +52,12 @@ class ModelGateway
                     throw $e;
                 }
                 $this->pause($backoffMs * $attempt);
+
                 continue;
             }
             if ($attempt < $attempts && ($response->status() === 429 || $response->serverError())) {
                 $this->pause($backoffMs * $attempt);
+
                 continue;
             }
 
@@ -74,6 +77,7 @@ class ModelGateway
                     .' response_body='.$response->body()
                 );
             }
+
             return $response;
         }
     }
@@ -90,7 +94,7 @@ class ModelGateway
         $dify = $bot->provider === 'dify';
         $stream = (bool) $bot->stream;
         $custom = trim((string) $bot->instructions);
-        $system = __('ui.model_gateway.s1').($custom !== '' ? "\n".$custom : '');
+        $system = ($bot->dadras ? __('ui.model_gateway.s1') : __('ui.model_gateway.general')).($custom !== '' ? "\n".$custom : '');
         $messages = [['role' => 'system', 'content' => $system]];
         if ($refs) {
             $messages[] = ['role' => 'system', 'content' => __('ui.model_gateway.s2')];
@@ -98,6 +102,9 @@ class ModelGateway
         }
         $messages[] = ['role' => 'user', 'content' => $question];
         $payload = $dify ? ['query' => $system."\n\n".$question, 'inputs' => (object) ['custom_instruction' => $custom], 'user' => $user, 'response_mode' => $stream ? 'streaming' : 'blocking'] : ['model' => $bot->model ?: config('legal.webui_model'), 'messages' => $messages, 'stream' => $stream] + ($stream ? ['stream_options' => ['include_usage' => true]] : []);
+        if (! $dify && $bot->temperature !== null) {
+            $payload['temperature'] = (float) $bot->temperature;
+        }
         $response = $this->request($bot->provider, $dify ? '/chat-messages' : '/chat/completions', $payload, $stream, $bot->chatService);
         if (! $stream || str_contains($response->header('Content-Type'), 'application/json')) {
             $this->recordUsage($bot, $response->json('usage') ?? $response->json('metadata.usage') ?? [], $user);

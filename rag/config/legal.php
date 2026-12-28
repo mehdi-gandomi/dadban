@@ -5,7 +5,9 @@ return [
     'webui_model' => env('OPENWEBUI_MODEL', 'hoghooghi'),
     // USD per 1K tokens, set from provider pricing; zero = unpriced.
     'prices' => [],
+    'stores' => json_decode((string) env('DADBAN_STORES_JSON', '{}'), true, 512, JSON_THROW_ON_ERROR),
     'woocommerce' => ['key' => env('WOOCOMMERCE_KEY'), 'secret' => env('WOOCOMMERCE_SECRET')],
+    'bot_channels' => json_decode((string) env('DADBAN_CHANNELS_JSON', '{}'), true, 512, JSON_THROW_ON_ERROR),
     'channels' => [
         'telegram' => ['token' => env('TELEGRAM_BOT_TOKEN'), 'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET')],
         'bale' => ['token' => env('BALE_BOT_TOKEN'), 'webhook_secret' => env('BALE_WEBHOOK_SECRET')],

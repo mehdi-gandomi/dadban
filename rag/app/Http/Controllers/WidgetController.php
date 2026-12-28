@@ -4,12 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Jobs\AnswerChat;
 use App\Models\Consultation;
+use App\Models\LegalMessage;
 use App\Models\LegalSetting;
 use App\Services\ChatSocket;
+use App\Services\ErrorRecorder;
+use App\Services\HandoffRules;
 use App\Services\InboxService;
+use App\Services\OnboardingService;
 use App\Services\SpeechToText;
 use App\Services\SpeechToTextException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -41,7 +46,7 @@ class WidgetController extends Controller
     public function history(Request $request, LegalSetting $bot)
     {
         $owner = $this->owner($request, $bot);
-        $threads = Consultation::where('bot_id', $bot->id)->where('owner', $owner)->latest('updated_at')->limit(30)->get(['id', 'title', 'state']);
+        $threads = Consultation::where('bot_id', $bot->id)->where('owner', $owner)->latest('updated_at')->limit(30)->get(['id', 'title', 'state', 'status', 'csat']);
         $chat = $request->query('chat') ? $threads->firstWhere('id', $request->query('chat')) : $threads->first();
 
         return response()->json(['threads' => $threads, 'chat' => $chat, 'messages' => $chat?->messages()->reorder('id', 'desc')->limit(100)->get(['id', 'role', 'body', 'refs'])->reverse()->values() ?? []])->header('Cache-Control', 'no-store');
@@ -50,9 +55,21 @@ class WidgetController extends Controller
     public function send(Request $request, LegalSetting $bot)
     {
         $owner = $this->owner($request, $bot);
-        $data = $request->validate(['chat' => 'nullable|uuid', 'text' => 'required|string|min:2|max:200', 'external' => 'required|boolean', 'human' => 'boolean']);
+        $data = $request->validate(['chat' => 'nullable|uuid', 'text' => 'required|string|min:2|max:200', 'external' => 'required|boolean', 'human' => 'boolean', 'request_id' => 'nullable|uuid']);
 
-        return $this->storeMessage($owner, $bot, $data['text'], $data['chat'] ?? null, (bool) $data['external'], (bool) ($data['human'] ?? false));
+        $requestKey = isset($data['request_id']) ? hash('sha256', $owner.':'.$data['request_id']) : null;
+        $send = function () use ($owner, $bot, $data, $requestKey) {
+            if ($requestKey && ($prior = LegalMessage::where('request_key', $requestKey)->first())) {
+                abort_unless($prior->body === $data['text'] && (empty($data['chat']) || $data['chat'] === $prior->consultation_id), 409);
+                $chat = $prior->consultation;
+
+                return ['id' => $chat->id, 'pending' => $chat->state === 'bot' && $chat->messages()->max('id') === $prior->id ? $prior->id : null];
+            }
+
+            return $this->storeMessage($owner, $bot, $data['text'], $data['chat'] ?? null, (bool) $data['external'], (bool) ($data['human'] ?? false), $requestKey);
+        };
+
+        return $requestKey ? Cache::lock('widget-send:'.$requestKey, 90)->block(3, $send) : $send();
     }
 
     public function voice(Request $request, LegalSetting $bot, SpeechToText $speechToText)
@@ -63,8 +80,12 @@ class WidgetController extends Controller
         try {
             $result = $speechToText->transcribe((string) file_get_contents($data['audio']->getRealPath()), $bot);
         } catch (SpeechToTextException $exception) {
-            app(\App\Services\ErrorRecorder::class)->record('widget', $exception);
-            return response()->json(['message' => __('ui.widget_controller.s1')], $exception->status);
+            if ($exception->status === 422) {
+                return response()->json(['message' => $exception->getMessage()], 422);
+            }
+            app(ErrorRecorder::class)->record('widget', $exception);
+
+            return response()->json(['message' => __('ui.speech_to_text.s4')], $exception->status);
         }
 
         // Voice transcripts may be longer than typed messages (body is text);
@@ -80,14 +101,29 @@ class WidgetController extends Controller
      *
      * @return array{id: string, pending: int|null}
      */
-    private function storeMessage(string $owner, LegalSetting $bot, string $q, ?string $chatId, bool $external, bool $humanRequested): array
+    private function storeMessage(string $owner, LegalSetting $bot, string $q, ?string $chatId, bool $external, bool $humanRequested, ?string $requestKey = null): array
     {
-        $human = $humanRequested || preg_match('/^(?:پشتیبان|اپراتور|انسان)(?: انسانی)?(?: می[‌ ]?خوا[هم]+| میخوام| لطفا)?[.!؟]?$/u', $q);
-        [$chat,$last] = DB::transaction(function () use ($owner, $bot, $chatId, $human, $q) {
+        $human = $humanRequested || app(HandoffRules::class)->wantsOperator($q);
+        [$chat,$last] = DB::transaction(function () use ($owner, $bot, $chatId, &$human, $q, $requestKey) {
+            if (! $chatId && ! $human && $bot->organization_id) {
+                $org = $bot->organization()->lockForUpdate()->firstOrFail();
+                $human = app(OnboardingService::class)->quotaExceeded($org);
+            }
             $c = empty($chatId) ? Consultation::create(['owner' => $owner, 'bot_id' => $bot->id, 'title' => Str::limit($q, 45), 'state' => 'bot']) : Consultation::where('owner', $owner)->where('bot_id', $bot->id)->lockForUpdate()->findOrFail($chatId);
-            $message = $c->messages()->create(['role' => 'user', 'body' => $q]);
+            if ($c->status === 'resolved' && in_array($c->state, ['human', 'waiting'], true)) {
+                $c->fill(['state' => 'waiting', 'operator_id' => null, 'assigned_at' => null,
+                    'first_response_at' => null, 'sla_due_at' => now()->addMinutes(15)]);
+                $human = true;
+            }
+            if ($c->status !== 'open') {
+                $c->fill(['status' => 'open', 'resolved_at' => null, 'csat' => null]);
+            }
+            $message = $c->messages()->make(['role' => 'user', 'body' => $q]);
+            $message->request_key = $requestKey;
+            $message->save();
             if ($human && $c->state === 'bot') {
                 $c->state = 'waiting';
+                $c->first_response_at = null;
                 $c->handoff_reason = __('ui.widget_controller.s2');
                 $c->sla_due_at = now()->addMinutes(15);
                 $c->messages()->create(['role' => 'system', 'body' => __('ui.widget_controller.s3')]);
@@ -96,7 +132,7 @@ class WidgetController extends Controller
 
             return [$c, $message->id];
         });
-        if ($human) {
+        if ($human && $chat->state === 'waiting' && ! $chat->operator_id) {
             app(InboxService::class)->handoffSummary($chat, __('ui.widget_controller.s2'));
             app(InboxService::class)->autoAssign($chat->fresh());
             $chat->refresh();
@@ -113,7 +149,7 @@ class WidgetController extends Controller
     {
         $owner = $this->owner($request, $bot);
         $data = $request->validate(['message' => 'required|integer', 'helpful' => 'required|boolean', 'note' => 'nullable|string|max:500']);
-        $message = \App\Models\LegalMessage::whereKey($data['message'])
+        $message = LegalMessage::whereKey($data['message'])
             ->whereHas('consultation', fn ($q) => $q->where('bot_id', $bot->id)->where('owner', $owner))
             ->firstOrFail();
         DB::table('answer_feedback')->insert([
@@ -128,8 +164,14 @@ class WidgetController extends Controller
     {
         $owner = $this->owner($request, $bot);
         $data = $request->validate(['chat' => 'required|uuid', 'score' => 'required|integer|min:1|max:5']);
-        $chat = Consultation::where('owner', $owner)->where('bot_id', $bot->id)->findOrFail($data['chat']);
-        $chat->update(['csat' => $data['score'], 'status' => 'resolved', 'resolved_at' => now()]);
+        $chat = DB::transaction(function () use ($owner, $bot, $data) {
+            $chat = Consultation::where('owner', $owner)->where('bot_id', $bot->id)->lockForUpdate()->findOrFail($data['chat']);
+            abort_unless($chat->status === 'resolved', 409);
+            $chat->update(['csat' => $data['score']]);
+
+            return $chat;
+        });
+        ChatSocket::publish($chat, (int) $chat->messages()->max('id'));
 
         return response()->json(['ok' => true]);
     }

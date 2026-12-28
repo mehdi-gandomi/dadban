@@ -10,6 +10,11 @@ use Filament\Support\Icons\Heroicon;
 
 class BotWizard extends Page
 {
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->hasWorkspaceRole('owner') ?? false;
+    }
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSparkles;
 
     protected static bool $shouldRegisterNavigation = false;

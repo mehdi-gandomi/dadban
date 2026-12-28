@@ -3,12 +3,12 @@
 namespace App\Filament\Pages;
 
 use App\Jobs\IndexSource;
+use App\Models\AppSetting;
 use App\Models\LegalSetting;
 use App\Models\LegalSource;
 use App\Services\DocumentExtractor;
 use App\Services\ErrorRecorder;
 use App\Services\KnowledgeSync;
-use App\Models\AppSetting;
 use App\Services\LegalAnswer;
 use App\Services\LlmAdminService;
 use App\Services\ModelGateway;
@@ -16,25 +16,39 @@ use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 class KnowledgeManagement extends Page
 {
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->hasWorkspaceRole('owner', 'knowledge_admin', 'supervisor') ?? false;
+    }
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBookOpen;
 
     use WithFileUploads;
 
     protected static ?int $navigationSort = 1;
 
+    public static function getNavigationLabel(): string
+    {
+        return __('ui.nav.knowledge');
+    }
 
-    public static function getNavigationLabel(): string { return __('ui.nav.knowledge'); }
-    public function getTitle(): string { return __('ui.nav.knowledge_title'); }
+    public function getTitle(): string
+    {
+        return __('ui.nav.knowledge_title');
+    }
+
     protected string $view = 'filament.pages.knowledge-management';
 
     public ?int $botId = null;
 
-    /** @var array<int, \Livewire\Features\SupportFileUploads\TemporaryUploadedFile> */
+    /** @var array<int, TemporaryUploadedFile> */
     public array $files = [];
 
     public ?int $chunksSourceId = null;
@@ -60,13 +74,24 @@ class KnowledgeManagement extends Page
     public function mount(): void
     {
         $requested = (int) request('bot');
-        $this->botId = LegalSetting::whereKey($requested)->value('id') ?? LegalSetting::orderBy('id')->value('id');
+        $this->botId = LegalSetting::visibleTo(auth()->user())->whereKey($requested)->value('id') ?? LegalSetting::visibleTo(auth()->user())->orderBy('id')->value('id');
         $this->embeddingTimeout = ModelGateway::embeddingTimeout();
     }
 
     public function getBots()
     {
-        return LegalSetting::orderBy('id')->get(['id', 'name', 'embedding_provider', 'embedding_model']);
+        return LegalSetting::visibleTo(auth()->user())->orderBy('id')->get(['id', 'name', 'embedding_provider', 'embedding_model']);
+    }
+
+    private function sources(): Builder
+    {
+        return LegalSource::where('bot_id', $this->botId)
+            ->whereIn('bot_id', LegalSetting::visibleTo(auth()->user())->select('id'));
+    }
+
+    public function updatedBotId(): void
+    {
+        $this->reset(['chunksSourceId', 'testResult', 'embeddingTest', 'files', 'textTitle', 'textBody', 'linkUrl']);
     }
 
     public function getSources()
@@ -74,9 +99,9 @@ class KnowledgeManagement extends Page
         if (! $this->botId) {
             return collect();
         }
-        $counts = DB::table('knowledge_chunks')->selectRaw('source_id, count(*) as c')->groupBy('source_id')->pluck('c', 'source_id');
+        $counts = DB::table('knowledge_chunks')->whereIn('source_id', $this->sources()->select('id'))->selectRaw('source_id, count(*) as c')->groupBy('source_id')->pluck('c', 'source_id');
 
-        return LegalSource::where('bot_id', $this->botId)->latest('updated_at')->get()
+        return $this->sources()->latest('updated_at')->get()
             ->each(function ($source) use ($counts) {
                 $source->chunk_count = (int) ($counts[$source->id] ?? 0);
                 $source->total_chunks = $source->totalChunkEstimate($source->chunk_count);
@@ -86,7 +111,7 @@ class KnowledgeManagement extends Page
 
     public function getChunks(): array
     {
-        if (! $this->chunksSourceId) {
+        if (! $this->chunksSourceId || ! $this->sources()->whereKey($this->chunksSourceId)->exists()) {
             return [];
         }
 
@@ -96,6 +121,7 @@ class KnowledgeManagement extends Page
 
     public function upload(): void
     {
+        LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
         $this->validate([
             'botId' => 'required|exists:legal_settings,id',
             'files' => 'required|array|min:1|max:20',
@@ -134,6 +160,7 @@ class KnowledgeManagement extends Page
 
     public function addText(): void
     {
+        LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
         $this->validate([
             'botId' => 'required|exists:legal_settings,id',
             'textTitle' => 'required|string|max:200',
@@ -151,6 +178,7 @@ class KnowledgeManagement extends Page
 
     public function addLink(): void
     {
+        LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
         $this->validate([
             'botId' => 'required|exists:legal_settings,id',
             'linkUrl' => 'required|url:https|max:2000',
@@ -176,7 +204,7 @@ class KnowledgeManagement extends Page
 
     public function syncSource(int $id): void
     {
-        $source = LegalSource::where('bot_id', $this->botId)->findOrFail($id);
+        $source = $this->sources()->findOrFail($id);
         if (! $source->url) {
             Notification::make()->title(__('ui.knowledge_management.s12'))->warning()->send();
 
@@ -195,25 +223,25 @@ class KnowledgeManagement extends Page
     {
         $this->validate(['botId' => 'required|exists:legal_settings,id', 'testQuestion' => 'required|string|max:500'],
             [], ['botId' => __('ui.knowledge_management.s1'), 'testQuestion' => __('ui.knowledge_management.s16')]);
-        $bot = LegalSetting::findOrFail($this->botId);
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
         $this->testResult = app(LegalAnswer::class)->answer($this->testQuestion, true, $bot, null, 'panel-test');
     }
 
     public function reindex(int $id): void
     {
-        $source = LegalSource::where('bot_id', $this->botId)->findOrFail($id);
+        $source = $this->sources()->findOrFail($id);
         IndexSource::schedule($source);
         Notification::make()->title(__('ui.knowledge_management.s17').$source->title.__('ui.knowledge_management.s18'))->success()->send();
     }
 
     public function failedCount(): int
     {
-        return $this->botId ? LegalSource::where('bot_id', $this->botId)->where('index_state', 'failed')->count() : 0;
+        return $this->botId ? $this->sources()->where('index_state', 'failed')->count() : 0;
     }
 
     public function retryFailed(): void
     {
-        $sources = LegalSource::where('bot_id', $this->botId)->where('index_state', 'failed')->get();
+        $sources = $this->sources()->where('index_state', 'failed')->get();
         foreach ($sources as $source) {
             IndexSource::schedule($source);
         }
@@ -224,6 +252,7 @@ class KnowledgeManagement extends Page
 
     public function saveEmbeddingTimeout(): void
     {
+        abort_unless(auth()->user()->managesInstallation(), 403);
         $this->validate(['embeddingTimeout' => 'required|integer|min:10|max:300'], [], ['embeddingTimeout' => __('ui.knowledge_management.s22')]);
         AppSetting::put('embedding_timeout_seconds', (string) $this->embeddingTimeout);
         Notification::make()->title(__('ui.knowledge_management.s23').$this->embeddingTimeout.__('ui.knowledge_management.s24'))->success()->send();
@@ -231,7 +260,7 @@ class KnowledgeManagement extends Page
 
     public function testEmbedding(): void
     {
-        $bot = LegalSetting::with('embeddingService')->findOrFail($this->botId);
+        $bot = LegalSetting::visibleTo(auth()->user())->with('embeddingService')->findOrFail($this->botId);
         if (! $bot->embedding_model) {
             $this->embeddingTest = ['ok' => false, 'message' => __('ui.knowledge_management.s25'), 'latency_ms' => 0];
         } else {
@@ -244,14 +273,14 @@ class KnowledgeManagement extends Page
 
     public function toggleActive(int $id): void
     {
-        $source = LegalSource::where('bot_id', $this->botId)->findOrFail($id);
+        $source = $this->sources()->findOrFail($id);
         $source->update(['active' => ! $source->active]);
         IndexSource::schedule($source->fresh());
     }
 
     public function deleteSource(int $id): void
     {
-        LegalSource::where('bot_id', $this->botId)->findOrFail($id)->delete();
+        $this->sources()->findOrFail($id)->delete();
         Notification::make()->title(__('ui.knowledge_management.s27'))->success()->send();
     }
 
@@ -260,5 +289,8 @@ class KnowledgeManagement extends Page
         $this->chunksSourceId = $this->chunksSourceId === $id ? null : $id;
     }
 
-    public static function getNavigationGroup(): ?string { return __('ui.muchat.group_bot'); }
+    public static function getNavigationGroup(): ?string
+    {
+        return __('ui.muchat.group_bot');
+    }
 }

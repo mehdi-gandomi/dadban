@@ -1,9 +1,17 @@
 <?php
 
 use App\Http\Controllers\ChannelController;
+use App\Http\Controllers\StoreSessionController;
 use App\Http\Controllers\VoiceController;
 use App\Http\Controllers\WidgetController;
 use Illuminate\Support\Facades\Route;
+
+Route::prefix('stores/{bot}')->controller(StoreSessionController::class)->group(function () {
+    Route::post('ticket', 'ticket')->middleware('throttle:120,1');
+    Route::post('login', 'login')->middleware('throttle:15,1');
+    Route::post('orders', 'orders')->middleware('throttle:30,1');
+    Route::post('logout', 'logout')->middleware('throttle:30,1');
+});
 
 Route::prefix('widget/{bot}')->controller(WidgetController::class)->group(function () {
     Route::get('/', 'history')->middleware('throttle:150,1');

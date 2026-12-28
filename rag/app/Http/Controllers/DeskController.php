@@ -3,13 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\IndexSource;
-use App\Models\Consultation;
-use App\Models\LegalSetting;
 use App\Models\AuditLog;
-use App\Models\LegalSource;
 use App\Models\CannedReply;
+use App\Models\Consultation;
+use App\Models\LegalMessage;
+use App\Models\LegalSetting;
+use App\Models\LegalSource;
+use App\Services\AnalyticsService;
 use App\Services\ChatSocket;
+use App\Services\DocumentExtractor;
 use App\Services\InboxService;
+use App\Services\LawSearch;
 use App\Services\LlmAdminService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,12 +24,7 @@ class DeskController extends Controller
 {
     private function visibleBots(Request $r)
     {
-        $orgIds = $r->user()->organizations()->pluck('organizations.id');
-        if ($orgIds->isEmpty()) {
-            $orgIds = collect([$r->user()->ensureOrganization()->id]);
-        }
-
-        return LegalSetting::whereIn('organization_id', $orgIds)->orderBy('id');
+        return LegalSetting::visibleTo($r->user())->orderBy('id');
     }
 
     private function authorizeBot(Request $r, LegalSetting $bot): void
@@ -87,7 +86,7 @@ class DeskController extends Controller
         $data = $r->validate(['title' => 'required|string|max:200', 'url' => 'required|url:http,https|max:2000', 'body' => 'nullable|required_without:file|string|max:500000', 'file' => 'nullable|file|mimes:txt,md,csv,pdf,docx,xlsx|max:10240', 'auto_sync' => 'sometimes|boolean']);
         if ($r->hasFile('file')) {
             try {
-                $extracted = app(\App\Services\DocumentExtractor::class)->extract($r->file('file'));
+                $extracted = app(DocumentExtractor::class)->extract($r->file('file'));
             } catch (\Throwable $e) {
                 throw ValidationException::withMessages(['file' => $e->getMessage()]);
             }
@@ -120,12 +119,11 @@ class DeskController extends Controller
         return back()->with('ok', __('ui.desk_controller.s5'));
     }
 
-
     public function playground(Request $r, LegalSetting $bot)
     {
         $this->authorizeBot($r, $bot);
         $data = $r->validate(['q' => 'required|string|max:500']);
-        $refs = app(\App\Services\LawSearch::class)->local($data['q'], $bot->id);
+        $refs = app(LawSearch::class)->local($data['q'], $bot->id);
 
         return response()->json(['refs' => $refs, 'would_answer' => (bool) $refs]);
     }
@@ -149,9 +147,9 @@ class DeskController extends Controller
     {
         $this->authorizeBot($r, $bot);
 
-        return \App\Models\LegalMessage::where('role', 'bot')
+        return LegalMessage::where('role', 'bot')
             ->whereHas('consultation', fn ($q) => $q->where('bot_id', $bot->id))
-            ->where(fn ($q) => $q->whereNull('refs')->orWhere('refs', '[]'))
+            ->where(fn ($q) => $q->whereNull('refs')->orWhereJsonLength('refs', 0))
             ->latest()->limit(50)->get(['id', 'consultation_id', 'body', 'created_at']);
     }
 
@@ -159,7 +157,7 @@ class DeskController extends Controller
     {
         $org = $r->user()->ensureOrganization();
 
-        return response()->json(app(\App\Services\AnalyticsService::class)->report($org->id, $r->integer('days', 7)));
+        return response()->json(app(AnalyticsService::class)->report($org->id, $r->integer('days', 7)));
     }
 
     public function socket(Request $r, LegalSetting $bot)
@@ -168,7 +166,6 @@ class DeskController extends Controller
 
         return ChatSocket::authorize($r, 'private-desk.'.$bot->id);
     }
-
 
     public function triage(Request $r, Consultation $chat)
     {
@@ -185,16 +182,21 @@ class DeskController extends Controller
         if (! empty($data['auto_assign'])) {
             app(InboxService::class)->autoAssign($chat);
         } elseif (array_key_exists('assign_to', $data)) {
+            if ($data['assign_to'] !== null) {
+                abort_unless(DB::table('memberships')->where('organization_id', LegalSetting::findOrFail($chat->bot_id)->organization_id)
+                    ->where('user_id', $data['assign_to'])->exists(), 422);
+            }
             $chat->update(['operator_id' => $data['assign_to'], 'assigned_at' => $data['assign_to'] ? now() : null]);
         }
         $chat->fill(array_intersect_key($data, array_flip(['status', 'priority', 'tags'])));
-        if (($data['status'] ?? null) === 'resolved') {
-            $chat->resolved_at = now();
+        if (isset($data['status'])) {
+            $chat->resolved_at = $data['status'] === 'resolved' ? now() : null;
         }
         $chat->save();
         if (! empty($data['note'])) {
             $chat->notes()->create(['user_id' => $r->user()->id, 'body' => $data['note']]);
         }
+        ChatSocket::publish($chat, (int) $chat->messages()->max('id'));
         AuditLog::record('chat.triage', LegalSetting::find($chat->bot_id)?->organization_id, $chat);
 
         return response()->json(['ok' => true, 'chat' => $chat->only(['id', 'status', 'priority', 'tags', 'operator_id'])]);
@@ -217,6 +219,13 @@ class DeskController extends Controller
 
     public function presence(Request $r)
     {
+        if ($r->boolean('heartbeat')) {
+            $updated = DB::table('operator_presence')->where('user_id', $r->user()->id)
+                ->where('available', true)->where('last_seen_at', '>=', now()->subSeconds(150))
+                ->update(['last_seen_at' => now(), 'updated_at' => now()]);
+
+            return response()->json(['ok' => (bool) $updated]);
+        }
         $data = $r->validate(['available' => 'required|boolean', 'max_open' => 'sometimes|integer|min:1|max:100']);
         DB::table('operator_presence')->updateOrInsert(
             ['user_id' => $r->user()->id],
@@ -242,7 +251,7 @@ class DeskController extends Controller
             $c = Consultation::lockForUpdate()->findOrFail($chat->id);
             abort_if($c->operator_id && $c->operator_id != auth()->id(), 409);
             $resume = isset($data['resume']);
-            $c->update(['state' => $resume ? 'bot' : 'human', 'operator_id' => $resume ? null : auth()->id(), 'first_response_at' => $c->first_response_at ?? now()]);
+            $c->update(['state' => $resume ? 'bot' : 'human', 'operator_id' => $resume ? null : auth()->id(), 'status' => 'open', 'resolved_at' => null, 'first_response_at' => $c->first_response_at ?? ($resume ? null : now())]);
             $message = $c->messages()->create(['role' => $resume ? 'system' : 'human', 'body' => $resume ? __('ui.desk_controller.s7') : $data['text']]);
 
             return [$c, $message->id];
