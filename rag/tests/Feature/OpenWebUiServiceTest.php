@@ -52,3 +52,43 @@ test('other custom service types stay gated by local sources', function () {
     expect($result['body'])->toContain('منبع کافی پیدا نکردم');
     Http::assertNothingSent();
 });
+
+test('host url resolution supports both spellings in both run modes', function () {
+    // Docker: saved localhost/127.0.0.1 becomes host.docker.internal.
+    expect(\App\Services\HostUrl::resolve('http://localhost:3090/api', true))->toBe('http://host.docker.internal:3090/api')
+        ->and(\App\Services\HostUrl::resolve('http://127.0.0.1:11434/v1', true))->toBe('http://host.docker.internal:11434/v1')
+        ->and(\App\Services\HostUrl::resolve('http://host.docker.internal:3090/api', true))->toBe('http://host.docker.internal:3090/api')
+        // Native Windows: host.docker.internal becomes localhost.
+        ->and(\App\Services\HostUrl::resolve('http://host.docker.internal:3090/api', false))->toBe('http://localhost:3090/api')
+        ->and(\App\Services\HostUrl::resolve('http://localhost:3090/api', false))->toBe('http://localhost:3090/api')
+        // Remote and compose service names pass through untouched.
+        ->and(\App\Services\HostUrl::resolve('https://api.avalai.ir/v1', true))->toBe('https://api.avalai.ir/v1')
+        ->and(\App\Services\HostUrl::resolve('http://openwebui:8080/api', true))->toBe('http://openwebui:8080/api')
+        ->and(\App\Services\HostUrl::resolve(null, true))->toBeNull();
+});
+
+test('localhost service url reaches host gateway when running in docker', function () {
+    putenv('DADBAN_IN_DOCKER=1');
+    $_ENV['DADBAN_IN_DOCKER'] = '1';
+    $_SERVER['DADBAN_IN_DOCKER'] = '1';
+    Http::fake(['host.docker.internal:3090/*' => Http::response([
+        'choices' => [['message' => ['content' => 'پاسخ از dadban2']]],
+    ])]);
+    $service = AiService::create([
+        'name' => 'OpenWebUI', 'type' => 'openwebui',
+        'base_url' => 'http://localhost:3090/api',
+        'api_key' => 'panel-secret', 'enabled' => true,
+    ]);
+    $bot = LegalSetting::create([
+        'name' => 'دادبان ۲', 'provider' => 'custom',
+        'chat_service_id' => $service->id, 'model' => 'dadban2',
+        'stream' => false, 'dadras' => false,
+    ]);
+
+    $result = app(LegalAnswer::class)->answer('سؤال تست', true, $bot);
+
+    expect($result['body'])->toContain('پاسخ از dadban2');
+    Http::assertSent(fn ($request) => $request->url() === 'http://host.docker.internal:3090/api/chat/completions');
+    putenv('DADBAN_IN_DOCKER');
+    unset($_ENV['DADBAN_IN_DOCKER'], $_SERVER['DADBAN_IN_DOCKER']);
+});

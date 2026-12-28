@@ -20,6 +20,8 @@ x-dadban: &dadban
   # `artisan serve --no-reload` (see rag/docker/entrypoint.sh).
   environment:
     APP_URL: http://localhost:8077
+    # HostUrl: translate saved localhost service URLs to host.docker.internal
+    DADBAN_IN_DOCKER: "1"
     APP_TIMEZONE: Asia/Tehran
     APP_LOCALE: ${APP_LOCALE:-fa}
     APP_FALLBACK_LOCALE: fa

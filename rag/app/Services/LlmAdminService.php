@@ -53,7 +53,7 @@ class LlmAdminService
             return ['ok' => false, 'message' => __('ui.llm_admin_service.s4'), 'latency_ms' => 0];
         }
         $config = $service?->config() ?? config("legal.providers.$provider", []);
-        $url = rtrim((string) ($config['url'] ?? ''), '/');
+        $url = rtrim((string) HostUrl::resolve($config['url'] ?? ''), '/');
         if (! $url || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama', 'openwebui'], true))) {
             return ['ok' => false, 'message' => __('ui.llm_admin_service.s5'), 'latency_ms' => 0];
         }
@@ -92,7 +92,7 @@ class LlmAdminService
         }
         return Cache::remember($cacheKey, now()->addMinutes(5), function () use ($provider) {
             $config = config("legal.providers.$provider", []);
-            $url = rtrim((string) ($config['url'] ?? ''), '/');
+            $url = rtrim((string) HostUrl::resolve($config['url'] ?? ''), '/');
             if (! $url || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama', 'openwebui'], true))) {
                 return ['ok' => false, 'models' => [], 'message' => __('ui.llm_admin_service.s12'), 'detail' => $url ?: __('ui.llm_admin_service.s13')];
             }

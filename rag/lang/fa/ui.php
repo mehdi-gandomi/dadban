@@ -749,7 +749,7 @@ return [
     'ai_services_ai_service_resource' => [
         's1' => 'نام سرویس',
         's2' => 'نوع',
-        's3' => 'خالی یعنی آدرس پیش‌فرض همین نوع؛ Open WebUI با پروفایل داکر: http://openwebui:8080/api و نسخهٔ ویندوزی (webui/start.cmd): http://host.docker.internal:3090/api',
+        's3' => 'خالی یعنی آدرس پیش‌فرض همین نوع؛ Open WebUI با پروفایل داکر: http://openwebui:8080/api و نسخهٔ ویندوزی (webui/start.cmd): http://localhost:3090/api یا http://host.docker.internal:3090/api — هر دو کار می‌کنند؛ در حالت داکر localhost خودکار به host.docker.internal ترجمه می‌شود و در اجرای مستقیم روی ویندوز برعکس',
         's4' => 'کلید جدید API',
         's5' => 'مقدار فعلی هرگز نمایش داده نمی‌شود؛ خالی یعنی کلید قبلی بماند، پر کردن یعنی جایگزین شود. رمزنگاری‌شده ذخیره می‌شود.',
         's6' => 'فعال',
