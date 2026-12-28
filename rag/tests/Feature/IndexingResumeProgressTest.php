@@ -28,6 +28,7 @@ test('large source saves chunks per batch, progress is real, retry resumes', fun
         'legal.providers.avalai.key' => 'test',
         'legal.embedding.retries' => 0,
         'legal.indexing.batch' => 2,
+        'legal.indexing.concurrency' => 1,
     ]);
     $bot = LegalSetting::create(['name' => 'ربات', 'embedding_provider' => 'avalai', 'embedding_model' => 'text-embedding-3-small']);
     // 4300 chars -> 6 chunks -> 3 batches of 2.
@@ -126,4 +127,31 @@ test('ready notification fires once on transition, not on reload', function () {
         ->assertSet('seenStates.'.$source->id, 'ready')
         ->call('pollSources')
         ->assertSet('seenStates.'.$source->id, 'ready');
+});
+
+test('concurrent batches embed a large source and save every chunk', function () {
+    config([
+        'legal.providers.avalai.key' => 'test',
+        'legal.embedding.retries' => 0,
+        'legal.indexing.batch' => 2,
+        'legal.indexing.concurrency' => 3,
+    ]);
+    $bot = LegalSetting::create(['name' => 'ربات', 'embedding_provider' => 'avalai', 'embedding_model' => 'text-embedding-3-small']);
+    $source = LegalSource::create([
+        'bot_id' => $bot->id, 'title' => 'قانون', 'url' => '',
+        'body' => str_repeat('قانون ', 716).'قانو', 'active' => true, 'index_state' => 'pending',
+    ]);
+    $source->forceFill(['revision' => 'rev-concurrent'])->save();
+    $calls = 0;
+    Http::fake(function ($request) use (&$calls) {
+        $calls++;
+
+        return embeddingOkResponse($request);
+    });
+
+    (new IndexSource($source->id, 'rev-concurrent'))->handle(app(VectorSearch::class));
+
+    expect($source->fresh()->index_state)->toBe('ready')
+        ->and(DB::table('knowledge_chunks')->where('source_id', $source->id)->count())->toBe(6)
+        ->and($calls)->toBe(3);
 });

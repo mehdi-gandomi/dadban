@@ -83,19 +83,25 @@ class IndexSource implements ShouldQueue
                 $pending[] = $part;
             }
             LegalSource::where('revision', $this->revision)->whereKey($this->id)->update(['index_state' => 'embedding']);
-            $batchSize = max(1, (int) config('legal.indexing.batch', 16));
-            foreach (array_chunk($pending, $batchSize) as $batch) {
-                $embeddings = $vectors->embed($bot, array_map(fn ($part) => $source->title."\n".$part, $batch));
+            $batchSize = max(1, (int) config('legal.indexing.batch', 32));
+            $concurrency = max(1, min(8, (int) config('legal.indexing.concurrency', 4)));
+            foreach (array_chunk(array_chunk($pending, $batchSize), $concurrency) as $group) {
+                $embedded = $vectors->embedBatches($bot, array_map(
+                    fn ($batch) => array_map(fn ($part) => $source->title."\n".$part, $batch),
+                    $group
+                ));
                 // Save each batch immediately: progress (ready/total chunks)
-                // moves live and a later timeout loses at most one batch.
+                // moves live and a later timeout loses at most one group.
                 if (! LegalSource::where('revision', $this->revision)->whereKey($this->id)->exists()) {
                     return; // superseded by a newer schedule()
                 }
-                $records = [];
-                foreach ($batch as $n => $part) {
-                    $records[] = ['source_id' => $source->id, 'profile' => $profile, 'excerpt' => $part, 'embedding' => json_encode($embeddings[$n])];
+                foreach ($group as $g => $batch) {
+                    $records = [];
+                    foreach ($batch as $n => $part) {
+                        $records[] = ['source_id' => $source->id, 'profile' => $profile, 'excerpt' => $part, 'embedding' => json_encode($embedded[$g][$n])];
+                    }
+                    DB::table('knowledge_chunks')->insert($records);
                 }
-                DB::table('knowledge_chunks')->insert($records);
             }
             LegalSource::where('revision', $this->revision)->whereKey($this->id)
                 ->update(['index_state' => 'ready', 'index_error' => null]);

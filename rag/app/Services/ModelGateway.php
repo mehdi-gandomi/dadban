@@ -25,7 +25,7 @@ class ModelGateway
     {
         $config = $service?->config() ?? config("legal.providers.$provider");
         $url = rtrim((string) ($config['url'] ?? ''), '/');
-        if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1|host\.docker\.internal|openwebui)(?::\d+)?(?:/|$)~i', $url) || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama', 'openwebui'], true))) {
+        if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1|host\.docker\.internal)(?::\d+)?(?:/|$)~i', $url) || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama', 'openwebui'], true))) {
             throw new RuntimeException('Missing key or secure endpoint');
         }
         $isEmbedding = $path === '/embeddings';
@@ -80,6 +80,48 @@ class ModelGateway
 
             return $response;
         }
+    }
+
+    /**
+     * Bounded-concurrency embedding requests. Embedding speed is bound by
+     * provider latency, not PHP/Python CPU, so parallel batches are the
+     * real lever; callers fall back to sequential embed() on any failure
+     * (429/5xx/400), which keeps retry and batch-splitting behaviour.
+     *
+     * @param  array<int, array>  $bodies  request bodies, one per batch
+     * @return array<int, \Illuminate\Http\Client\Response>
+     */
+    public function embeddingsPool(string $provider, array $bodies, ?AiService $service = null): array
+    {
+        $config = $service?->config() ?? config("legal.providers.$provider");
+        $url = rtrim((string) ($config['url'] ?? ''), '/');
+        if (! preg_match('~^https://|^http://(?:localhost|127\.0\.0\.1|host\.docker\.internal)(?::\d+)?(?:/|$)~i', $url) || (! ($config['key'] ?? null) && ! in_array($provider, ['custom', 'ollama', 'openwebui'], true))) {
+            throw new RuntimeException('Missing key or secure endpoint');
+        }
+        $timeout = self::embeddingTimeout();
+        $connectTimeout = max(2, min($timeout, (int) config('legal.embedding.connect_timeout', 10)));
+        $responses = Http::pool(function ($pool) use ($bodies, $config, $url, $timeout, $connectTimeout) {
+            foreach ($bodies as $i => $body) {
+                $request = $pool->as((string) $i)
+                    ->withOptions(['verify' => config('legal.ca'), 'allow_redirects' => false, 'read_timeout' => $timeout])
+                    ->timeout($timeout)->connectTimeout($connectTimeout);
+                if ($config['key'] ?? null) {
+                    $request->withToken($config['key']);
+                }
+                $request->post($url.'/embeddings', $body);
+            }
+        });
+        $out = [];
+        foreach ($bodies as $i => $body) {
+            $response = $responses[(string) $i] ?? null;
+            if (! $response instanceof \Illuminate\Http\Client\Response || $response->failed()) {
+                $status = $response instanceof \Illuminate\Http\Client\Response ? $response->status() : 0;
+                throw new RuntimeException('HTTP '.$status.' from provider='.$provider.' path=/embeddings model='.($body['model'] ?? '-'));
+            }
+            $out[$i] = $response;
+        }
+
+        return $out;
     }
 
     private function pause(int $milliseconds): void

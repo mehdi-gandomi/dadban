@@ -33,7 +33,10 @@ return [
     // this; chunks are saved per batch, so a timeout resumes, not restarts.
     'indexing' => [
         'timeout' => (int) env('INDEX_JOB_TIMEOUT_S', 3600),
-        'batch' => (int) env('INDEX_EMBED_BATCH', 16),
+        'batch' => (int) env('INDEX_EMBED_BATCH', 32),
+        // Parallel embedding requests; provider latency is the bottleneck,
+        // not local CPU, so concurrency (not a Python worker) is the lever.
+        'concurrency' => (int) env('INDEX_EMBED_CONCURRENCY', 4),
     ],
     // MCP bearer tokens, server-side only; panel shows configured/not only.
     'mcp' => [

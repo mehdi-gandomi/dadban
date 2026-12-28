@@ -44,9 +44,49 @@ class VectorSearch
         }
     }
 
+    /**
+     * Embed several batches with bounded concurrency. Any pool failure
+     * falls back to sequential embed() per batch (retry/backoff and
+     * 400-splitting live there), so speed never costs correctness.
+     *
+     * @param  array<int, array<int, string>>  $batches
+     * @return array<int, array<int, array<int, float>>>
+     */
+    public function embedBatches(LegalSetting $bot, array $batches): array
+    {
+        $batches = array_values(array_map(
+            fn ($texts) => array_values(array_map(fn ($t) => trim((string) $t) !== '' ? (string) $t : ' ', $texts)),
+            $batches
+        ));
+        if (count($batches) <= 1) {
+            return array_map(fn ($texts) => $this->embed($bot, $texts), $batches);
+        }
+        try {
+            $responses = $this->api->embeddingsPool(
+                $bot->embedding_provider,
+                array_map(fn ($texts) => ['model' => $bot->embedding_model, 'input' => $texts, 'encoding_format' => 'float'], $batches),
+                $bot->embeddingService
+            );
+            $out = [];
+            foreach ($batches as $i => $texts) {
+                $out[$i] = $this->parseEmbeddings($bot, $texts, $responses[$i]);
+            }
+
+            return $out;
+        } catch (\Throwable) {
+            return array_map(fn ($texts) => $this->embed($bot, $texts), $batches);
+        }
+    }
+
     private function embedOnce(LegalSetting $bot, array $texts): array
     {
         $response = $this->api->request($bot->embedding_provider, '/embeddings', ['model' => $bot->embedding_model, 'input' => $texts, 'encoding_format' => 'float'], false, $bot->embeddingService);
+
+        return $this->parseEmbeddings($bot, $texts, $response);
+    }
+
+    private function parseEmbeddings(LegalSetting $bot, array $texts, $response): array
+    {
         $rows = $response->json('data');
         try {
             $tokens = (int) ($response->json('usage.total_tokens') ?? $response->json('usage.prompt_tokens') ?? 0);
