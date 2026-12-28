@@ -134,10 +134,24 @@ class ModelGateway
 
     public function chat(LegalSetting $bot, string $question, array $refs, string $user, callable $emit): string
     {
+        return $this->chatWithSources($bot, $question, $refs, $user, $emit)['body'];
+    }
+
+    /**
+     * Chat plus provider-returned citations (Open WebUI `sources`), mapped
+     * to dadban's ref shape so widget/playground show them like local refs.
+     *
+     * @return array{body: string, refs: array<int, array{title: string, text: string, url: ?string, source: string}>}
+     */
+    public function chatWithSources(LegalSetting $bot, string $question, array $refs, string $user, callable $emit): array
+    {
         $dify = $bot->provider === 'dify';
+        $openWebUi = ! $dify && ($bot->provider === 'openwebui' || $bot->chatService?->type === 'openwebui');
         $stream = (bool) $bot->stream;
         $custom = trim((string) $bot->instructions);
-        $system = ($bot->dadras ? __('ui.model_gateway.s1') : __('ui.model_gateway.general')).($custom !== '' ? "\n".$custom : '');
+        $system = ($bot->dadras ? __('ui.model_gateway.s1') : __('ui.model_gateway.general'))
+            .($openWebUi && ! $refs ? "\n".__('ui.model_gateway.openwebui_grounding') : '')
+            .($custom !== '' ? "\n".$custom : '');
         $messages = [['role' => 'system', 'content' => $system]];
         if ($refs) {
             $messages[] = ['role' => 'system', 'content' => __('ui.model_gateway.s2')];
@@ -147,6 +161,25 @@ class ModelGateway
         $payload = $dify ? ['query' => $system."\n\n".$question, 'inputs' => (object) ['custom_instruction' => $custom], 'user' => $user, 'response_mode' => $stream ? 'streaming' : 'blocking'] : ['model' => $bot->model ?: config('legal.webui_model'), 'messages' => $messages, 'stream' => $stream] + ($stream ? ['stream_options' => ['include_usage' => true]] : []);
         if (! $dify && $bot->temperature !== null) {
             $payload['temperature'] = (float) $bot->temperature;
+        }
+        if ($openWebUi && ! $refs) {
+            // A plain /api/chat/completions call does NOT search the
+            // knowledge attached to a workspace model: native function
+            // calling only offers knowledge tools to web-UI sessions.
+            // Official Open WebUI docs: either list the collection in
+            // `files` (searched either way), or send legacy function
+            // calling and Open WebUI searches the model's own knowledge
+            // before answering. Prefer the explicit collection when the
+            // panel service has one selected; otherwise legacy mode keeps
+            // dadban2-style model-attached knowledge working with no
+            // extra configuration.
+            $collectionId = trim((string) ($bot->chatService?->config()['knowledge_collection_id']
+                ?? config('legal.providers.openwebui.knowledge_collection_id') ?? ''));
+            if ($collectionId !== '') {
+                $payload['files'] = [['type' => 'collection', 'id' => $collectionId]];
+            } else {
+                $payload['params'] = ['function_calling' => 'legacy'];
+            }
         }
         $response = $this->request($bot->provider, $dify ? '/chat-messages' : '/chat/completions', $payload, $stream, $bot->chatService);
         if (! $stream || str_contains($response->header('Content-Type'), 'application/json')) {
@@ -161,7 +194,7 @@ class ModelGateway
                 }
             }
 
-            return $answer;
+            return ['body' => $answer, 'refs' => $openWebUi ? self::openWebUiRefs($response->json('sources')) : []];
         }
         $body = $response->toPsrResponse()->getBody();
         $answer = '';
@@ -169,6 +202,7 @@ class ModelGateway
         $last = 0;
         $finished = false;
         $streamUsage = [];
+        $streamSources = [];
         $start = microtime(true);
         while (! $body->eof()) {
             if (microtime(true) - $start > 60 || strlen($answer) > 24000) {
@@ -186,6 +220,11 @@ class ModelGateway
             $part = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
             if (isset($part['error']) || ($part['event'] ?? null) === 'error') {
                 throw new RuntimeException('Stream error');
+            }
+            // Open WebUI streaming sends citations first, as an event
+            // with only `sources` and no choices; keep them, don't emit.
+            if (isset($part['sources']) && is_array($part['sources'])) {
+                $streamSources = $part['sources'];
             }
             if (isset($part['usage']) && is_array($part['usage'])) {
                 $streamUsage = $part['usage'];
@@ -217,7 +256,49 @@ class ModelGateway
         }
         $this->recordUsage($bot, $streamUsage, $user);
 
-        return $answer;
+        return ['body' => $answer, 'refs' => $openWebUi ? self::openWebUiRefs($streamSources) : []];
+    }
+
+    /**
+     * Map Open WebUI `sources` (source + document chunks + per-chunk
+     * metadata) to dadban refs. Unknown shapes are skipped, never fatal.
+     *
+     * @return array<int, array{title: string, text: string, url: ?string, source: string}>
+     */
+    public static function openWebUiRefs(mixed $sources): array
+    {
+        if (! is_array($sources)) {
+            return [];
+        }
+        $refs = [];
+        foreach ($sources as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+            $source = is_array($entry['source'] ?? null) ? $entry['source'] : [];
+            $documents = is_array($entry['document'] ?? null) ? $entry['document'] : [];
+            $metadatas = is_array($entry['metadata'] ?? null) ? $entry['metadata'] : [];
+            foreach ($documents as $i => $document) {
+                $text = trim((string) $document);
+                if ($text === '') {
+                    continue;
+                }
+                $meta = is_array($metadatas[$i] ?? null) ? $metadatas[$i] : [];
+                $title = trim((string) ($meta['name'] ?? $meta['file_name'] ?? $source['name'] ?? $meta['source'] ?? $source['id'] ?? 'Open WebUI'));
+                $url = $meta['source'] ?? $source['url'] ?? null;
+                $refs[] = [
+                    'title' => $title !== '' ? $title : 'Open WebUI',
+                    'text' => mb_strimwidth($text, 0, 2000, '…'),
+                    'url' => is_string($url) && str_starts_with($url, 'http') ? $url : null,
+                    'source' => 'Open WebUI',
+                ];
+                if (count($refs) >= 6) {
+                    return $refs;
+                }
+            }
+        }
+
+        return $refs;
     }
 
     /** Record provider-reported token usage; never break answering. */

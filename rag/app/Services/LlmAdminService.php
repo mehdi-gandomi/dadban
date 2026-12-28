@@ -116,6 +116,56 @@ class LlmAdminService
         });
     }
 
+    /**
+     * Knowledge collections of an Open Web UI service, for the panel
+     * picker. GET {base}/v1/knowledge/ with the service key; any failure
+     * returns an empty list (the picker then explains to save/test first)
+     * instead of breaking the form. Keys never leave the server.
+     *
+     * @return array<string, string> collection id => name
+     */
+    public function knowledgeCollections(\App\Models\AiService $service): array
+    {
+        if ($service->type !== 'openwebui') {
+            return [];
+        }
+        $config = $service->config();
+        $url = rtrim((string) HostUrl::resolve($config['url'] ?? ''), '/');
+        if (! $url || ! HostUrl::isAllowedProviderUrl($url)) {
+            return [];
+        }
+
+        return Cache::remember('owui-knowledge:'.$service->id, now()->addMinutes(5), function () use ($config, $url) {
+            try {
+                $client = Http::timeout(15)->connectTimeout(5);
+                if ($config['key'] ?? null) {
+                    $client->withToken($config['key']);
+                }
+                $response = $client->get($url.'/v1/knowledge/');
+                if (! $response->successful()) {
+                    return [];
+                }
+                $rows = $response->json();
+                if (is_array($rows) && isset($rows['data']) && is_array($rows['data'])) {
+                    $rows = $rows['data'];
+                }
+                if (! is_array($rows)) {
+                    return [];
+                }
+                $out = [];
+                foreach ($rows as $row) {
+                    if (is_array($row) && filled($row['id'] ?? null)) {
+                        $out[(string) $row['id']] = (string) ($row['name'] ?? $row['id']);
+                    }
+                }
+
+                return $out;
+            } catch (Throwable) {
+                return [];
+            }
+        });
+    }
+
     public function modelsForService(\App\Models\AiService $service, bool $refresh = false): array
     {
         $original = config('legal.providers.'.$service->type);

@@ -55,11 +55,18 @@ class AiServiceResource extends Resource
             Select::make('type')->label(__('ui.ai_services_ai_service_resource.s2'))->required()->options([
                 'avalai' => 'AvalAI', 'openai' => 'OpenAI', 'openwebui' => 'Open WebUI',
                 'ollama' => 'Ollama', 'custom' => __('ui.bot.custom_service'), 'dify' => 'Dify',
-            ])->default('custom'),
+            ])->default('custom')->live(),
             TextInput::make('base_url')->label(__('ui.ai_services_ai_service_resource.base_url'))->url()->maxLength(500)
                 ->helperText(__('ui.ai_services_ai_service_resource.s3')),
             TextInput::make('api_key')->label(__('ui.ai_services_ai_service_resource.s4'))->password()->revealable(false)->dehydrated(fn ($state) => filled($state))
                 ->helperText(__('ui.ai_services_ai_service_resource.s5')),
+            Select::make('knowledge_collection_id')
+                ->label(__('ui.ai_services_ai_service_resource.knowledge_collection'))
+                ->helperText(__('ui.ai_services_ai_service_resource.knowledge_collection_help'))
+                ->placeholder(__('ui.ai_services_ai_service_resource.knowledge_collection_placeholder'))
+                ->options(fn (?AiService $record) => $record ? app(LlmAdminService::class)->knowledgeCollections($record) : [])
+                ->searchable()->nullable()
+                ->visible(fn ($get) => $get('type') === 'openwebui'),
             Toggle::make('enabled')->label(__('ui.ai_services_ai_service_resource.s6'))->default(true),
         ]);
     }

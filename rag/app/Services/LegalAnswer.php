@@ -51,9 +51,11 @@ class LegalAnswer
             || $settings->chatService?->type === 'openwebui';
         if ($external && $directKnowledge) {
             try {
-                $body = $this->gateway->chat($settings, $q, [], $user, $emit);
-                if (trim($body) !== '') {
-                    return ['body' => $body, 'refs' => []];
+                $result = $this->gateway->chatWithSources($settings, $q, [], $user, $emit);
+                if (trim($result['body']) !== '') {
+                    // Preserve Open WebUI citations as dadban refs so the
+                    // widget/playground source list shows the PDF chunks.
+                    return ['body' => $result['body'], 'refs' => $result['refs']];
                 }
             } catch (Throwable $e) {
                 app(ErrorRecorder::class)->record('llm', $e, $settings->id);

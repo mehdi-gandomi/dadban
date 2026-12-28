@@ -148,3 +148,111 @@ test('openwebui service on a private LAN ip answers through the panel service pa
     expect($result['body'])->toContain('پاسخ از dadban2 روی LAN');
     Http::assertSent(fn ($request) => $request->url() === 'http://192.168.1.101:3090/api/chat/completions');
 });
+
+test('openwebui api call asks for model knowledge via legacy function calling and keeps citations', function () {
+    // Plain API calls do not search a workspace model's attached
+    // knowledge (native tools need a web-UI session); legacy mode makes
+    // Open WebUI search it before answering and return `sources`.
+    Http::fake(['192.168.1.101:3090/*' => Http::response([
+        'choices' => [['message' => ['content' => 'تعقیب متوقف می‌شود. منبع: نسخه چاپی قانون آیین دادرسی کیفری']]],
+        'sources' => [[
+            'source' => ['id' => 'kb-1', 'name' => 'قانون آیین دادرسی کیفری'],
+            'document' => ['ماده ۱۳ ـ هرگاه متهم قبل از صدور حکم قطعی مبتلا به جنون شود تعقیب متوقف می‌شود.'],
+            'metadata' => [['name' => 'نسخه چاپی قانون آیین دادرسی کیفری.pdf']],
+            'distances' => [0.12],
+        ]],
+    ])]);
+    $service = AiService::create([
+        'name' => 'OpenWebUI', 'type' => 'openwebui',
+        'base_url' => 'http://192.168.1.101:3090/api',
+        'api_key' => 'panel-secret', 'enabled' => true,
+    ]);
+    $bot = LegalSetting::create([
+        'name' => 'دادبان ۲', 'provider' => 'custom',
+        'chat_service_id' => $service->id, 'model' => 'dadban2',
+        'stream' => false, 'dadras' => false,
+    ]);
+
+    $result = app(LegalAnswer::class)->answer('اگه متهم قبل از صدور حکم مبتلا به جنون بشه چی میشه؟', true, $bot);
+
+    expect($result['refs'])->toHaveCount(1)
+        ->and($result['refs'][0]['title'])->toBe('نسخه چاپی قانون آیین دادرسی کیفری.pdf')
+        ->and($result['refs'][0]['text'])->toContain('ماده ۱۳')
+        ->and($result['refs'][0]['source'])->toBe('Open WebUI');
+    Http::assertSent(fn ($request) => $request['model'] === 'dadban2'
+        && ($request['params']['function_calling'] ?? null) === 'legacy'
+        && ! isset($request['files']));
+});
+
+test('selected knowledge collection is sent as files collection instead of legacy mode', function () {
+    Http::fake(['192.168.1.101:3090/*' => Http::response([
+        'choices' => [['message' => ['content' => 'پاسخ مستند']]],
+        'sources' => [],
+    ])]);
+    $service = AiService::create([
+        'name' => 'OpenWebUI', 'type' => 'openwebui',
+        'base_url' => 'http://192.168.1.101:3090/api',
+        'api_key' => 'panel-secret', 'enabled' => true,
+        'knowledge_collection_id' => 'collection-uuid-1',
+    ]);
+    $bot = LegalSetting::create([
+        'name' => 'دادبان ۲', 'provider' => 'custom',
+        'chat_service_id' => $service->id, 'model' => 'dadban2',
+        'stream' => false, 'dadras' => false,
+    ]);
+
+    app(LegalAnswer::class)->answer('سؤال تست', true, $bot);
+
+    Http::assertSent(fn ($request) => ($request['files'][0]['type'] ?? null) === 'collection'
+        && ($request['files'][0]['id'] ?? null) === 'collection-uuid-1'
+        && ! isset($request['params']));
+});
+
+test('streaming openwebui sources event is kept as refs and not emitted as text', function () {
+    $sse = 'data: '.json_encode(['sources' => [[
+        'source' => ['name' => 'قانون آیین دادرسی کیفری'],
+        'document' => ['متن قطعه قانون'],
+        'metadata' => [['name' => 'قانون.pdf']],
+    ]]], JSON_UNESCAPED_UNICODE)."\n"
+        .'data: '.json_encode(['choices' => [['delta' => ['content' => 'پاسخ '], 'finish_reason' => null]]], JSON_UNESCAPED_UNICODE)."\n"
+        .'data: '.json_encode(['choices' => [['delta' => ['content' => 'مستند'], 'finish_reason' => 'stop']]], JSON_UNESCAPED_UNICODE)."\n"
+        ."data: [DONE]\n";
+    Http::fake(['192.168.1.101:3090/*' => Http::response($sse, 200, ['Content-Type' => 'text/event-stream'])]);
+    $service = AiService::create([
+        'name' => 'OpenWebUI', 'type' => 'openwebui',
+        'base_url' => 'http://192.168.1.101:3090/api',
+        'api_key' => 'panel-secret', 'enabled' => true,
+    ]);
+    $bot = LegalSetting::create([
+        'name' => 'دادبان ۲', 'provider' => 'custom',
+        'chat_service_id' => $service->id, 'model' => 'dadban2',
+        'stream' => true, 'dadras' => false,
+    ]);
+
+    $emitted = '';
+    $result = app(LegalAnswer::class)->answer('سؤال تست', true, $bot, function ($delta) use (&$emitted) {
+        $emitted .= $delta;
+    });
+
+    expect($result['body'])->toBe('پاسخ مستند')
+        ->and($emitted)->toBe('پاسخ مستند')
+        ->and($result['refs'][0]['title'])->toBe('قانون.pdf');
+});
+
+test('knowledge collections are listed from the openwebui api for the panel picker', function () {
+    Http::fake(['192.168.1.101:3090/api/v1/knowledge/*' => Http::response([
+        ['id' => 'kb-1', 'name' => 'قانون آیین دادرسی کیفری'],
+        ['id' => 'kb-2', 'name' => 'قانون مدنی'],
+    ])]);
+    $service = AiService::create([
+        'name' => 'OpenWebUI', 'type' => 'openwebui',
+        'base_url' => 'http://192.168.1.101:3090/api',
+        'api_key' => 'panel-secret', 'enabled' => true,
+    ]);
+
+    $collections = app(\App\Services\LlmAdminService::class)->knowledgeCollections($service);
+
+    expect($collections)->toBe(['kb-1' => 'قانون آیین دادرسی کیفری', 'kb-2' => 'قانون مدنی']);
+    Http::assertSent(fn ($request) => $request->url() === 'http://192.168.1.101:3090/api/v1/knowledge/'
+        && $request->hasHeader('Authorization', 'Bearer panel-secret'));
+});
