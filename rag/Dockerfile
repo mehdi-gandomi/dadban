@@ -32,6 +32,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && docker-php-ext-install pdo_sqlite pdo_pgsql mbstring xml zip intl bcmath pcntl sockets \
     && pecl install redis-6.2.0 && docker-php-ext-enable redis \
     && rm -rf /var/lib/apt/lists/*
+# Knowledge uploads promise up to 20 files x 10MB; PHP defaults (2M/8M)
+# rejected real law PDFs before Livewire validation ever ran.
+RUN printf 'upload_max_filesize=12M\npost_max_size=220M\nmemory_limit=512M\n' > /usr/local/etc/php/conf.d/dadban-uploads.ini
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /var/www/html
 COPY . .

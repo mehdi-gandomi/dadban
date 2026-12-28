@@ -1,6 +1,15 @@
 #!/bin/sh
 set -e
 cd /var/www/html
+# Knowledge uploads promise up to 20 files x 10MB, but the php:8.4-cli
+# defaults (upload_max_filesize=2M, post_max_size=8M) rejected real law
+# PDFs before Livewire validation ran ("بارگذاری files.0 ناموفق بود").
+# The Dockerfile bakes the same ini into the image; writing it here too
+# makes the fix apply on a plain dev `up` (bind-mounted entrypoint),
+# without waiting for an image rebuild.
+mkdir -p /usr/local/etc/php/conf.d 2>/dev/null || true
+printf 'upload_max_filesize=12M\npost_max_size=220M\nmemory_limit=512M\n' \
+  > /usr/local/etc/php/conf.d/dadban-uploads.ini 2>/dev/null || true
 # Stale package-discovery cache from the host (bind mount / copied tree) can
 # reference dev-only providers such as Laravel Boost, which is absent from
 # the --no-dev vendor in this image: "Class Laravel\Boost\... not found"

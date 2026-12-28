@@ -3,7 +3,6 @@ namespace App\Filament\Resources\LegalSettings\RelationManagers;
 use App\Jobs\IndexSource;
 use App\Models\LegalSource;
 use Filament\Actions\Action;
-use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Textarea;
@@ -46,7 +45,10 @@ class SourcesRelationManager extends RelationManager {
             IconColumn::make('active')->label(__('ui.legal_settings_relation_managers_sources_relation_manager.s4'))->boolean(),
             TextColumn::make('updated_at')->label(__('ui.legal_settings_relation_managers_sources_relation_manager.s13'))->dateTime(),
         ])->headerActions([
-            CreateAction::make()->label(__('ui.legal_settings_relation_managers_sources_relation_manager.s14')),
+            // Same source-type cards as the knowledge page; no duplicate plain form here.
+            Action::make('add_source')->label(__('ui.legal_settings_relation_managers_sources_relation_manager.s14'))
+                ->icon('heroicon-o-plus')->color('primary')
+                ->url(fn () => url('/admin/knowledge-management').'?bot='.$this->getOwnerRecord()->id),
             Action::make('retry_failed')->label(__('ui.legal_settings_relation_managers_sources_relation_manager.s15'))->color('danger')
                 ->visible(fn () => $this->getOwnerRecord()->sources()->where('index_state', 'failed')->exists())
                 ->action(function () {

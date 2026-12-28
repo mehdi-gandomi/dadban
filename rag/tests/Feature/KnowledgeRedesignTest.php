@@ -1,0 +1,87 @@
+<?php
+
+use App\Filament\Pages\KnowledgeManagement;
+use App\Models\LegalSetting;
+use App\Models\LegalSource;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
+use Livewire\Livewire;
+
+uses(RefreshDatabase::class);
+
+test('knowledge page shows source type cards and stats', function () {
+    $user = User::factory()->create(['legal_admin' => true]);
+    $user->ensureOrganization();
+    $this->actingAs($user)->get('/admin/knowledge-management')
+        ->assertOk()
+        ->assertSee(__('knowledge.hero_title'))
+        ->assertSee(__('ui.muchat.src_file'))
+        ->assertSee(__('ui.muchat.src_website'))
+        ->assertSee(__('ui.muchat.src_text'))
+        ->assertSee(__('ui.muchat.src_qa'))
+        ->assertSee(__('ui.muchat.src_wordpress'))
+        ->assertSee(__('ui.muchat.src_api'))
+        ->assertSee(__('knowledge.stat_ready'));
+});
+
+test('knowledge lang keys match between fa and en', function () {
+    $fa = require lang_path('fa/knowledge.php');
+    $en = require lang_path('en/knowledge.php');
+    expect(array_keys($en))->toBe(array_keys($fa));
+});
+
+test('bot edit sources add button goes to the knowledge cards, no plain create form', function () {
+    $relation = file_get_contents(app_path('Filament/Resources/LegalSettings/RelationManagers/SourcesRelationManager.php'));
+    expect($relation)
+        ->toContain('/admin/knowledge-management')
+        ->not->toContain('CreateAction');
+});
+
+test('toggle labels are rtl with the switch pushed to the far end', function () {
+    $provider = file_get_contents(app_path('Providers/Filament/AdminPanelProvider.php'));
+    expect($provider)
+        ->toContain('.fi-fo-toggle .fi-fo-field-wrp-label{display:flex;align-items:center;gap:.75rem;direction:rtl')
+        ->toContain('margin-inline-start:auto')
+        ->not->toContain('.fi-fo-toggle .fi-fo-field-wrp-label,.fi-toggle{direction:ltr}');
+});
+
+test('upload limits in docker cover the promised 10MB files', function () {
+    $dockerfile = file_get_contents(base_path('Dockerfile'));
+    $entrypoint = file_get_contents(base_path('docker/entrypoint.sh'));
+    expect($dockerfile)->toContain('upload_max_filesize=12M')->toContain('post_max_size=220M')
+        ->and($entrypoint)->toContain('upload_max_filesize=12M')->toContain('post_max_size=220M');
+});
+
+test('upload errors name the file in Persian, never files.0', function () {
+    expect(__('validation.attributes.files.*'))->toBe('فایل')
+        ->and(__('validation.custom.files.*.max'))->toContain('۱۰ مگابایت')
+        ->and(__('validation.custom.files.*.mimes'))->toContain('PDF');
+});
+
+test('a near-10MB Persian-named PDF uploads through the knowledge page', function () {
+    Queue::fake();
+    $bot = LegalSetting::create(['name' => 'ربات تست', 'embedding_model' => 'bge-m3']);
+    $stream = 'BT /F1 24 Tf 72 720 Td (Dadban law text) Tj ET';
+    $pdf = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+        ."2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+        ."3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n"
+        .'4 0 obj<</Length '.strlen($stream).">>stream\n".$stream."\nendstream endobj\n"
+        ."5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n";
+    // Pad with a PDF comment to ~9MB, near the stated 10MB limit.
+    $pdf .= '%'.str_repeat('a', 9 * 1024 * 1024)."\n%%EOF";
+    $file = UploadedFile::fake()->createWithContent('نسخه چاپی قانون آیین دادرسی کیفری.pdf', $pdf);
+
+    Livewire::actingAs(User::factory()->create(['legal_admin' => true]))
+        ->test(KnowledgeManagement::class)
+        ->set('botId', $bot->id)
+        ->set('files', [$file])
+        ->call('upload')
+        ->assertHasNoErrors();
+
+    $source = LegalSource::where('bot_id', $bot->id)->sole();
+    expect($source->title)->toBe('نسخه چاپی قانون آیین دادرسی کیفری')
+        ->and($source->source_type)->toBe('pdf')
+        ->and($source->body)->toContain('Dadban law text');
+});
