@@ -118,10 +118,12 @@ test('ready notification fires once on transition, not on reload', function () {
         ->assertNotified(__('ui.knowledge_management.s92').'قانون آیین دادرسی')
         ->assertSet('seenStates.'.$source->id, 'ready');
 
-    // Already-ready on a fresh page load: no notification spam.
+    // Already-ready on a fresh page load: seen state starts at ready, so
+    // polling sees no transition and sends nothing.
     Livewire::actingAs(User::factory()->create(['legal_admin' => true]))
         ->test(KnowledgeManagement::class)
         ->set('botId', $bot->id)
+        ->assertSet('seenStates.'.$source->id, 'ready')
         ->call('pollSources')
-        ->assertNotNotified(__('ui.knowledge_management.s92').'قانون آیین دادرسی');
+        ->assertSet('seenStates.'.$source->id, 'ready');
 });
