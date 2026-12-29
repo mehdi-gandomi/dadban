@@ -4,15 +4,21 @@ namespace App\Filament\Pages;
 
 use App\Jobs\IndexSource;
 use App\Models\AppSetting;
+use App\Models\KnowledgeArticle;
+use App\Models\KnowledgeQa;
+use App\Models\KnowledgeTutorial;
 use App\Models\LegalSetting;
 use App\Models\LegalSource;
+use App\Services\ContentManager;
 use App\Services\DocumentExtractor;
 use App\Services\ErrorRecorder;
 use App\Services\IndexerEngine;
 use App\Services\KnowledgeSync;
 use App\Services\LegalAnswer;
 use App\Services\LlmAdminService;
+use App\Services\MediaIndexer;
 use App\Services\ModelGateway;
+use App\Services\TutorialManager;
 use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -83,6 +89,71 @@ class KnowledgeManagement extends Page
 
     public bool $active = true;
 
+    public ?int $editingTutorialId = null;
+
+    public string $tutorialTitle = '';
+
+    public string $tutorialDescription = '';
+
+    public string $tutorialTags = '';
+
+    public string $tutorialCategory = '';
+
+    public string $tutorialModelName = '';
+
+    /** @var array<int, array{id:?int,title:string,body:string,safety:string,video_start:string,video_end:string,remove_media_ids:array<int,int>}> */
+    public array $tutorialSteps = [];
+
+    /** @var array<int, array<int, TemporaryUploadedFile>> */
+    public array $tutorialStepImages = [];
+
+    /** @var array<int, TemporaryUploadedFile|null> */
+    public array $tutorialStepVideos = [];
+
+    public $tutorialMainVideo = null;
+
+    public string $tutorialStatus = 'published';
+
+    public ?int $editingQaId = null;
+
+    public string $qaQuestion = '';
+
+    public string $qaVariants = '';
+
+    public string $qaAnswer = '';
+
+    public string $qaCategory = '';
+
+    public string $qaTags = '';
+
+    public string $qaRelatedUrl = '';
+
+    public bool $qaActive = true;
+
+    public string $qaImportText = '';
+
+    public $qaImportFile = null;
+
+    public ?int $editingArticleId = null;
+
+    public string $articleTitle = '';
+
+    public string $articleSummary = '';
+
+    public string $articleBody = '';
+
+    public string $articleCategory = '';
+
+    public string $articleTags = '';
+
+    public string $articleStatus = 'draft';
+
+    public string $articleSlug = '';
+
+    public string $articleExternalUrl = '';
+
+    public $articleCover = null;
+
     public string $testQuestion = '';
 
     public ?array $testResult = null;
@@ -103,6 +174,7 @@ class KnowledgeManagement extends Page
         $this->botId = LegalSetting::visibleTo(auth()->user())->whereKey($requested)->value('id') ?? LegalSetting::visibleTo(auth()->user())->orderBy('id')->value('id');
         $this->embeddingTimeout = ModelGateway::embeddingTimeout();
         $this->indexerEngine = IndexerEngine::engine();
+        $this->tutorialSteps = [$this->blankTutorialStep()];
         $this->seenStates = $this->botId
             ? $this->sources()->pluck('index_state', 'id')->map(fn ($state) => (string) $state)->all()
             : [];
@@ -140,7 +212,7 @@ class KnowledgeManagement extends Page
 
     private function sources(): Builder
     {
-        return LegalSource::where('bot_id', $this->botId)
+        return LegalSource::where('bot_id', $this->botId)->whereNull('tutorial_id')->whereNull('article_id')->whereNull('qa_id')
             ->whereIn('bot_id', LegalSetting::visibleTo(auth()->user())->select('id'));
     }
 
@@ -213,7 +285,7 @@ class KnowledgeManagement extends Page
 
     public function setMode(string $mode): void
     {
-        $this->mode = in_array($mode, ['text', 'file', 'link', 'image', 'video'], true) ? $mode : 'text';
+        $this->mode = in_array($mode, ['text', 'file', 'link', 'image', 'video', 'tutorial', 'qa', 'article'], true) ? $mode : 'text';
     }
 
     public function uploadImages(): void
@@ -240,7 +312,7 @@ class KnowledgeManagement extends Page
                 'content_hash' => hash_file('sha256', $file->getRealPath()),
             ]);
             $name = 'original.'.strtolower($file->getClientOriginalExtension() ?: 'jpg');
-            $dir = \App\Services\MediaIndexer::mediaDir($source->id);
+            $dir = MediaIndexer::mediaDir($source->id);
             @mkdir($dir, 0775, true);
             copy($file->getRealPath(), $dir.'/'.$name);
             $source->update(['media_path' => 'knowledge-media/'.$source->id.'/'.$name]);
@@ -273,13 +345,302 @@ class KnowledgeManagement extends Page
             'content_hash' => hash_file('sha256', $file->getRealPath()),
         ]);
         $name = 'original.'.strtolower($file->getClientOriginalExtension() ?: 'mp4');
-        $dir = \App\Services\MediaIndexer::mediaDir($source->id);
+        $dir = MediaIndexer::mediaDir($source->id);
         @mkdir($dir, 0775, true);
         copy($file->getRealPath(), $dir.'/'.$name);
         $source->update(['media_path' => 'knowledge-media/'.$source->id.'/'.$name]);
         IndexSource::schedule($source->fresh());
         $this->reset(['video', 'mediaTitle', 'mediaTags', 'mediaDescription']);
         Notification::make()->title(__('media.media_added'))->success()->send();
+    }
+
+    private function blankTutorialStep(): array
+    {
+        return ['id' => null, 'title' => '', 'body' => '', 'safety' => '', 'video_start' => '', 'video_end' => '', 'remove_media_ids' => []];
+    }
+
+    public function addTutorialStep(): void
+    {
+        $this->tutorialSteps[] = $this->blankTutorialStep();
+    }
+
+    public function removeTutorialStep(int $index): void
+    {
+        if (count($this->tutorialSteps) <= 1) {
+            return;
+        }
+        array_splice($this->tutorialSteps, $index, 1);
+        array_splice($this->tutorialStepImages, $index, 1);
+        array_splice($this->tutorialStepVideos, $index, 1);
+        $this->tutorialSteps = array_values($this->tutorialSteps);
+        $this->tutorialStepImages = array_values($this->tutorialStepImages);
+        $this->tutorialStepVideos = array_values($this->tutorialStepVideos);
+    }
+
+    public function moveTutorialStep(int $index, int $direction): void
+    {
+        $target = $index + $direction;
+        if (! isset($this->tutorialSteps[$index], $this->tutorialSteps[$target])) {
+            return;
+        }
+        foreach (['tutorialSteps', 'tutorialStepImages', 'tutorialStepVideos'] as $property) {
+            $values = $this->{$property};
+            $values += array_fill(0, count($this->tutorialSteps), $property === 'tutorialStepImages' ? [] : null);
+            [$values[$index], $values[$target]] = [$values[$target] ?? null, $values[$index] ?? null];
+            $this->{$property} = array_values($values);
+        }
+    }
+
+    public function getTutorials()
+    {
+        if (! $this->botId) {
+            return collect();
+        }
+
+        return KnowledgeTutorial::where('bot_id', $this->botId)
+            ->with(['steps.sources', 'sources', 'mainVideo'])
+            ->latest('updated_at')->get();
+    }
+
+    public function saveTutorial(): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        $rules = [
+            'botId' => 'required|exists:legal_settings,id',
+            'tutorialTitle' => 'required|string|max:200',
+            'tutorialDescription' => 'nullable|string|max:3000',
+            'tutorialTags' => 'nullable|string|max:500',
+            'tutorialCategory' => 'nullable|string|max:120',
+            'tutorialModelName' => 'nullable|string|max:120',
+            'tutorialSteps' => 'required|array|min:1|max:50',
+            'tutorialSteps.*.title' => 'required|string|max:200',
+            'tutorialSteps.*.body' => 'required|string|min:5|max:10000',
+            'tutorialSteps.*.safety' => 'nullable|string|max:2000',
+            'tutorialSteps.*.video_start' => 'nullable|string|max:20',
+            'tutorialSteps.*.video_end' => 'nullable|string|max:20',
+            'tutorialStepImages.*' => 'nullable|array|max:10',
+            'tutorialStepImages.*.*' => 'file|mimes:jpg,jpeg,png,webp,gif,svg|max:'.(config('legal.media.image_max_mb', 10) * 1024),
+            'tutorialStepVideos.*' => 'nullable|file|mimes:mp4,webm,mov,mkv|max:'.(config('legal.media.video_max_mb', 200) * 1024),
+            'tutorialMainVideo' => 'nullable|file|mimes:mp4,webm,mov,mkv|max:'.(config('legal.media.video_max_mb', 200) * 1024),
+        ];
+        $this->validate($rules, [], ['tutorialTitle' => __('media.tutorial_title')]);
+
+        $steps = [];
+        foreach (array_values($this->tutorialSteps) as $index => $step) {
+            $media = [];
+            foreach ($this->tutorialStepImages[$index] ?? [] as $file) {
+                if ($file) {
+                    $media[] = ['path' => $file->getRealPath(), 'mime' => $file->getMimeType(), 'name' => $file->getClientOriginalName(), 'type' => 'image'];
+                }
+            }
+            $video = $this->tutorialStepVideos[$index] ?? null;
+            if ($video) {
+                $media[] = ['path' => $video->getRealPath(), 'mime' => $video->getMimeType(), 'name' => $video->getClientOriginalName(), 'type' => 'video'];
+            }
+            $steps[] = $step + ['media' => $media];
+        }
+        $mainVideo = $this->tutorialMainVideo ? [
+            'path' => $this->tutorialMainVideo->getRealPath(),
+            'mime' => $this->tutorialMainVideo->getMimeType(),
+            'name' => $this->tutorialMainVideo->getClientOriginalName(),
+            'type' => 'video',
+        ] : null;
+        $tutorial = $this->editingTutorialId
+            ? KnowledgeTutorial::where('bot_id', $bot->id)->findOrFail($this->editingTutorialId)
+            : null;
+        app(TutorialManager::class)->save($bot, [
+            'title' => $this->tutorialTitle,
+            'description' => $this->tutorialDescription ?: null,
+            'tags' => $this->tutorialTags ?: null,
+            'category' => $this->tutorialCategory ?: null,
+            'model_name' => $this->tutorialModelName ?: null,
+            'active' => $this->active,
+            'status' => $this->tutorialStatus,
+        ], $steps, $mainVideo, $tutorial);
+        $this->resetTutorialForm();
+        Notification::make()->title(__('media.tutorial_saved'))->success()->send();
+    }
+
+    public function editTutorial(int $id): void
+    {
+        $tutorial = KnowledgeTutorial::where('bot_id', $this->botId)->with('steps')->findOrFail($id);
+        $this->mode = 'tutorial';
+        $this->editingTutorialId = $tutorial->id;
+        $this->tutorialTitle = $tutorial->title;
+        $this->tutorialDescription = (string) $tutorial->description;
+        $this->tutorialTags = (string) $tutorial->tags;
+        $this->tutorialCategory = (string) $tutorial->category;
+        $this->tutorialModelName = (string) $tutorial->model_name;
+        $this->active = $tutorial->active;
+        $this->tutorialStatus = $tutorial->status ?: 'published';
+        $this->tutorialSteps = $tutorial->steps->map(fn ($step) => [
+            'id' => $step->id,
+            'title' => $step->title,
+            'body' => $step->body,
+            'safety' => (string) $step->safety,
+            'video_start' => $step->video_start !== null ? (string) $step->video_start : '',
+            'video_end' => $step->video_end !== null ? (string) $step->video_end : '',
+            'remove_media_ids' => [],
+        ])->all();
+        $this->tutorialStepImages = [];
+        $this->tutorialStepVideos = [];
+        $this->tutorialMainVideo = null;
+    }
+
+    public function deleteTutorial(int $id): void
+    {
+        $tutorial = KnowledgeTutorial::where('bot_id', $this->botId)->findOrFail($id);
+        app(TutorialManager::class)->delete($tutorial);
+        if ($this->editingTutorialId === $id) {
+            $this->resetTutorialForm();
+        }
+        Notification::make()->title(__('media.tutorial_deleted'))->success()->send();
+    }
+
+    public function retryTutorial(int $id): void
+    {
+        $tutorial = KnowledgeTutorial::where('bot_id', $this->botId)->findOrFail($id);
+        app(TutorialManager::class)->retry($tutorial);
+        Notification::make()->title(__('media.tutorial_saved'))->success()->send();
+    }
+
+    private function resetTutorialForm(): void
+    {
+        $this->reset(['editingTutorialId', 'tutorialTitle', 'tutorialDescription', 'tutorialTags', 'tutorialCategory', 'tutorialModelName', 'tutorialStepImages', 'tutorialStepVideos', 'tutorialMainVideo']);
+        $this->tutorialSteps = [$this->blankTutorialStep()];
+    }
+
+    public function getQas()
+    {
+        return $this->botId ? KnowledgeQa::where('bot_id', $this->botId)->with('sources')->latest('updated_at')->get() : collect();
+    }
+
+    public function getArticles()
+    {
+        return $this->botId ? KnowledgeArticle::where('bot_id', $this->botId)->with('sources')->latest('updated_at')->get() : collect();
+    }
+
+    public function saveQa(): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        $this->validate([
+            'qaQuestion' => 'required|string|max:1000',
+            'qaVariants' => 'nullable|string|max:3000',
+            'qaAnswer' => 'required|string|max:10000',
+            'qaCategory' => 'nullable|string|max:120',
+            'qaTags' => 'nullable|string|max:500',
+            'qaRelatedUrl' => 'nullable|url:https|max:2000',
+        ]);
+        $qa = $this->editingQaId ? KnowledgeQa::where('bot_id', $bot->id)->findOrFail($this->editingQaId) : null;
+        app(ContentManager::class)->saveQa($bot, [
+            'question' => $this->qaQuestion, 'variants' => $this->qaVariants ?: null,
+            'answer' => $this->qaAnswer, 'category' => $this->qaCategory ?: null,
+            'tags' => $this->qaTags ?: null, 'active' => $this->qaActive,
+            'related_url' => $this->qaRelatedUrl ?: null,
+        ], $qa);
+        $this->reset(['editingQaId', 'qaQuestion', 'qaVariants', 'qaAnswer', 'qaCategory', 'qaTags', 'qaRelatedUrl']);
+        $this->qaActive = true;
+        Notification::make()->title(__('media.qa_saved'))->success()->send();
+    }
+
+    public function editQa(int $id): void
+    {
+        $qa = KnowledgeQa::where('bot_id', $this->botId)->findOrFail($id);
+        $this->mode = 'qa';
+        $this->editingQaId = $qa->id;
+        $this->qaQuestion = $qa->question;
+        $this->qaVariants = (string) $qa->variants;
+        $this->qaAnswer = $qa->answer;
+        $this->qaCategory = (string) $qa->category;
+        $this->qaTags = (string) $qa->tags;
+        $this->qaRelatedUrl = (string) $qa->related_url;
+        $this->qaActive = $qa->active;
+    }
+
+    public function deleteQa(int $id): void
+    {
+        app(ContentManager::class)->deleteQa(KnowledgeQa::where('bot_id', $this->botId)->findOrFail($id));
+        Notification::make()->title(__('media.content_deleted'))->success()->send();
+    }
+
+    public function toggleQa(int $id): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        $qa = KnowledgeQa::where('bot_id', $bot->id)->findOrFail($id);
+        app(ContentManager::class)->saveQa($bot, [
+            'question' => $qa->question, 'variants' => $qa->variants, 'answer' => $qa->answer,
+            'category' => $qa->category, 'tags' => $qa->tags, 'active' => ! $qa->active,
+            'related_article_id' => $qa->related_article_id,
+            'related_tutorial_id' => $qa->related_tutorial_id,
+            'related_url' => $qa->related_url,
+        ], $qa);
+    }
+
+    public function importQa(): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        $this->validate([
+            'qaImportText' => 'nullable|string|max:200000',
+            'qaImportFile' => 'nullable|file|mimes:txt,csv,xlsx|max:10240',
+        ]);
+        $text = $this->qaImportText;
+        if ($this->qaImportFile) {
+            $text .= "\n".app(DocumentExtractor::class)->extract($this->qaImportFile)['body'];
+        }
+        $count = app(ContentManager::class)->importQa($bot, $text);
+        $this->reset(['qaImportText', 'qaImportFile']);
+        Notification::make()->title(__('media.qa_imported').' '.$count)->{$count ? 'success' : 'warning'}()->send();
+    }
+
+    public function saveArticle(): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        $this->validate([
+            'articleTitle' => 'required|string|max:200',
+            'articleSummary' => 'nullable|string|max:3000',
+            'articleBody' => 'required|string|min:20|max:500000',
+            'articleCategory' => 'nullable|string|max:120',
+            'articleTags' => 'nullable|string|max:500',
+            'articleStatus' => 'required|in:draft,published',
+            'articleSlug' => 'nullable|string|max:200',
+            'articleExternalUrl' => 'nullable|url:https|max:2000',
+            'articleCover' => 'nullable|file|mimes:jpg,jpeg,png,webp,gif,svg|max:'.(config('legal.media.image_max_mb', 10) * 1024),
+        ]);
+        $article = $this->editingArticleId ? KnowledgeArticle::where('bot_id', $bot->id)->findOrFail($this->editingArticleId) : null;
+        $cover = $this->articleCover ? [
+            'path' => $this->articleCover->getRealPath(), 'mime' => $this->articleCover->getMimeType(),
+            'name' => $this->articleCover->getClientOriginalName(), 'type' => 'image',
+        ] : null;
+        app(ContentManager::class)->saveArticle($bot, [
+            'title' => $this->articleTitle, 'summary' => $this->articleSummary ?: null,
+            'body' => $this->articleBody, 'category' => $this->articleCategory ?: null,
+            'tags' => $this->articleTags ?: null, 'status' => $this->articleStatus,
+            'slug' => $this->articleSlug ?: null, 'external_url' => $this->articleExternalUrl ?: null,
+        ], $article, $cover);
+        $this->reset(['editingArticleId', 'articleTitle', 'articleSummary', 'articleBody', 'articleCategory', 'articleTags', 'articleSlug', 'articleExternalUrl', 'articleCover']);
+        $this->articleStatus = 'draft';
+        Notification::make()->title(__('media.article_saved'))->success()->send();
+    }
+
+    public function editArticle(int $id): void
+    {
+        $article = KnowledgeArticle::where('bot_id', $this->botId)->findOrFail($id);
+        $this->mode = 'article';
+        $this->editingArticleId = $article->id;
+        $this->articleTitle = $article->title;
+        $this->articleSummary = (string) $article->summary;
+        $this->articleBody = $article->body;
+        $this->articleCategory = (string) $article->category;
+        $this->articleTags = (string) $article->tags;
+        $this->articleStatus = $article->status;
+        $this->articleSlug = (string) $article->slug;
+        $this->articleExternalUrl = (string) $article->external_url;
+    }
+
+    public function deleteArticle(int $id): void
+    {
+        app(ContentManager::class)->deleteArticle(KnowledgeArticle::where('bot_id', $this->botId)->findOrFail($id));
+        Notification::make()->title(__('media.content_deleted'))->success()->send();
     }
 
     public function editMedia(int $id): void

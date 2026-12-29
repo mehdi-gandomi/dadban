@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\LegalSetting;
+use App\Models\McpServer;
 use App\Models\Organization;
 use App\Services\LegalAnswer;
 use App\Services\SewingBotTemplate;
@@ -67,7 +68,7 @@ test('digikala catalog prices append to buying answers and no key means no inven
     $bot = app(SewingBotTemplate::class)->create($org);
     expect($bot->business_name)->toContain('نمونه')
         ->and($bot->support_phone)->toContain('نمونه')
-        ->and(\App\Models\McpServer::where('name', 'like', '%دیجی‌کالا%')->where('bot_id', $bot->id)->exists())->toBeTrue();
+        ->and(McpServer::where('name', 'like', '%دیجی‌کالا%')->where('bot_id', $bot->id)->exists())->toBeTrue();
 
     $noKey = app(LegalAnswer::class)->answer('برای خرید چرخ خیاطی با بودجه ۲۰ میلیون چی پیشنهاد میدی؟', true, $bot->fresh());
     expect($noKey['body'])->toContain('MCP_FARSI_API_KEY')

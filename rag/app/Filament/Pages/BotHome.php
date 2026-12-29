@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Models\LegalSetting;
 use App\Services\OnboardingService;
+use App\Services\SewingBotTemplate;
 use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -33,7 +34,7 @@ class BotHome extends Page
     public function createSewingBot(): void
     {
         $org = auth()->user()->ensureOrganization();
-        app(\App\Services\SewingBotTemplate::class)->create($org);
+        app(SewingBotTemplate::class)->create($org);
         Notification::make()->title(__('media.sewing_created'))->success()->send();
     }
 

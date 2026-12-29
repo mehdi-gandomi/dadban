@@ -13,6 +13,7 @@
             'api' => '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
             'image' => '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="m5 19 5-5 3 3 3-3 3 3"/>',
             'video' => '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
+            'tutorial' => '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2Z"/><path d="M4 19a2 2 0 0 1 2-2h13"/><path d="m10 7 5 3-5 3Z"/>',
         ];
         $cards = [
             ['mode' => 'file', 'label' => 'src_file', 'desc' => 'src_file_desc', 'tone' => 'file'],
@@ -20,9 +21,11 @@
             ['mode' => 'text', 'label' => 'src_text', 'desc' => 'src_text_desc', 'tone' => 'text'],
             ['mode' => 'image', 'label' => 'src_image', 'desc' => 'src_image_desc', 'tone' => 'image', 'media' => true],
             ['mode' => 'video', 'label' => 'src_video', 'desc' => 'src_video_desc', 'tone' => 'video', 'media' => true],
+            ['mode' => 'tutorial', 'label' => 'src_tutorial', 'desc' => 'src_tutorial_desc', 'tone' => 'tutorial', 'media' => true],
+            ['mode' => 'qa', 'label' => 'src_qa', 'desc' => 'src_qa_desc', 'tone' => 'qa', 'media' => true],
+            ['mode' => 'article', 'label' => 'src_article', 'desc' => 'src_article_desc', 'tone' => 'text', 'media' => true],
         ];
         $soon = [
-            ['label' => 'src_qa', 'desc' => 'src_qa_desc', 'tone' => 'qa'],
             ['label' => 'src_wordpress', 'desc' => 'src_wordpress_desc', 'tone' => 'wordpress'],
             ['label' => 'src_api', 'desc' => 'src_api_desc', 'tone' => 'api'],
         ];
@@ -146,6 +149,108 @@
                     <button type="submit" class="dadban-btn km-submit" wire:loading.attr="disabled">{{ __($mode === 'image' ? 'media.add_images' : 'media.add_video') }}</button>
                     <span wire:loading>{{ __('ui.knowledge_management.s58') }}</span>
                 </form>
+
+            @elseif ($mode === 'tutorial')
+                <form wire:submit="saveTutorial" class="space-y-4">
+                    <p class="km-hint">{{ __('media.tutorial_hint') }}</p>
+                    <label>{{ __('media.tutorial_title') }}<input type="text" wire:model="tutorialTitle" class="dadban-input"></label>
+                    @error('tutorialTitle') <p class="dadban-error">{{ $message }}</p> @enderror
+                    <label>{{ __('media.tutorial_status') }}<select wire:model="tutorialStatus" class="dadban-input"><option value="published">{{ __('media.article_published') }}</option><option value="draft">{{ __('media.article_draft') }}</option></select></label>
+                    <label>{{ __('media.tutorial_goal') }}<textarea wire:model="tutorialDescription" rows="3" class="dadban-input"></textarea></label>
+                    <div class="km-row">
+                        <label>{{ __('media.tutorial_tags_label') }}<input type="text" wire:model="tutorialTags" class="dadban-input" placeholder="{{ __('media.media_tags_ph') }}"></label>
+                        <label>{{ __('media.tutorial_category') }}<input type="text" wire:model="tutorialCategory" class="dadban-input"></label>
+                        <label>{{ __('media.tutorial_model') }}<input type="text" wire:model="tutorialModelName" class="dadban-input"></label>
+                    </div>
+                    <label class="km-drop">{{ __('media.tutorial_main_video') }}
+                        <small>{{ __('media.tutorial_main_video_hint') }}</small>
+                        <input type="file" wire:model="tutorialMainVideo" accept=".mp4,.webm,.mov,.mkv" class="dadban-input">
+                    </label>
+                    @error('tutorialMainVideo') <p class="dadban-error">{{ $message }}</p> @enderror
+                    <h4>{{ __('media.tutorial_steps') }}</h4>
+                    @foreach ($tutorialSteps as $index => $step)
+                        <fieldset class="km-form space-y-4" wire:key="tutorial-step-{{ $index }}-{{ $step['id'] ?? 'new' }}">
+                            <legend><strong>{{ __('media.tutorial_step_label', ['number' => $index + 1]) }}</strong></legend>
+                            <div class="km-actions">
+                                <button type="button" wire:click="moveTutorialStep({{ $index }}, -1)">{{ __('media.tutorial_move_up') }}</button>
+                                <button type="button" wire:click="moveTutorialStep({{ $index }}, 1)">{{ __('media.tutorial_move_down') }}</button>
+                                <button type="button" class="km-danger" wire:click="removeTutorialStep({{ $index }})">{{ __('media.tutorial_remove_step') }}</button>
+                            </div>
+                            <label>{{ __('media.tutorial_step_title') }}<input type="text" wire:model="tutorialSteps.{{ $index }}.title" class="dadban-input"></label>
+                            @error('tutorialSteps.'.$index.'.title') <p class="dadban-error">{{ $message }}</p> @enderror
+                            <label>{{ __('media.tutorial_step_body') }}<textarea wire:model="tutorialSteps.{{ $index }}.body" rows="4" class="dadban-input"></textarea></label>
+                            @error('tutorialSteps.'.$index.'.body') <p class="dadban-error">{{ $message }}</p> @enderror
+                            <label>{{ __('media.tutorial_step_safety') }}<textarea wire:model="tutorialSteps.{{ $index }}.safety" rows="2" class="dadban-input"></textarea></label>
+                            <label class="km-drop">{{ __('media.tutorial_step_images') }}
+                                <input type="file" wire:model="tutorialStepImages.{{ $index }}" multiple accept=".jpg,.jpeg,.png,.webp,.gif,.svg" class="dadban-input">
+                            </label>
+                            @error('tutorialStepImages.'.$index.'.*') <p class="dadban-error">{{ $message }}</p> @enderror
+                            <label class="km-drop">{{ __('media.tutorial_step_video') }}
+                                <input type="file" wire:model="tutorialStepVideos.{{ $index }}" accept=".mp4,.webm,.mov,.mkv" class="dadban-input">
+                            </label>
+                            @error('tutorialStepVideos.'.$index) <p class="dadban-error">{{ $message }}</p> @enderror
+                            <div class="km-row">
+                                <label>{{ __('media.tutorial_video_start') }}<input type="text" dir="ltr" wire:model="tutorialSteps.{{ $index }}.video_start" class="dadban-input" placeholder="01:30"></label>
+                                <label>{{ __('media.tutorial_video_end') }}<input type="text" dir="ltr" wire:model="tutorialSteps.{{ $index }}.video_end" class="dadban-input" placeholder="02:10"></label>
+                            </div>
+                            @if (!empty($step['id']))
+                                @php $existingMedia = \App\Models\LegalSource::where('tutorial_step_id', $step['id'])->whereIn('source_type', ['image','video'])->get(); @endphp
+                                @if ($existingMedia->isNotEmpty())
+                                    <div><strong>{{ __('media.tutorial_existing_media') }}</strong>
+                                    @foreach ($existingMedia as $mediaSource)
+                                        <label class="km-switch-row"><span>{{ $mediaSource->title }} — {{ $mediaSource->index_state }}</span>
+                                            <span><input type="checkbox" wire:model="tutorialSteps.{{ $index }}.remove_media_ids" value="{{ $mediaSource->id }}"> {{ __('media.tutorial_remove_media') }}</span>
+                                        </label>
+                                    @endforeach</div>
+                                @endif
+                            @endif
+                        </fieldset>
+                    @endforeach
+                    <button type="button" class="dadban-btn" wire:click="addTutorialStep">{{ __('media.tutorial_add_step') }}</button>
+                    <button type="submit" class="dadban-btn km-submit" wire:loading.attr="disabled">{{ __('media.tutorial_save') }}</button>
+                    <span wire:loading>{{ __('ui.knowledge_management.s58') }}</span>
+                </form>
+
+            @elseif ($mode === 'qa')
+                <form wire:submit="saveQa" class="space-y-4">
+                    <label>{{ __('media.qa_question') }}<input type="text" wire:model="qaQuestion" class="dadban-input"></label>
+                    @error('qaQuestion') <p class="dadban-error">{{ $message }}</p> @enderror
+                    <label>{{ __('media.qa_variants') }}<small>{{ __('media.qa_variants_hint') }}</small><textarea wire:model="qaVariants" rows="3" class="dadban-input"></textarea></label>
+                    <label>{{ __('media.qa_answer') }}<textarea wire:model="qaAnswer" rows="5" class="dadban-input"></textarea></label>
+                    @error('qaAnswer') <p class="dadban-error">{{ $message }}</p> @enderror
+                    <div class="km-row">
+                        <label>{{ __('media.tutorial_category') }}<input type="text" wire:model="qaCategory" class="dadban-input"></label>
+                        <label>{{ __('media.tutorial_tags_label') }}<input type="text" wire:model="qaTags" class="dadban-input"></label>
+                    </div>
+                    <label>{{ __('media.qa_related_url') }}<input type="url" dir="ltr" wire:model="qaRelatedUrl" class="dadban-input"></label>
+                    <label class="km-switch-row"><span>{{ __('media.content_active') }}</span><span class="km-switch"><input type="checkbox" wire:model="qaActive"><span class="km-track"><span class="km-knob"></span></span></span></label>
+                    <button type="submit" class="dadban-btn km-submit">{{ __('media.qa_save') }}</button>
+                </form>
+                <form wire:submit="importQa" class="km-form space-y-4">
+                    <h4>{{ __('media.qa_import') }}</h4><p class="km-hint">{{ __('media.qa_import_hint') }}</p>
+                    <textarea wire:model="qaImportText" rows="5" class="dadban-input" placeholder="سؤال | جواب | شکل دیگر"></textarea>
+                    <label class="km-drop">{{ __('media.qa_import_file') }}<input type="file" wire:model="qaImportFile" accept=".txt,.csv,.xlsx" class="dadban-input"></label>
+                    <button type="submit" class="dadban-btn">{{ __('media.qa_import_button') }}</button>
+                </form>
+            @elseif ($mode === 'article')
+                <form wire:submit="saveArticle" class="space-y-4">
+                    <label>{{ __('media.article_title') }}<input type="text" wire:model="articleTitle" class="dadban-input"></label>
+                    @error('articleTitle') <p class="dadban-error">{{ $message }}</p> @enderror
+                    <label>{{ __('media.article_summary') }}<textarea wire:model="articleSummary" rows="3" class="dadban-input"></textarea></label>
+                    <label>{{ __('media.article_body') }}<textarea wire:model="articleBody" rows="12" class="dadban-input"></textarea></label>
+                    @error('articleBody') <p class="dadban-error">{{ $message }}</p> @enderror
+                    <div class="km-row">
+                        <label>{{ __('media.tutorial_category') }}<input type="text" wire:model="articleCategory" class="dadban-input"></label>
+                        <label>{{ __('media.tutorial_tags_label') }}<input type="text" wire:model="articleTags" class="dadban-input"></label>
+                        <label>{{ __('media.article_status') }}<select wire:model="articleStatus" class="dadban-input"><option value="draft">{{ __('media.article_draft') }}</option><option value="published">{{ __('media.article_published') }}</option></select></label>
+                    </div>
+                    <div class="km-row">
+                        <label>{{ __('media.article_slug') }}<input type="text" dir="ltr" wire:model="articleSlug" class="dadban-input"></label>
+                        <label>{{ __('media.article_external_url') }}<input type="url" dir="ltr" wire:model="articleExternalUrl" class="dadban-input"></label>
+                    </div>
+                    <label class="km-drop">{{ __('media.article_cover') }}<input type="file" wire:model="articleCover" accept=".jpg,.jpeg,.png,.webp,.gif,.svg" class="dadban-input"></label>
+                    <button type="submit" class="dadban-btn km-submit">{{ __('media.article_save') }}</button>
+                </form>
             @else
                 <form wire:submit="addLink" class="space-y-4">
                     <p class="km-hint">{{ __('ui.knowledge_management.s59') }}</p>
@@ -159,6 +264,66 @@
             @endif
             </div>
         </section>
+
+
+
+        @php $qas = $this->getQas(); $articles = $this->getArticles(); @endphp
+        @if ($qas->isNotEmpty())
+        <section class="km-panel" wire:poll.3s="pollSources"><div class="km-panel-head"><h3>{{ __('media.src_qa') }}</h3></div><div class="km-sources">
+            @foreach ($qas as $qa)<article class="km-source"><div class="km-source-main">
+                <div class="km-source-top"><strong>{{ $qa->question }}</strong><span class="km-badge">{{ $qa->active ? __('media.content_active') : __('ui.knowledge_management.s42') }}</span>@if($qa->category)<span class="km-badge">{{ $qa->category }}</span>@endif</div>
+                <small>{{ $qa->answer }}</small>
+                @foreach ($qa->sources as $qaSource)<small>{{ $qaSource->index_state }} — {{ $qaSource->indexProgress() }}%</small>@if($qaSource->index_error)<p class="dadban-error">{{ $qaSource->index_error }}</p>@endif @endforeach
+                <div class="km-actions"><button type="button" wire:click="editQa({{ $qa->id }})">{{ __('media.content_edit') }}</button><button type="button" wire:click="toggleQa({{ $qa->id }})">{{ $qa->active ? __('ui.knowledge_management.s42') : __('ui.knowledge_management.s43') }}</button><button type="button" class="km-danger" wire:click="deleteQa({{ $qa->id }})" wire:confirm="{{ __('ui.knowledge_management.confirm_delete') }}">{{ __('ui.knowledge_management.s83') }}</button></div>
+            </div></article>@endforeach
+        </div></section>@endif
+        @if ($articles->isNotEmpty())
+        <section class="km-panel" wire:poll.3s="pollSources"><div class="km-panel-head"><h3>{{ __('media.src_article') }}</h3></div><div class="km-sources">
+            @foreach ($articles as $article)<article class="km-source"><div class="km-source-main">
+                <div class="km-source-top"><strong>{{ $article->title }}</strong><span class="km-badge">{{ $article->status === 'published' ? __('media.article_published') : __('media.article_draft') }}</span>@if($article->category)<span class="km-badge">{{ $article->category }}</span>@endif</div>
+                @if($article->summary)<small>{{ $article->summary }}</small>@endif
+                <small dir="ltr">{{ $article->publicUrl() }}</small>
+                @foreach ($article->sources as $articleSource)<small>{{ $articleSource->source_type }}: {{ $articleSource->index_state }} — {{ $articleSource->indexProgress() }}%</small>@if($articleSource->index_error)<p class="dadban-error">{{ $articleSource->index_error }}</p>@endif @endforeach
+                <div class="km-actions"><button type="button" wire:click="editArticle({{ $article->id }})">{{ __('media.content_edit') }}</button><a href="{{ $article->publicUrl() }}" target="_blank" rel="noopener">{{ __('media.read_article') }}</a><button type="button" class="km-danger" wire:click="deleteArticle({{ $article->id }})" wire:confirm="{{ __('ui.knowledge_management.confirm_delete') }}">{{ __('ui.knowledge_management.s83') }}</button></div>
+            </div></article>@endforeach
+        </div></section>@endif
+
+        @php $tutorials = $this->getTutorials(); @endphp
+        @if ($tutorials->isNotEmpty())
+        <section class="km-panel" wire:poll.3s="pollSources">
+            <div class="km-panel-head"><h3>{{ __('media.tutorial_list') }}</h3></div>
+            <div class="km-sources">
+            @foreach ($tutorials as $tutorial)
+                <article class="km-source">
+                    <span class="km-icon km-i-video"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{!! $icons['tutorial'] !!}</svg></span>
+                    <div class="km-source-main">
+                        <div class="km-source-top"><strong>{{ $tutorial->title }}</strong>
+                            <span class="km-badge">{{ __('media.src_tutorial') }}</span>
+                            <span class="km-badge">{{ $tutorial->steps->count() }} {{ __('media.tutorial_steps') }}</span>
+                            @if ($tutorial->model_name)<span class="km-badge">{{ $tutorial->model_name }}</span>@endif
+                        </div>
+                        @if ($tutorial->description)<small>{{ $tutorial->description }}</small>@endif
+                        @foreach ($tutorial->steps as $step)
+                            <div class="km-form">
+                                <strong>{{ __('media.tutorial_step_label', ['number' => $step->position]) }} — {{ $step->title }}</strong>
+                                @foreach ($step->sources as $stepSource)
+                                    <small>{{ $stepSource->source_type === 'tutorial_step' ? __('ui.knowledge_management.s6') : ($stepSource->source_type === 'image' ? __('media.src_image') : __('media.src_video')) }}: {{ $stepSource->index_state }} — {{ $stepSource->indexProgress() }}%</small>
+                                    @if ($stepSource->index_state === 'failed' && $stepSource->index_error)<p class="dadban-error">{{ $stepSource->index_error }}</p>@endif
+                                @endforeach
+                            </div>
+                        @endforeach
+                        <div class="km-actions">
+                            <button type="button" wire:click="editTutorial({{ $tutorial->id }})">{{ __('media.tutorial_edit') }}</button>
+                            @if ($tutorial->slug && $tutorial->status === 'published')<a href="{{ $tutorial->publicUrl() }}" target="_blank" rel="noopener">{{ __('media.view_tutorial') }}</a>@endif
+                            <button type="button" wire:click="retryTutorial({{ $tutorial->id }})">{{ __('media.tutorial_retry') }}</button>
+                            <button type="button" class="km-danger" wire:click="deleteTutorial({{ $tutorial->id }})" wire:confirm="{{ __('ui.knowledge_management.confirm_delete') }}">{{ __('ui.knowledge_management.s83') }}</button>
+                        </div>
+                    </div>
+                </article>
+            @endforeach
+            </div>
+        </section>
+        @endif
 
         <section class="km-panel" wire:poll.3s="pollSources">
             <div class="km-panel-head"><h3>{{ __('knowledge.sources_title') }}</h3></div>

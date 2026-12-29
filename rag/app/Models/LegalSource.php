@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\MediaIndexer;
 use App\Services\PersianChunker;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +14,7 @@ class LegalSource extends Model
 
     public const CHUNK_STEP = 700;
 
-    protected $fillable = ['bot_id', 'title', 'url', 'body', 'active', 'source_type', 'content_hash', 'auto_sync', 'synced_at', 'index_state', 'index_error', 'media_path', 'media_mime', 'media_size', 'media_duration', 'media_meta', 'manual_tags', 'manual_description'];
+    protected $fillable = ['bot_id', 'title', 'url', 'body', 'active', 'source_type', 'content_hash', 'auto_sync', 'synced_at', 'index_state', 'index_error', 'media_path', 'media_mime', 'media_size', 'media_duration', 'media_meta', 'manual_tags', 'manual_description', 'tutorial_id', 'tutorial_step_id', 'step_position', 'article_id', 'qa_id'];
 
     public function indexProgress(?int $readyChunks = null): int
     {
@@ -82,7 +83,7 @@ class LegalSource extends Model
         // Deleting a media source deletes its files (original + frames).
         static::deleted(function (self $source) {
             if ($source->isMedia()) {
-                $dir = \App\Services\MediaIndexer::mediaDir($source->id);
+                $dir = MediaIndexer::mediaDir($source->id);
                 if (is_dir($dir)) {
                     foreach (glob($dir.'/*') ?: [] as $file) {
                         @unlink($file);
@@ -94,6 +95,26 @@ class LegalSource extends Model
                 }
             }
         });
+    }
+
+    public function tutorial()
+    {
+        return $this->belongsTo(KnowledgeTutorial::class, 'tutorial_id');
+    }
+
+    public function tutorialStep()
+    {
+        return $this->belongsTo(KnowledgeTutorialStep::class, 'tutorial_step_id');
+    }
+
+    public function article()
+    {
+        return $this->belongsTo(KnowledgeArticle::class, 'article_id');
+    }
+
+    public function qa()
+    {
+        return $this->belongsTo(KnowledgeQa::class, 'qa_id');
     }
 
     public function versions()

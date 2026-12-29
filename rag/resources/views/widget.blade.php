@@ -93,6 +93,14 @@ function mediaGuide(m,a){
  if(!@js((bool) ($bot->show_sources ?? true))||!m.refs)return;
  const seen=new Set();
  for(const r of m.refs){
+  if(r.link_url&&/^https?:\/\//i.test(r.link_url)&&!seen.has('link:'+r.link_url)){
+   seen.add('link:'+r.link_url);
+   const card=node('figure','',a);card.className='media-guide';
+   node('h4',(r.link_label||'')+' — '+(r.title||''),card);
+   const cap=node('figcaption','',card);cap.textContent=r.text||'';
+   const link=node('a',r.link_label||r.link_url,card);link.href=r.link_url;link.target='_blank';link.rel='noopener noreferrer';link.style.display='inline-block';link.style.margin='0 12px 12px';
+  }
+ }
   const media=r.media;if(!media)continue;
   const key=(media.image_url||media.video_url||'')+'@'+(media.start??'');
   if(seen.has(key))continue;seen.add(key);
@@ -155,7 +163,7 @@ const a=node('article','',box);a.className=m.role+(m.role==='user'?'':' md');
 if(m.role==='user')a.textContent=m.body;else a.innerHTML=dadbanMarkdown((m.role==='human'?@json(__('ui.widget.s5')):'')+m.body);
 mediaGuide(m,a);
 if(@js((bool) ($bot->show_sources ?? true))&&m.refs&&m.refs.length){const wrap=node('details','',a);wrap.className='cites';const count=String(m.refs.length).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);node('summary',@json(__('ui.muchat.cite_sources_count')).replace(':count',count),wrap);const list=node('div','',wrap);list.className='cite-list';
-m.refs.forEach((r,i)=>{const art=(r.text||'').match(/ماده\s*[0-9۰-۹]+/);const vtime=r.media&&r.media.start!=null?' — '+@json(__('media.video_at'))+' '+String(Math.floor(r.media.start/60)).padStart(2,'0')+':'+String(Math.floor(r.media.start%60)).padStart(2,'0'):'';const label='['+(i+1)+'] '+(r.title||'')+(r.source?' — '+r.source:'')+(art?' — '+art[0]:'')+vtime;
+m.refs.forEach((r,i)=>{const art=(r.text||'').match(/ماده\s*[0-9۰-۹]+/);const vtime=r.media&&r.media.start!=null?' — '+@json(__('media.video_at'))+' '+String(Math.floor(r.media.start/60)).padStart(2,'0')+':'+String(Math.floor(r.media.start%60)).padStart(2,'0'):'';const label='['+(i+1)+'] '+(r.tutorial_id?@json(__('media.tutorial_label'))+' — ':'')+(r.title||'')+(r.source?' — '+r.source:'')+(art?' — '+art[0]:'')+vtime;
 const item=node('details','',list);item.className='cite-item';node('summary',label,item);node('p',r.text||'',item);
 if(/^https?:\/\//i.test(r.url||'')){const link=node('a',@json(__('ui.muchat.cite_open')),item);link.href=r.url;link.target='_blank';link.rel='noopener noreferrer';link.title=@json(__('ui.muchat.cite_open'))}
 else{const b=node('button',@json(__('ui.muchat.cite_chunk')),item);b.type='button';b.onclick=()=>{const d=document.createElement('dialog');node('strong',label,d);node('p',r.text||'',d);const c=node('button',@json(__('ui.muchat.cite_close')),d);c.onclick=()=>d.close();d.onclose=()=>d.remove();document.body.append(d);d.showModal()}}})}

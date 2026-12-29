@@ -65,7 +65,7 @@ class LawSearch
                 $score = count(array_intersect($words, $tokens));
                 if ($score > $best && $this->matchesIdentifiers($query, $s->title.' '.$part) && $score >= ceil(count($words) * 0.6) && ! array_diff(array_filter($words, 'is_numeric'), $tokens)) {
                     $best = $score;
-                    $hits[$s->id] = ['source_id' => $s->id, 'title' => $s->title, 'url' => $s->url, 'text' => mb_strimwidth(trim($part), 0, 2000, '…'), 'score' => $score, 'source' => __('ui.law_search.s1')];
+                    $hits[$s->id] = ['source_id' => $s->id, 'title' => $s->title, 'url' => $s->url, 'text' => mb_strimwidth(trim($part), 0, 2000, '…'), 'score' => $score, 'source' => __('ui.law_search.s1'), 'tutorial_id' => $s->tutorial_id, 'tutorial_step_id' => $s->tutorial_step_id, 'step_position' => $s->step_position, 'article_id' => $s->article_id, 'qa_id' => $s->qa_id];
                 }
             }
         }

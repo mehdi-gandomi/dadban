@@ -150,7 +150,7 @@ class VectorSearch
         } elseif (! method_exists(DB::connection()->getPdo(), 'sqliteCreateFunction')) {
             // Some PHP builds ship pdo_sqlite without the UDF registration
             // method; score in PHP instead of silently returning no refs.
-            return $rows->addSelect('s.id as source_id', 's.title', 's.url', 's.source_type', 'k.excerpt as text', 'k.media_meta', 'k.embedding')->get()
+            return $rows->addSelect('s.id as source_id', 's.title', 's.url', 's.source_type', 'k.excerpt as text', 'k.media_meta', 'k.tutorial_id', 'k.tutorial_step_id', 'k.step_position', 'k.article_id', 'k.qa_id', 'k.embedding')->get()
                 ->map(function ($row) use ($vector) {
                     $data = json_decode($row->embedding, true);
                     $row->score = is_array($data) && count($data) === count($vector)
@@ -179,6 +179,6 @@ class VectorSearch
             $rows->selectRaw('vector_similarity(k.embedding) as score');
         }
 
-        return $rows->addSelect('s.id as source_id', 's.title', 's.url', 's.source_type', 'k.excerpt as text', 'k.media_meta')->orderByDesc('score')->limit(8)->get()->filter(fn ($row) => $row->score >= 0.45)->map(fn ($row) => self::withMedia((array) $row))->values()->all();
+        return $rows->addSelect('s.id as source_id', 's.title', 's.url', 's.source_type', 'k.excerpt as text', 'k.media_meta', 'k.tutorial_id', 'k.tutorial_step_id', 'k.step_position', 'k.article_id', 'k.qa_id')->orderByDesc('score')->limit(8)->get()->filter(fn ($row) => $row->score >= 0.45)->map(fn ($row) => self::withMedia((array) $row))->values()->all();
     }
 }

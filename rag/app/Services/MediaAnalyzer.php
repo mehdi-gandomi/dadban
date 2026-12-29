@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AppSetting;
 use App\Models\LegalSetting;
 
 /**
@@ -43,7 +44,7 @@ class MediaAnalyzer
         }
         $hash = hash_file('sha256', $path);
         $cacheKey = 'vision_cache_'.$hash.'_'.substr(hash('sha256', $bot->vision_provider.'|'.$model), 0, 12);
-        $cached = \App\Models\AppSetting::get($cacheKey);
+        $cached = AppSetting::get($cacheKey);
         if ($cached) {
             $data = json_decode($cached, true);
             if (is_array($data)) {
@@ -70,7 +71,7 @@ class MediaAnalyzer
             $this->recordUsage($bot, $provider, $model, $response->json('usage') ?? []);
             $content = (string) $response->json('choices.0.message.content');
             $data = $this->parseVisionJson($content);
-            \App\Models\AppSetting::put($cacheKey, json_encode($data, JSON_UNESCAPED_UNICODE));
+            AppSetting::put($cacheKey, json_encode($data, JSON_UNESCAPED_UNICODE));
 
             return array_merge($base, $data, ['ocr' => $ocr !== '' ? $ocr : ($data['ocr'] ?? '')]);
         } catch (\Throwable $e) {
