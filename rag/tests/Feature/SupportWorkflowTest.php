@@ -156,6 +156,8 @@ test('a shop bot uses its own sources and the preview sends draft settings only 
     $page->ask();
     Http::assertNothingSent();
     $page->useModel = true;
+    // ask() clears the composer like a chat UI, so type the question again.
+    $page->question = 'زمان ارسال سفارش';
     $page->ask();
     Http::assertSentCount(1);
     Http::assertSent(fn ($req) => $req['temperature'] === 0.3 && str_contains($req['messages'][0]['content'], 'پیش‌نویس') && ! str_contains($req['messages'][0]['content'], 'پرونده'));

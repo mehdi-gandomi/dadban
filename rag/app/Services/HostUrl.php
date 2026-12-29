@@ -90,6 +90,7 @@ class HostUrl
             if ($scheme !== 'http') {
                 return false;
             }
+
             // Loopback 127/8 and RFC1918 private LAN ranges.
             return ($long & 0xFF000000) === ip2long('127.0.0.0')
                 || ($long & 0xFF000000) === ip2long('10.0.0.0')
@@ -97,7 +98,7 @@ class HostUrl
                 || ($long & 0xFFFF0000) === ip2long('192.168.0.0');
         }
         if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-            $packed = inet_pton(AF_INET6, $host);
+            $packed = inet_pton($host);
             // fe80::/10 link-local: never.
             if ($packed !== false && (ord($packed[0]) === 0xFE && (ord($packed[1]) & 0xC0) === 0x80)) {
                 return false;

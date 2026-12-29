@@ -29,6 +29,7 @@ class VectorSearch
             }
             if (count($texts) > 1) {
                 $half = (int) ceil(count($texts) / 2);
+
                 return array_merge($this->embed($bot, array_slice($texts, 0, $half)), $this->embed($bot, array_slice($texts, $half)));
             }
             $text = $texts[0];
@@ -36,8 +37,11 @@ class VectorSearch
                 $mid = (int) (mb_strlen($text) / 2);
                 $parts = $this->embed($bot, [mb_substr($text, 0, $mid), mb_substr($text, $mid)]);
                 $avg = [];
-                foreach ($parts[0] as $i => $v) { $avg[$i] = ($v + $parts[1][$i]) / 2; }
+                foreach ($parts[0] as $i => $v) {
+                    $avg[$i] = ($v + $parts[1][$i]) / 2;
+                }
                 $norm = sqrt(array_sum(array_map(fn ($n) => $n * $n, $avg))) ?: 1;
+
                 return [array_map(fn ($n) => $n / $norm, $avg)];
             }
             throw $e;
@@ -130,6 +134,22 @@ class VectorSearch
         $vector = $this->embed($bot, [$query])[0];
         if (DB::getDriverName() === 'pgsql') {
             $rows->selectRaw('1 - (k.embedding <=> ?::vector) as score', [json_encode($vector)]);
+        } elseif (! method_exists(DB::connection()->getPdo(), 'sqliteCreateFunction')) {
+            // Some PHP builds ship pdo_sqlite without the UDF registration
+            // method; score in PHP instead of silently returning no refs.
+            return $rows->addSelect('s.title', 's.url', 'k.excerpt as text', 'k.embedding')->get()
+                ->map(function ($row) use ($vector) {
+                    $data = json_decode($row->embedding, true);
+                    $row->score = is_array($data) && count($data) === count($vector)
+                        ? array_sum(array_map(fn ($n, $i) => $n * $vector[$i], $data, array_keys($data)))
+                        : -1;
+                    unset($row->embedding);
+
+                    return $row;
+                })
+                ->filter(fn ($row) => $row->score >= 0.45)
+                ->sortByDesc('score')->take(4)
+                ->map(fn ($row) => (array) $row)->values()->all();
         } else {
             DB::connection()->getPdo()->sqliteCreateFunction('vector_similarity', static function ($value) use ($vector) {
                 $data = json_decode($value, true);
@@ -141,7 +161,7 @@ class VectorSearch
                     $score += $n * $vector[$i];
                 }
 
-return $score;
+                return $score;
             }, 1);
             $rows->selectRaw('vector_similarity(k.embedding) as score');
         }
