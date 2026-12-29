@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\LegalSetting;
+use App\Models\LegalSource;
 use App\Models\McpServer;
 use App\Models\Organization;
 use App\Services\LegalAnswer;
@@ -91,18 +92,26 @@ test('digikala catalog prices append to buying answers and no key means no inven
         ->and($withPrice['body'])->toContain('ممکن است تغییر کند');
 });
 
-test('sewing seeder diagram falls back to svg without gd', function () {
-    // Mehdi's Docker image had no GD and the seeder crashed on
-    // imagecreatetruecolor(); the template must complete in any
-    // environment, so diagram() guards GD and svgDiagram() is the fallback.
-    $template = app(SewingBotTemplate::class);
-    $svg = new ReflectionMethod($template, 'svgDiagram');
-    foreach (['motor', 'thread'] as $kind) {
-        $path = $svg->invoke($template, $kind);
-        expect($path)->toEndWith('.svg')
-            ->and(is_file($path))->toBeTrue()
-            ->and(file_get_contents($path))->toContain('<svg');
-    }
+test('sewing seeder uses ready-made assets and stores their paths', function () {
+    // Sample images/video are rendered beforehand and shipped in the repo;
+    // the seeder must never draw with PHP/GD (Mehdi's image has no GD and
+    // the old seeder crashed on imagecreatetruecolor()).
     expect(file_get_contents(app_path('Services/SewingBotTemplate.php')))
-        ->toContain("function_exists('imagecreatetruecolor')");
+        ->not->toContain('imagecreatetruecolor')
+        ->not->toContain('imagepng');
+    foreach (['step1-power-off.png', 'step2-motor-belt.png', 'step3-test.png', 'thread-path.png',
+        'needle-oiling.png', 'infographic.png', 'article-cover.png', 'belt-tutorial.mp4'] as $asset) {
+        expect(is_file(database_path('seeders/assets/sewing/'.$asset.'.b64')))->toBeTrue($asset);
+    }
+    $org = Organization::firstOrFail();
+    $bot = app(SewingBotTemplate::class)->create($org);
+    $media = LegalSource::where('bot_id', $bot->id)->whereNotNull('media_path')->get();
+    expect($media->count())->toBeGreaterThanOrEqual(5);
+    foreach ($media as $source) {
+        expect(is_file(storage_path('app/'.$source->media_path)))->toBeTrue($source->media_path);
+    }
+    // Re-running completes a partial seed without duplicating media.
+    app(SewingBotTemplate::class)->create($org);
+    expect(LegalSource::where('bot_id', $bot->id)->whereNotNull('media_path')->count())
+        ->toBe($media->count());
 });
