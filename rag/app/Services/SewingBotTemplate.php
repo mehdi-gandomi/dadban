@@ -234,9 +234,12 @@ FA],
         if (! is_file($encoded)) {
             return $path;
         }
-        $decoded = sys_get_temp_dir().'/dadban-sewing-'.$name;
-        if (! is_file($decoded) || filesize($decoded) === 0) {
-            file_put_contents($decoded, base64_decode((string) file_get_contents($encoded), true));
+        // Unique temp file per call: a shared fixed path can be truncated
+        // by a concurrent seed/test run while another copy is reading it.
+        $decoded = tempnam(sys_get_temp_dir(), 'dadban-sewing-').'-'.$name;
+        $binary = base64_decode((string) file_get_contents($encoded), true);
+        if ($binary === false || file_put_contents($decoded, $binary) === false) {
+            return $path;
         }
 
         return $decoded;
