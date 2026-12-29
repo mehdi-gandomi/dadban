@@ -21,6 +21,9 @@ Route::get('/join/login', function () {
 });
 Route::post('/join', JoinTeamController::class)->middleware('throttle:10,1');
 Route::get('/', fn () => view('landing', ['bot' => LegalSetting::current()]));
+Route::get('/sewing', fn () => view('sewing-landing', [
+    'bot' => LegalSetting::where('name', \App\Services\SewingBotTemplate::NAME)->first(),
+]));
 Route::get('/widget/{bot}', [WidgetController::class, 'show']);
 Route::get('/articles/{slug}', [ContentController::class, 'article']);
 Route::get('/tutorials/{slug}', [ContentController::class, 'tutorial']);
