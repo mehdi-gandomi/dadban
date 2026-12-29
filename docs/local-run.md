@@ -54,6 +54,29 @@ docker compose up --build
 
 فقط سرویس `app` ایمیج `dadban:latest` را بیلد می‌کند و queue و reverb و scheduler از همان ایمیج استفاده می‌کنند تا روی اینترنت کند، بیلد چند بار تکرار نشود. مرحلهٔ فرانت در Dockerfile بایندینگ بومی rolldown برای لینوکس را صریح و هم‌نسخه با lockfile نصب می‌کند، چون `package-lock.json` روی ویندوز ساخته شده و `npm ci` بایندینگ پلتفرم‌های دیگر را نصب نمی‌کند (خطای `Cannot find module @rolldown/binding-linux-x64-gnu`).
 
+### کش دانلود بیلد و قطع‌کردن آن
+
+دانلودهای apt و npm و composer در کش BuildKit نگه داشته می‌شوند تا وقتی پکیجی به Dockerfile اضافه می‌شود، همهٔ فایل‌ها از اول دانلود نشوند. اولین rebuild بعد از این تغییر کش را پر می‌کند و ممکن است یک بار دانلود داشته باشد؛ از rebuild بعدی فایل‌های دانلودشده دوباره استفاده می‌شوند. حالت عادی با کش:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
+
+اگر خواستی کش دانلود قطع باشد (نه استفاده شود، نه نگه داشته شود):
+
+```powershell
+$env:DADBAN_BUILD_CACHE = "0"
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+Remove-Item Env:DADBAN_BUILD_CACHE
+```
+
+این فقط کش دانلود apt/npm/composer را قطع می‌کند و کش لایه‌های داکر سر جایش می‌ماند. برای بیلد کاملاً بدون کش لایه‌ها (همهٔ مرحله‌ها از اول اجرا می‌شوند و دانلودها هم تکرار می‌شوند):
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.dev.yml build --no-cache
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+```
+
 شش سرویس بالا می‌آید: `db` (PostgreSQL + افزونهٔ pgvector، دیتابیس برداری)، `redis` (صف، کش و سشن)، `app` روی 8077، `queue`، `reverb` روی 8087 و `scheduler`. مایگریشن هنگام بالا آمدن `app` خودکار اجرا می‌شود و افزونهٔ `vector` را فعال می‌کند؛ بقیهٔ سرویس‌ها منتظر سالم‌شدن دیتابیس می‌مانند. داده در volumeهای `dadban-pgdata` (دیتابیس و embeddingها) و `dadban-storage` (فایل‌ها) می‌ماند و با خاموش‌کردن کانتینر پاک نمی‌شود. توقف: `Ctrl+C` و بعد `docker compose down` (بدون `-v` تا داده بماند). پورت دیتابیس فقط روی `127.0.0.1:5432` باز است و با `DB_FORWARD_PORT` در `.env` ریشه عوض می‌شود.
 
 ### embedding کجا ذخیره می‌شود؟

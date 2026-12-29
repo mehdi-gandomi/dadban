@@ -196,10 +196,10 @@ FA],
         return [
             ['title' => 'نمونه: تصویر موتور و پیچ تنظیم تسمه', 'tags' => 'نمونه، موتور، تسمه، پیچ تنظیم',
                 'description' => 'تصویر راهنمای موتور چرخ خیاطی: پیچ تنظیم تسمه سمت راست موتور است. برای سفت‌کردن تسمهٔ شل، اول برق را قطع کن، پیچ را شل کن، موتور را عقب بکش و دوباره پیچ را محکم کن.',
-                'file' => $this->diagram('motor'), 'mime' => 'image/png'],
+                'file' => $motor = $this->diagram('motor'), 'mime' => str_ends_with($motor, '.svg') ? 'image/svg+xml' : 'image/png'],
             ['title' => 'نمونه: تصویر مسیر نخ و دیسک کشش', 'tags' => 'نمونه، نخ‌کشی، کشش نخ، سوزن',
                 'description' => 'تصویر راهنمای مسیر نخ: نخ از قرقره از راهنماها و دیسک کشش رد می‌شود و به سوزن می‌رسد. نخ پاره شدن بیشتر از نخ‌کشی اشتباه یا سوزن کند است.',
-                'file' => $this->diagram('thread'), 'mime' => 'image/png'],
+                'file' => $thread = $this->diagram('thread'), 'mime' => str_ends_with($thread, '.svg') ? 'image/svg+xml' : 'image/png'],
             ['title' => 'نمونه: اینفوگرافیک عیب‌یابی سریع چرخ خیاطی', 'tags' => 'نمونه، اینفوگرافیک، عیب‌یابی',
                 'description' => 'اینفوگرافیک عیب‌یابی سریع: نخ پاره می‌شود یعنی مسیر نخ و سوزن را چک کن؛ بخیه جا می‌اندازد یعنی سوزن و ماسوره؛ پارچه گیر می‌کند یعنی زیر صفحه را تمیز کن؛ تسمه شل است یعنی پیچ موتور را تنظیم کن؛ بوی سوختگی یعنی خاموش کن و به تعمیرکار زنگ بزن.',
                 'file' => $this->infographic(), 'mime' => 'image/svg+xml'],
@@ -226,6 +226,12 @@ FA],
     /** Simple labelled diagram drawn by us (no third-party image). */
     private function diagram(string $kind): string
     {
+        // The seeder must complete in any environment: without GD (the
+        // Docker image now ships it, a bare PHP may not) fall back to an
+        // SVG diagram instead of crashing on imagecreatetruecolor().
+        if (! function_exists('imagecreatetruecolor') || ! function_exists('imagepng')) {
+            return $this->svgDiagram($kind);
+        }
         $path = tempnam(sys_get_temp_dir(), 'sewing-').'.png';
         $image = imagecreatetruecolor(960, 640);
         $bg = imagecolorallocate($image, 245, 248, 246);
@@ -256,6 +262,31 @@ FA],
             imagestring($image, 5, 520, 555, 'NEEDLE', $ink);
         }
         imagepng($image, $path);
+
+        return $path;
+    }
+
+    /** GD-less fallback diagram: same labels, plain SVG. */
+    private function svgDiagram(string $kind): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'sewing-').'.svg';
+        $body = $kind === 'motor'
+            ? '<circle cx="330" cy="320" r="190" fill="#0e7490"/><circle cx="330" cy="320" r="75" fill="#f5f8f6"/>'
+                .'<line x1="330" y1="140" x2="760" y2="140" stroke="#10231c" stroke-width="4"/>'
+                .'<line x1="330" y1="500" x2="760" y2="500" stroke="#10231c" stroke-width="4"/>'
+                .'<ellipse cx="760" cy="320" rx="120" ry="180" fill="#10231c"/>'
+                .'<circle cx="560" cy="320" r="45" fill="#ffb020"/>'
+                .'<text x="560" y="210" font-size="28" font-weight="700" fill="#10231c" text-anchor="middle">BELT TENSION SCREW</text>'
+                .'<text x="330" y="570" font-size="28" font-weight="700" fill="#10231c" text-anchor="middle">MOTOR</text>'
+                .'<text x="760" y="570" font-size="28" font-weight="700" fill="#10231c" text-anchor="middle">HAND WHEEL</text>'
+            : '<polyline points="140,520 140,90 480,90 480,560" fill="none" stroke="#10231c" stroke-width="4"/>'
+                .'<circle cx="480" cy="330" r="85" fill="#0e7490"/>'
+                .'<line x1="480" y1="500" x2="480" y2="600" stroke="#ffb020" stroke-width="6"/>'
+                .'<text x="140" y="50" font-size="28" font-weight="700" fill="#10231c" text-anchor="middle">SPOOL</text>'
+                .'<text x="480" y="470" font-size="28" font-weight="700" fill="#10231c" text-anchor="middle">TENSION DISCS</text>'
+                .'<text x="560" y="590" font-size="28" font-weight="700" fill="#10231c">NEEDLE</text>';
+        file_put_contents($path, '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640">'
+            .'<rect width="960" height="640" fill="#f5f8f6"/>'.$body.'</svg>');
 
         return $path;
     }
@@ -298,6 +329,9 @@ FA],
             return null;
         }
         $frame = $this->diagram('motor');
+        if (! str_ends_with($frame, '.png')) {
+            return null; // no GD: sample video is optional, seeder completes without it
+        }
         $out = tempnam(sys_get_temp_dir(), 'sewing-video-').'.mp4';
         shell_exec(escapeshellcmd($ffmpeg).' -y -loop 1 -i '.escapeshellarg($frame)
             .' -f lavfi -i sine=frequency=330:d=8 -t 8 -vf scale=960:640 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest '
