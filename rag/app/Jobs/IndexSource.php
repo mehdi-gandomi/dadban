@@ -45,6 +45,16 @@ class IndexSource implements ShouldQueue
             $source->revision = (string) Str::uuid();
             DB::table('knowledge_chunks')->where('source_id', $source->id)->delete();
         }
+        // A ready-made video must never crash the seeder (or a sync queue)
+        // on a runtime without ffmpeg: keep the file, mark the Persian
+        // reason, and let a later retry index it once ffmpeg exists.
+        if ($ready && $source->source_type === 'video' && ! MediaIndexer::ffmpegAvailable()) {
+            $source->index_state = 'failed';
+            $source->index_error = __('media.ffmpeg_missing');
+            $source->save();
+
+            return;
+        }
         $source->index_state = $ready ? 'pending' : 'off';
         $source->index_error = null;
         $source->save();

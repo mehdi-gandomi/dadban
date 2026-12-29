@@ -115,3 +115,27 @@ test('sewing seeder uses ready-made assets and stores their paths', function () 
     expect(LegalSource::where('bot_id', $bot->id)->whereNotNull('media_path')->count())
         ->toBe($media->count());
 });
+
+test('sewing seeder completes without ffmpeg and marks video indexing failed in persian', function () {
+    // CI runners have no ffmpeg; the ready-made video is still stored and
+    // only its indexing waits, with a clear Persian reason.
+    config(['legal.media.ffmpeg' => '/nonexistent-ffmpeg', 'legal.providers.avalai.key' => 'test']);
+    Http::fake([
+        '*/embeddings' => fn ($request) => Http::response([
+            'data' => array_map(fn ($i) => ['embedding' => [0.1, 0.99], 'index' => $i], array_keys((array) $request['input'])),
+            'usage' => ['total_tokens' => 10],
+        ]),
+        '*/chat/completions' => Http::response([
+            'choices' => [['message' => ['content' => '{"description":"موتور","parts":[],"problems":"","steps":"","ocr":""}']]],
+            'usage' => ['prompt_tokens' => 10, 'completion_tokens' => 5],
+        ]),
+    ]);
+    $org = Organization::firstOrFail();
+    LegalSetting::findOrFail(1)->update(['embedding_model' => 'text-embedding-3-small']);
+    $bot = app(SewingBotTemplate::class)->create($org);
+    $video = LegalSource::where('bot_id', $bot->id)->where('source_type', 'video')->first();
+    expect($video)->not->toBeNull()
+        ->and(is_file(storage_path('app/'.$video->media_path)))->toBeTrue()
+        ->and($video->index_state)->toBe('failed')
+        ->and($video->index_error)->toContain('ffmpeg');
+});

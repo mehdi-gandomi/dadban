@@ -318,7 +318,17 @@ class MediaIndexer
         ]);
     }
 
+    public static function ffmpegAvailable(): bool
+    {
+        return self::findTool((string) config('legal.media.ffmpeg', 'ffmpeg')) !== null;
+    }
+
     private function tool(string $name): ?string
+    {
+        return self::findTool($name);
+    }
+
+    private static function findTool(string $name): ?string
     {
         if (str_contains($name, '/') || str_contains($name, '\\')) {
             return is_executable($name) ? $name : null;
