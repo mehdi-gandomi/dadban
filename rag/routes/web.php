@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ContentController;
 use App\Http\Controllers\DeskController;
 use App\Http\Controllers\JoinTeamController;
 use App\Http\Controllers\MediaController;
@@ -21,6 +22,8 @@ Route::get('/join/login', function () {
 Route::post('/join', JoinTeamController::class)->middleware('throttle:10,1');
 Route::get('/', fn () => view('landing', ['bot' => LegalSetting::current()]));
 Route::get('/widget/{bot}', [WidgetController::class, 'show']);
+Route::get('/articles/{slug}', [ContentController::class, 'article']);
+Route::get('/tutorials/{slug}', [ContentController::class, 'tutorial']);
 Route::get('/knowledge-media/{source}/{file}', [MediaController::class, 'show'])->whereNumber('source');
 Route::get('/embed/{bot}/widget.js', [WidgetController::class, 'script']);
 Route::redirect('/login', '/admin/login')->name('login');

@@ -3,9 +3,14 @@
 namespace App\Services;
 
 use App\Jobs\IndexSource;
+use App\Models\KnowledgeArticle;
+use App\Models\KnowledgeQa;
+use App\Models\KnowledgeTutorial;
 use App\Models\LegalSetting;
 use App\Models\LegalSource;
+use App\Models\McpServer;
 use App\Models\Organization;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Ready-made sewing-machine guide bot (sample). Idempotent: creating it
@@ -22,6 +27,10 @@ class SewingBotTemplate
     {
         $existing = LegalSetting::where('organization_id', $organization->id)->where('name', self::NAME)->first();
         if ($existing) {
+            $existing->update(['access_qa' => true, 'access_articles' => true, 'access_tutorials' => true, 'access_knowledge' => true]);
+            $this->ensureTutorial($existing);
+            $this->ensureContentLibrary($existing);
+
             return $existing;
         }
         $donor = LegalSetting::where('organization_id', $organization->id)->orderBy('id')->first();
@@ -46,8 +55,9 @@ class SewingBotTemplate
             'dadras' => false,
             'business_name' => __('media.sample_business'),
             'support_phone' => __('media.sample_support'),
+            'access_qa' => true, 'access_articles' => true, 'access_tutorials' => true, 'access_knowledge' => true,
         ]);
-        \App\Models\McpServer::where('name', 'like', '%دیجی‌کالا%')->whereNull('bot_id')
+        McpServer::where('name', 'like', '%دیجی‌کالا%')->whereNull('bot_id')
             ->update(['bot_id' => $bot->id]);
         foreach ($this->textSources() as $source) {
             $record = LegalSource::create([
@@ -69,7 +79,80 @@ class SewingBotTemplate
                 $video, 'video/mp4');
         }
 
+        $this->ensureTutorial($bot);
+        $this->ensureContentLibrary($bot);
+
         return $bot;
+    }
+
+    /** One complete sample tutorial: ordered steps with text, diagrams,
+     *  infographic and ranges of the main sample video. Idempotent. */
+    private function ensureTutorial(LegalSetting $bot): void
+    {
+        if (! Schema::hasTable('knowledge_tutorials')
+            || KnowledgeTutorial::where('bot_id', $bot->id)->where('title', 'نمونه: تنظیم کامل تسمهٔ چرخ خیاطی')->exists()) {
+            return;
+        }
+        $video = $this->sampleVideo();
+        app(TutorialManager::class)->save($bot, [
+            'title' => 'نمونه: تنظیم کامل تسمهٔ چرخ خیاطی',
+            'description' => 'آموزش کامل نمونه برای سفت‌کردن تسمهٔ شل با متن، تصویر، اینفوگرافیک و فیلم.',
+            'tags' => 'نمونه، تسمه، موتور، تنظیم تسمه',
+            'category' => 'عیب‌یابی',
+            'model_name' => 'مدل نمونه',
+            'active' => true,
+        ], [
+            ['title' => 'قطع برق و بازکردن قاب موتور', 'body' => 'چرخ را خاموش و از برق جدا کن، پا را از پدال بردار و قاب یا درپوش موتور را باز کن.', 'safety' => 'تا پایان کار برق وصل نباشد.', 'video_start' => 0, 'video_end' => 3,
+                'media' => [['path' => $this->infographic(), 'mime' => 'image/svg+xml', 'name' => 'infographic.svg', 'type' => 'image']]],
+            ['title' => 'شل‌کردن پیچ و عقب‌کشیدن موتور', 'body' => 'پیچ تنظیم تسمه در سمت راست موتور را کمی شل کن و موتور را آرام عقب بکش تا تسمه سفت شود؛ بیش از حد سفت نکن.', 'safety' => 'به سیم و قطعهٔ متحرک دست نزن.', 'video_start' => 3, 'video_end' => 6,
+                'media' => [['path' => $this->diagram('motor'), 'mime' => 'image/png', 'name' => 'motor.png', 'type' => 'image']]],
+            ['title' => 'محکم‌کردن پیچ و تست', 'body' => 'پیچ را محکم کن، چرخ دستی را با دست بچرخان تا مطمئن شوی تسمه نمی‌لغزد، قاب را ببند و با سرعت کم تست کن.', 'safety' => 'اگر بوی سوختگی یا صدای غیرعادی بود خاموش کن و به تعمیرکار زنگ بزن.', 'video_start' => 6, 'video_end' => 8,
+                'media' => [['path' => $this->diagram('thread'), 'mime' => 'image/png', 'name' => 'thread.png', 'type' => 'image']]],
+        ], $video ? ['path' => $video, 'mime' => 'video/mp4', 'name' => 'sample.mp4', 'type' => 'video'] : null);
+    }
+
+    private function ensureContentLibrary(LegalSetting $bot): void
+    {
+        if (! Schema::hasTable('knowledge_qas')) {
+            return;
+        }
+        $manager = app(ContentManager::class);
+        $article = KnowledgeArticle::where('bot_id', $bot->id)
+            ->where('title', 'نمونه: چطور از چرخ خیاطی نگهداری کنیم؟')->first();
+        if (! $article) {
+            $article = $manager->saveArticle($bot, [
+                'title' => 'نمونه: چطور از چرخ خیاطی نگهداری کنیم؟',
+                'summary' => 'نگهداری ساده و منظم چرخ خیاطی برای کمتر خراب‌شدن و دوخت تمیزتر.',
+                'body' => "## نگهداری چرخ خیاطی (نمونه)\n\nبعد از هر چند ساعت کار، پرزهای زیر صفحهٔ سوزن و دور ماسوره را تمیز کن.\n\nسوزن کند یا خم را عوض کن؛ بیشتر پاره‌شدن نخ و جا انداختن بخیه از سوزن است.\n\nطبق دفترچهٔ همان مدل، نقاط مشخص‌شده را با یک قطره روغن چرخ خیاطی روغن‌کاری کن و روغن اضافه را پاک کن.\n\nاگر بوی سوختگی، صدای غیرعادی یا داغ‌شدن موتور دیدی، چرخ را خاموش کن و با تعمیرکار صحبت کن.",
+                'category' => 'نگهداری', 'tags' => 'نمونه، نگهداری، روغن‌کاری، تمیزکاری',
+                'status' => 'published',
+            ], null, ['path' => $this->diagram('thread'), 'mime' => 'image/png', 'name' => 'cover.png', 'type' => 'image']);
+        }
+        $tutorial = KnowledgeTutorial::where('bot_id', $bot->id)
+            ->where('title', 'نمونه: تنظیم کامل تسمهٔ چرخ خیاطی')->first();
+        $qas = [
+            ['question' => 'هر چند وقت یک بار چرخ خیاطی را روغن‌کاری کنم؟',
+                'variants' => "روغن چرخ خیاطی کی بزنم؟\nروغن‌کاری چرخ هر چند وقت لازمه؟",
+                'answer' => 'طبق دفترچهٔ همان مدل روغن‌کاری کن؛ در استفادهٔ خانگی معمولاً بعد از تمیزکاری دوره‌ای، فقط یک قطره در نقاط مشخص‌شده کافی است و روغن اضافه را پاک کن. (نمونه)',
+                'category' => 'نگهداری', 'tags' => 'نمونه، روغن‌کاری'],
+            ['question' => 'چرا نخ چرخ خیاطی پاره می‌شود؟',
+                'variants' => "نخ هی پاره می‌شه چیکار کنم؟\nعلت پاره شدن نخ چیه؟",
+                'answer' => 'اول مسیر نخ‌کشی و سوزن را بررسی کن؛ سوزن کند یا خم و نخ‌کشی اشتباه شایع‌ترین علت است. بعد کشش نخ بالا را یک درجه کم کن و روی پارچهٔ اضافه تست کن. (نمونه)',
+                'category' => 'عیب‌یابی', 'tags' => 'نمونه، نخ، سوزن'],
+            ['question' => 'تسمهٔ چرخ خیاطی شل شده چیکار کنم؟',
+                'variants' => "تسمه می‌لغزد\nصدای سوت از موتور می‌آید",
+                'answer' => 'برق را قطع کن و آموزش کامل تنظیم تسمه را مرحله‌به‌مرحله انجام بده؛ پیچ سمت راست موتور را شل کن، موتور را عقب بکش و دوباره محکم کن. (نمونه)',
+                'category' => 'عیب‌یابی', 'tags' => 'نمونه، تسمه، موتور'],
+        ];
+        foreach ($qas as $qa) {
+            if (! KnowledgeQa::where('bot_id', $bot->id)->where('question', $qa['question'])->exists()) {
+                $manager->saveQa($bot, $qa + [
+                    'active' => true,
+                    'related_article_id' => $article->id,
+                    'related_tutorial_id' => $tutorial?->id,
+                ]);
+            }
+        }
     }
 
     private function instructions(): string

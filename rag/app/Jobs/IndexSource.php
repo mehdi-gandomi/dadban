@@ -6,6 +6,7 @@ use App\Models\LegalSetting;
 use App\Models\LegalSource;
 use App\Services\ErrorRecorder;
 use App\Services\IndexerEngine;
+use App\Services\MediaIndexer;
 use App\Services\ModelGateway;
 use App\Services\VectorSearch;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -65,7 +66,7 @@ class IndexSource implements ShouldQueue
             // mixed unrelated articles and hurt retrieval quality.
             $mediaSegments = [];
             if ($source->isMedia()) {
-                $mediaSegments = app(\App\Services\MediaIndexer::class)->segments($source, $bot);
+                $mediaSegments = app(MediaIndexer::class)->segments($source, $bot);
                 $chunks = array_column($mediaSegments, 'text');
                 LegalSource::whereKey($source->id)->update(['body' => implode("\n\n", $chunks)]);
             } else {
@@ -109,7 +110,8 @@ class IndexSource implements ShouldQueue
                     $records = [];
                     foreach ($batch as $n => $index) {
                         $records[] = ['source_id' => $source->id, 'profile' => $profile, 'excerpt' => $chunks[$index], 'embedding' => json_encode($embedded[$g][$n]),
-                            'media_meta' => isset($mediaSegments[$index]) ? json_encode($mediaSegments[$index]['media'], JSON_UNESCAPED_UNICODE) : null];
+                            'media_meta' => isset($mediaSegments[$index]) ? json_encode($mediaSegments[$index]['media'], JSON_UNESCAPED_UNICODE) : null,
+                            'tutorial_id' => $source->tutorial_id, 'tutorial_step_id' => $source->tutorial_step_id, 'step_position' => $source->step_position, 'article_id' => $source->article_id, 'qa_id' => $source->qa_id];
                     }
                     DB::table('knowledge_chunks')->insert($records);
                 }

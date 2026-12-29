@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class LegalSetting extends Model
 {
-    protected $fillable = ['temperature', 'stream', 'embedding_provider', 'embedding_model', 'provider', 'model', 'dadras', 'name', 'color', 'welcome', 'origins', 'instructions', 'enabled', 'organization_id', 'chat_service_id', 'embedding_service_id', 'show_sources', 'vision_provider', 'vision_model', 'vision_service_id', 'business_name', 'support_phone'];
+    protected $fillable = ['temperature', 'stream', 'embedding_provider', 'embedding_model', 'provider', 'model', 'dadras', 'name', 'color', 'welcome', 'origins', 'instructions', 'enabled', 'organization_id', 'chat_service_id', 'embedding_service_id', 'show_sources', 'vision_provider', 'vision_model', 'vision_service_id', 'business_name', 'support_phone', 'access_qa', 'access_articles', 'access_tutorials', 'access_knowledge', 'access_categories'];
 
     protected $attributes = ['show_sources' => true, 'dadras' => false, 'welcome' => '', 'provider' => 'avalai', 'name' => 'دادبان', 'color' => '#18564c'];
 
@@ -26,6 +26,22 @@ class LegalSetting extends Model
                 LegalSource::where('bot_id', $bot->id)->eachById(fn ($source) => IndexSource::schedule($source));
             }
         });
+    }
+
+    public function canAccessContent(string $kind, ?string $category = null): bool
+    {
+        $allowed = match ($kind) {
+            'qa' => $this->access_qa ?? false,
+            'article' => $this->access_articles ?? false,
+            'tutorial' => $this->access_tutorials ?? false,
+            default => $this->access_knowledge ?? true,
+        };
+        if (! $allowed) {
+            return false;
+        }
+        $categories = array_filter(array_map('trim', preg_split('/[,،\n]+/u', (string) $this->access_categories) ?: []));
+
+        return ! $categories || $kind === 'knowledge' || ($category && in_array($category, $categories, true));
     }
 
     public function sources(): HasMany

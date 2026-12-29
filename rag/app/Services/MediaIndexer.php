@@ -62,6 +62,9 @@ class MediaIndexer
                 'image_url' => self::mediaUrl($source->id, basename((string) $source->media_path)),
                 'parts' => $analysis['parts'],
                 'title' => $source->title,
+                'tutorial_id' => $source->tutorial_id,
+                'tutorial_step_id' => $source->tutorial_step_id,
+                'step_position' => $source->step_position,
             ],
         ]];
     }
@@ -78,8 +81,15 @@ class MediaIndexer
             throw new RuntimeException(__('media.video_too_long'));
         }
         $source->media_duration = $duration;
-        $windows = self::segmentWindows($duration, $this->sceneTimes($ffmpeg, $path),
-            (int) config('legal.media.segment_seconds', 20), (int) config('legal.media.max_frames', 30));
+        $range = $source->mediaMeta();
+        if (isset($range['range_start']) || isset($range['range_end'])) {
+            $start = max(0.0, (float) ($range['range_start'] ?? 0));
+            $end = min($duration ?: (float) ($range['range_end'] ?? $start + 1), (float) ($range['range_end'] ?? $duration));
+            $windows = [[$start, max($start + 1, $end)]];
+        } else {
+            $windows = self::segmentWindows($duration, $this->sceneTimes($ffmpeg, $path),
+                (int) config('legal.media.segment_seconds', 20), (int) config('legal.media.max_frames', 30));
+        }
         $this->saveMeta($source, ['calls_estimate' => $bot->vision_model ? count($windows) : 0, 'windows' => count($windows)]);
 
         $dir = self::mediaDir($source->id);
@@ -146,6 +156,9 @@ class MediaIndexer
                     'end' => round($end, 1),
                     'parts' => $analysis['parts'],
                     'title' => $source->title,
+                    'tutorial_id' => $source->tutorial_id,
+                    'tutorial_step_id' => $source->tutorial_step_id,
+                    'step_position' => $source->step_position,
                 ],
             ];
         }

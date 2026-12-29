@@ -2,7 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\Consultation;
+use App\Models\KnowledgeArticle;
+use App\Models\KnowledgeQa;
+use App\Models\KnowledgeTutorial;
 use App\Models\LegalSetting;
+use App\Models\McpServer;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 class LegalAnswer
@@ -37,6 +44,12 @@ class LegalAnswer
             }
 
             return ['body' => $body, 'refs' => []];
+        }
+        if ($this->isNextStep($q)) {
+            $continued = $this->continueTutorial($settings, $user, $emit);
+            if ($continued) {
+                return $continued;
+            }
         }
         if ($intent === 'about') {
             return ['body' => __('ui.legal_answer.s17').$settings->name.__('ui.legal_answer.s18'), 'refs' => []];
@@ -104,6 +117,33 @@ class LegalAnswer
         if (! $refs) {
             return ['body' => $warning.__('ui.legal_answer.s23'), 'refs' => []];
         }
+        $refs = $this->filterContentAccess($refs, $settings);
+        if (! $refs) {
+            return ['body' => $warning.__('ui.legal_answer.s23'), 'refs' => []];
+        }
+        if (! empty($refs[0]['qa_id'])) {
+            $qaAnswer = $this->qaAnswer($q, $settings, $refs[0], $emit);
+            if ($qaAnswer) {
+                return $qaAnswer;
+            }
+        }
+        if (! empty($refs[0]['article_id'])) {
+            $article = KnowledgeArticle::where('bot_id', $settings->id)->where('status', 'published')->find($refs[0]['article_id']);
+            if ($article) {
+                $body = trim(($article->summary ? $article->summary."\n\n" : '').$this->excerptAnswer($q, $refs[0]));
+                foreach (preg_split('/(?<=\s)/u', $body) as $word) {
+                    $emit($word);
+                }
+
+                return ['body' => $body, 'refs' => $this->enrichContentRefs(array_slice($refs, 0, 4))];
+            }
+        }
+        if (! empty($refs[0]['tutorial_id'])) {
+            $tutorial = KnowledgeTutorial::where('bot_id', $settings->id)->where('active', true)->find($refs[0]['tutorial_id']);
+            if ($tutorial) {
+                return $this->tutorialAnswer($settings, $tutorial, max(1, (int) ($refs[0]['step_position'] ?? 1)), $emit, $user);
+            }
+        }
         $p = $settings->chatService?->config() ?? config('legal.providers.'.$settings->provider);
         if ($external && $settings->model && $p && $p['url'] && ($p['key'] || in_array($settings->provider, ['custom', 'ollama'], true))) {
             try {
@@ -115,7 +155,7 @@ class LegalAnswer
                     // Only out-of-range markers are removed.
                     $answer = preg_replace_callback('/\[(\d+)\]/', fn ($m) => (int) $m[1] >= 1 && (int) $m[1] <= count($refs) ? $m[0] : '', $answer);
 
-                    return ['body' => $this->appendCatalog($warning.trim($answer), $q, $settings), 'refs' => $refs];
+                    return ['body' => $this->appendCatalog($warning.trim($answer), $q, $settings), 'refs' => $this->enrichContentRefs($refs)];
                 }
             } catch (Throwable $e) {
                 app(ErrorRecorder::class)->record('llm', $e, $settings->id);
@@ -128,7 +168,247 @@ class LegalAnswer
             $emit($word);
         }
 
-        return ['body' => $this->appendCatalog($body, $q, $settings), 'refs' => $refs];
+        return ['body' => $this->appendCatalog($body, $q, $settings), 'refs' => $this->enrichContentRefs($refs)];
+    }
+
+    private function filterContentAccess(array $refs, LegalSetting $settings): array
+    {
+        if (! Schema::hasTable('knowledge_tutorials')) {
+            return $refs;
+        }
+
+        return array_values(array_filter($refs, function ($ref) use ($settings) {
+            if (! empty($ref['qa_id'])) {
+                $qa = KnowledgeQa::where('bot_id', $settings->id)->where('active', true)->find($ref['qa_id']);
+
+                return $qa && $settings->canAccessContent('qa', $qa->category);
+            }
+            if (! empty($ref['article_id'])) {
+                $article = KnowledgeArticle::where('bot_id', $settings->id)->where('status', 'published')->find($ref['article_id']);
+
+                return $article && $settings->canAccessContent('article', $article->category);
+            }
+            if (! empty($ref['tutorial_id'])) {
+                $tutorial = KnowledgeTutorial::where('bot_id', $settings->id)->where('active', true)
+                    ->where(fn ($q) => $q->where('status', 'published')->orWhereNull('status'))->find($ref['tutorial_id']);
+
+                return $tutorial && $settings->canAccessContent('tutorial', $tutorial->category);
+            }
+
+            return $settings->canAccessContent('knowledge');
+        }));
+    }
+
+    private function qaAnswer(string $q, LegalSetting $settings, array $ref, callable $emit): ?array
+    {
+        $qa = KnowledgeQa::where('bot_id', $settings->id)->where('active', true)->find($ref['qa_id']);
+        if (! $qa || ! $settings->canAccessContent('qa', $qa->category)) {
+            return null;
+        }
+        $normalize = fn ($text) => trim(preg_replace('/\s+/u', ' ', preg_replace('/[^\p{L}\p{N} ]+/u', ' ', PersianText::normalize($text))));
+        $query = $normalize($q);
+        $candidates = array_filter(array_merge([$qa->question], preg_split('/\R+|[,،;؛]+/u', (string) $qa->variants) ?: []));
+        $close = false;
+        foreach ($candidates as $candidate) {
+            $candidate = $normalize($candidate);
+            if ($candidate === '' || $query === '') {
+                continue;
+            }
+            if ($candidate === $query || str_contains($query, $candidate) || str_contains($candidate, $query)) {
+                $close = true;
+                break;
+            }
+            $a = array_unique(explode(' ', $query));
+            $b = array_unique(explode(' ', $candidate));
+            if ($a && count(array_intersect($a, $b)) / max(count($a), count($b)) >= 0.6) {
+                $close = true;
+                break;
+            }
+        }
+        if (! $close) {
+            return null;
+        }
+        $body = $qa->answer;
+        foreach (preg_split('/(?<=\s)/u', $body) as $word) {
+            $emit($word);
+        }
+        $refs = [[
+            'source_id' => $ref['source_id'] ?? null,
+            'title' => $qa->question,
+            'url' => $qa->related_url ?: '',
+            'text' => $qa->answer,
+            'source' => __('media.qa_label'),
+            'qa_id' => $qa->id,
+        ]];
+        if ($qa->relatedArticle && $qa->relatedArticle->status === 'published' && $settings->canAccessContent('article', $qa->relatedArticle->category)) {
+            $refs[] = $this->articleRef($qa->relatedArticle);
+        }
+        if ($qa->relatedTutorial && $qa->relatedTutorial->active && $settings->canAccessContent('tutorial', $qa->relatedTutorial->category)) {
+            $refs[] = $this->tutorialRef($qa->relatedTutorial);
+        }
+        if ($qa->related_url) {
+            $refs[0] += ['link_type' => 'article', 'link_url' => $qa->related_url, 'link_label' => __('media.read_more')];
+        }
+
+        return ['body' => $body, 'refs' => $refs];
+    }
+
+    private function articleRef(KnowledgeArticle $article): array
+    {
+        return [
+            'title' => $article->title, 'url' => $article->publicUrl(),
+            'text' => $article->summary ?: mb_strimwidth(strip_tags($article->body), 0, 500, '…'),
+            'source' => __('media.article_label'), 'article_id' => $article->id,
+            'link_type' => 'article', 'link_url' => $article->publicUrl(), 'link_label' => __('media.read_article'),
+        ];
+    }
+
+    private function tutorialRef(KnowledgeTutorial $tutorial): array
+    {
+        return [
+            'title' => $tutorial->title, 'url' => $tutorial->slug ? $tutorial->publicUrl() : '',
+            'text' => $tutorial->description ?: '', 'source' => __('media.tutorial_label'),
+            'tutorial_id' => $tutorial->id,
+            'link_type' => 'tutorial', 'link_url' => $tutorial->slug ? $tutorial->publicUrl() : '',
+            'link_label' => __('media.view_tutorial'),
+        ];
+    }
+
+    private function enrichContentRefs(array $refs): array
+    {
+        if (! Schema::hasTable('knowledge_articles')) {
+            return $refs;
+        }
+        foreach ($refs as &$ref) {
+            if (! empty($ref['article_id'])) {
+                $article = KnowledgeArticle::find($ref['article_id']);
+                if ($article) {
+                    $ref += ['link_type' => 'article', 'link_url' => $article->publicUrl(), 'link_label' => __('media.read_article')];
+                    $ref['url'] = $article->publicUrl();
+                }
+            } elseif (! empty($ref['tutorial_id'])) {
+                $tutorial = KnowledgeTutorial::find($ref['tutorial_id']);
+                if ($tutorial?->slug) {
+                    $ref += ['link_type' => 'tutorial', 'link_url' => $tutorial->publicUrl(), 'link_label' => __('media.view_tutorial')];
+                    $ref['url'] = $tutorial->publicUrl();
+                }
+            }
+        }
+
+        return $refs;
+    }
+
+    private function isNextStep(string $q): bool
+    {
+        $text = trim(preg_replace('/\s+/u', ' ', PersianText::normalize($q)));
+
+        return in_array($text, ['مرحله بعد', 'مرحله بعدی', 'ادامه بده', 'ادامه', 'بعدی', 'بعدش چی', 'مرحله بعد رو بگو'], true);
+    }
+
+    private function continueTutorial(LegalSetting $settings, string $user, callable $emit): ?array
+    {
+        if (! Schema::hasTable('consultations') || ! Schema::hasColumn('consultations', 'tutorial_id')) {
+            return null;
+        }
+        $chat = Consultation::whereKey($user)->where('bot_id', $settings->id)->first();
+        if (! $chat?->tutorial_id) {
+            return null;
+        }
+        $tutorial = KnowledgeTutorial::where('bot_id', $settings->id)->where('active', true)->find($chat->tutorial_id);
+        if ($tutorial && ! $settings->canAccessContent('tutorial', $tutorial->category)) {
+            return null;
+        }
+        if (! $tutorial) {
+            return null;
+        }
+        $next = (int) ($chat->tutorial_step_position ?? 0) + 1;
+        if ($next > $tutorial->steps()->count()) {
+            $body = __('media.tutorial_finished', ['title' => $tutorial->title]);
+            foreach (preg_split('/(?<=\s)/u', $body) as $word) {
+                $emit($word);
+            }
+            $chat->update(['tutorial_id' => null, 'tutorial_step_position' => null]);
+
+            return ['body' => $body, 'refs' => []];
+        }
+
+        return $this->tutorialAnswer($settings, $tutorial, $next, $emit, $user);
+    }
+
+    private function tutorialAnswer(LegalSetting $settings, KnowledgeTutorial $tutorial, int $position, callable $emit, string $user): array
+    {
+        $steps = $tutorial->steps()->get();
+        $step = $steps->firstWhere('position', $position) ?? $steps->first();
+        if (! $step) {
+            return ['body' => __('ui.legal_answer.s23'), 'refs' => []];
+        }
+        $position = $step->position;
+        $lines = [
+            '### '.$tutorial->title,
+            '**'.__('media.tutorial_step_of', ['number' => strtr((string) $position, ['0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴', '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹']), 'total' => strtr((string) $steps->count(), ['0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴', '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹'])]).' — '.$step->title.'**',
+        ];
+        if ($step->safety) {
+            $lines[] = '⚠️ '.$step->safety;
+        }
+        $lines[] = $step->body;
+        $lines[] = $position < $steps->count()
+            ? __('media.tutorial_say_next')
+            : __('media.tutorial_last_step');
+        $body = implode("\n\n", $lines);
+        foreach (preg_split('/(?<=\s)/u', $body) as $word) {
+            $emit($word);
+        }
+        if (Schema::hasTable('consultations') && Schema::hasColumn('consultations', 'tutorial_id')) {
+            Consultation::whereKey($user)->where('bot_id', $settings->id)
+                ->update(['tutorial_id' => $tutorial->id, 'tutorial_step_position' => $position]);
+        }
+
+        $refs = [];
+        $sources = $step->sources()->where('active', true)->orderBy('id')->get();
+        foreach ($sources as $source) {
+            $chunk = DB::table('knowledge_chunks')->where('source_id', $source->id)->orderBy('id')->first();
+            $media = $chunk?->media_meta ? json_decode($chunk->media_meta, true) : null;
+            $refs[] = [
+                'source_id' => $source->id,
+                'title' => $tutorial->title.' — '.__('media.tutorial_step_label', ['number' => $position]).' — '.$step->title,
+                'url' => $source->url,
+                'text' => $chunk?->excerpt ?: $source->body,
+                'source' => __('media.tutorial_label'),
+                'tutorial_id' => $tutorial->id,
+                'tutorial_step_id' => $step->id,
+                'step_position' => $position,
+                'media' => is_array($media) ? $media : null,
+            ];
+        }
+        if ($tutorial->main_video_source_id && ($step->video_start !== null || $step->video_end !== null)) {
+            $main = $tutorial->mainVideo;
+            if ($main?->media_path) {
+                $refs[] = [
+                    'source_id' => $main->id,
+                    'title' => $tutorial->title.' — '.__('media.tutorial_step_label', ['number' => $position]).' — '.$step->title,
+                    'url' => '',
+                    'text' => $step->body,
+                    'source' => __('media.tutorial_label'),
+                    'tutorial_id' => $tutorial->id,
+                    'tutorial_step_id' => $step->id,
+                    'step_position' => $position,
+                    'media' => [
+                        'type' => 'video',
+                        'video_url' => MediaIndexer::mediaUrl($main->id, basename($main->media_path)),
+                        'frame_url' => null,
+                        'start' => (float) ($step->video_start ?? 0),
+                        'end' => $step->video_end !== null ? (float) $step->video_end : null,
+                        'parts' => [],
+                        'title' => $tutorial->title.' — '.$step->title,
+                        'tutorial_id' => $tutorial->id,
+                        'tutorial_step_id' => $step->id,
+                        'step_position' => $position,
+                    ],
+                ];
+            }
+        }
+
+        return ['body' => $body, 'refs' => $this->enrichContentRefs(array_values(array_filter($refs)))];
     }
 
     /** Buying questions on a bot with the Digikala MCP server get live
@@ -139,7 +419,7 @@ class LegalAnswer
         if (! preg_match('/خرید|بخرم|قیمت|بودجه|پیشنهاد.*چرخ|چرخ.*پیشنهاد/u', $q)) {
             return $body;
         }
-        $hasDigikala = \App\Models\McpServer::where('enabled', true)
+        $hasDigikala = McpServer::where('enabled', true)
             ->where(fn ($query) => $query->where('bot_id', $settings->id)->orWhereNull('bot_id'))
             ->where('name', 'like', '%دیجی‌کالا%')->exists();
         if (! $hasDigikala) {

@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\AnalyticsService;
 use App\Services\Evaluator;
 use App\Services\KnowledgeSync;
+use App\Services\SewingBotTemplate;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -158,7 +159,7 @@ Schedule::command('dadban:weekly-exports')->weeklyOn(6, '08:00')->withoutOverlap
 
 Artisan::command('dadban:sewing-bot {org=1}', function () {
     $org = Organization::findOrFail((int) $this->argument('org'));
-    $bot = app(\App\Services\SewingBotTemplate::class)->create($org);
+    $bot = app(SewingBotTemplate::class)->create($org);
     $this->info(__('media.sewing_created').' #'.$bot->id.' '.$bot->name);
 
     return 0;
