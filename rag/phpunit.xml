@@ -19,6 +19,10 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <!-- Tests run as dadban-in-Docker (see tests/TestCase.php): CI is not
+             in Docker and HostUrl would otherwise rewrite host.docker.internal
+             provider addresses to localhost, breaking Http::fake patterns. -->
+        <env name="DADBAN_IN_DOCKER" value="1" force="true"/>
         <env name="APP_LOCALE" value="fa" force="true"/>
         <env name="APP_TIMEZONE" value="Asia/Tehran" force="true"/>
         <env name="LOG_CHANNEL" value="daily" force="true"/>
