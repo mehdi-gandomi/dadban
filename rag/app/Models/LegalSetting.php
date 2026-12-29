@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class LegalSetting extends Model
 {
-    protected $fillable = ['temperature', 'stream', 'embedding_provider', 'embedding_model', 'provider', 'model', 'dadras', 'name', 'color', 'welcome', 'origins', 'instructions', 'enabled', 'organization_id', 'chat_service_id', 'embedding_service_id', 'show_sources'];
+    protected $fillable = ['temperature', 'stream', 'embedding_provider', 'embedding_model', 'provider', 'model', 'dadras', 'name', 'color', 'welcome', 'origins', 'instructions', 'enabled', 'organization_id', 'chat_service_id', 'embedding_service_id', 'show_sources', 'vision_provider', 'vision_model', 'vision_service_id', 'business_name', 'support_phone'];
 
     protected $attributes = ['show_sources' => true, 'dadras' => false, 'welcome' => '', 'provider' => 'avalai', 'name' => 'دادبان', 'color' => '#18564c'];
 
@@ -41,6 +41,11 @@ class LegalSetting extends Model
     public function embeddingService(): BelongsTo
     {
         return $this->belongsTo(AiService::class, 'embedding_service_id');
+    }
+
+    public function visionService(): BelongsTo
+    {
+        return $this->belongsTo(AiService::class, 'vision_service_id');
     }
 
     public function organization(): BelongsTo

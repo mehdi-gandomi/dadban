@@ -1,6 +1,7 @@
 <x-filament-panels::page>
     @php($workspace = auth()->user()->ensureOrganization())
     <section class="dadban-card" dir="rtl">
+        <button type="button" wire:click="createSewingBot" wire:loading.attr="disabled" class="dadban-btn">{{ __('media.sewing_create') }}</button>
         <label>فضای کاری
             <select class="dadban-input" wire:change="switchWorkspace($event.target.value)">
                 @foreach(auth()->user()->organizations()->orderBy('name')->get() as $org)

@@ -28,15 +28,16 @@ RUN npm run build
 
 FROM php:8.4-cli
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        git unzip postgresql-client libzip-dev libxml2-dev libsqlite3-dev libpq-dev libicu-dev libonig-dev poppler-utils tesseract-ocr tesseract-ocr-fas \
+        git unzip postgresql-client libzip-dev libxml2-dev libsqlite3-dev libpq-dev libicu-dev libonig-dev poppler-utils tesseract-ocr tesseract-ocr-fas ffmpeg \
     && docker-php-ext-install pdo_sqlite pdo_pgsql mbstring xml zip intl bcmath pcntl sockets \
     && pecl install redis-6.2.0 && docker-php-ext-enable redis \
     && rm -rf /var/lib/apt/lists/*
 # poppler (pdftotext/pdftoppm) + tesseract fas: Persian law PDFs are
 # CID-encoded or scanned; without these, extraction finds no text.
-# Knowledge uploads promise up to 20 files x 10MB; PHP defaults (2M/8M)
+# ffmpeg: video knowledge (audio, scene cuts, key frames). Knowledge uploads
+# promise up to 20 files x 10MB and one 200MB video; PHP defaults (2M/8M)
 # rejected real law PDFs before Livewire validation ever ran.
-RUN printf 'upload_max_filesize=12M\npost_max_size=220M\nmemory_limit=512M\n' > /usr/local/etc/php/conf.d/dadban-uploads.ini
+RUN printf 'upload_max_filesize=210M\npost_max_size=460M\nmemory_limit=512M\n' > /usr/local/etc/php/conf.d/dadban-uploads.ini
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /var/www/html
 COPY . .

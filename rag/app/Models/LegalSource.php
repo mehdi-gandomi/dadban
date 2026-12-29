@@ -13,7 +13,7 @@ class LegalSource extends Model
 
     public const CHUNK_STEP = 700;
 
-    protected $fillable = ['bot_id', 'title', 'url', 'body', 'active', 'source_type', 'content_hash', 'auto_sync', 'synced_at', 'index_state', 'index_error'];
+    protected $fillable = ['bot_id', 'title', 'url', 'body', 'active', 'source_type', 'content_hash', 'auto_sync', 'synced_at', 'index_state', 'index_error', 'media_path', 'media_mime', 'media_size', 'media_duration', 'media_meta', 'manual_tags', 'manual_description'];
 
     public function indexProgress(?int $readyChunks = null): int
     {
@@ -28,7 +28,13 @@ class LegalSource extends Model
         // Real progress: chunks are saved batch by batch, so the percent
         // above moves as embedding proceeds. Before the first batch lands
         // only a small stage value is shown (never a fake 70%).
+        $stagePercent = (int) ($this->mediaMeta()['stage_percent'] ?? 0);
+        if ($stagePercent > 0 && in_array($this->index_state, ['analyzing', 'audio', 'transcribing', 'framing', 'vision'], true)) {
+            return min(95, $stagePercent);
+        }
+
         return match ($this->index_state) {
+            'analyzing', 'audio', 'transcribing', 'framing', 'vision' => 10,
             'embedding' => 5,
             'chunking' => 3,
             'pending' => 1,
@@ -57,6 +63,37 @@ class LegalSource extends Model
         $estimate = max(1, count(PersianChunker::chunks((string) $this->body)));
 
         return max($estimate, $readyChunks, 1);
+    }
+
+    public function isMedia(): bool
+    {
+        return in_array($this->source_type, ['image', 'video'], true);
+    }
+
+    public function mediaMeta(): array
+    {
+        $data = json_decode((string) $this->media_meta, true);
+
+        return is_array($data) ? $data : [];
+    }
+
+    protected static function booted(): void
+    {
+        // Deleting a media source deletes its files (original + frames).
+        static::deleted(function (self $source) {
+            if ($source->isMedia()) {
+                $dir = \App\Services\MediaIndexer::mediaDir($source->id);
+                if (is_dir($dir)) {
+                    foreach (glob($dir.'/*') ?: [] as $file) {
+                        @unlink($file);
+                    }
+                    @rmdir($dir);
+                }
+                if ($source->media_path) {
+                    @unlink(storage_path('app/'.$source->media_path));
+                }
+            }
+        });
     }
 
     public function versions()

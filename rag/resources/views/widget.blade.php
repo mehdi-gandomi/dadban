@@ -31,6 +31,15 @@
 #rating p{margin:0 0 4px;font-size:13px}
 #rating button{width:44px;height:44px;background:#edf4f1;color:#144338;margin:0 2px}
 #rating button[aria-pressed=true]{background:#18564c;color:white}
+.media-guide{margin-top:10px;border:1px solid #cfe0d6;border-radius:14px;overflow:hidden;background:#f8fbf9}
+.media-guide h4{margin:0;padding:8px 12px;font-size:13px;color:#135242;background:#e9f4ee}
+.media-frame{position:relative;line-height:0}
+.media-frame img,.media-frame video{width:100%;max-height:320px;object-fit:contain;background:#10231c}
+.media-mark{position:absolute;border:3px solid #ffb020;border-radius:50%;box-shadow:0 0 0 2px #0006;pointer-events:none}
+.media-guide figcaption{padding:8px 12px;font-size:12px;line-height:1.9;color:#33544a}
+.media-guide button{margin:0 12px 10px;background:var(--brand);color:white}
+dialog.media-dialog{max-width:min(920px,94vw);padding:10px}
+dialog.media-dialog img,dialog.media-dialog video{width:100%;max-height:80dvh;object-fit:contain}
 </style>
 <header><span class="bot-avatar" aria-hidden="true"><svg viewBox="0 0 60 60"><path d="M30 17V8" stroke="#fff9ed" stroke-width="3"/><circle fill="#93f1bc" cx="30" cy="7" r="4"/><rect x="3" y="27" width="54" height="16" rx="6" fill="#86dcae"/><rect x="7" y="15" width="46" height="36" rx="17" fill="#fff9ed"/><rect x="12" y="21" width="36" height="23" rx="12" fill="#063829"/><path d="M18 32q3-7 6 0m12 0q3-7 6 0M26 36q4 4 8 0" fill="none" stroke="#8af9bb" stroke-width="2.4" stroke-linecap="round"/></svg></span><b>{{$bot->name}}</b><span id="live">{{ __('ui.widget.s34') }}</span><button id="fresh">{{ __('ui.widget.s35') }}</button><button id="close" aria-label="{{ __('ui.widget.s26') }}">✕</button></header>
 <nav><select id="threads" aria-label="{{ __('ui.widget.s27') }}"></select><button id="human">{{ __('ui.widget.s4') }}</button></nav>
@@ -79,6 +88,52 @@ for(const choice of rating.querySelectorAll('button')){
   finally{for(const item of rating.querySelectorAll('button'))item.disabled=false}
  }
 }
+
+function mediaGuide(m,a){
+ if(!@js((bool) ($bot->show_sources ?? true))||!m.refs)return;
+ const seen=new Set();
+ for(const r of m.refs){
+  const media=r.media;if(!media)continue;
+  const key=(media.image_url||media.video_url||'')+'@'+(media.start??'');
+  if(seen.has(key))continue;seen.add(key);
+  const fig=node('figure','',a);fig.className='media-guide';
+  node('h4',@json(__('media.guide_title'))+' — '+(media.title||r.title||''),fig);
+  const frame=node('div','',fig);frame.className='media-frame';
+  const img=document.createElement('img');img.alt=media.title||r.title||'';img.loading='lazy';
+  img.src=media.type==='video'?(media.frame_url||''):media.image_url;
+  if(img.src)frame.append(img);
+  for(const part of (media.parts||[])){
+   if(part.x==null||part.y==null)continue;
+   const mark=node('span','',frame);mark.className='media-mark';mark.title=part.name||'';
+   mark.style.left=(part.x*100)+'%';mark.style.top=(part.y*100)+'%';
+   mark.style.width=((part.w||0.12)*100)+'%';mark.style.height=((part.h||0.12)*100)+'%';
+  }
+  const cap=node('figcaption','',fig);
+  const parts=(media.parts||[]).map(p=>p.name+(p.location?' ('+p.location+')':'')).join('، ');
+  cap.textContent=parts;
+  if(media.type==='video'&&media.video_url){
+   const mm=String(Math.floor((media.start||0)/60)).padStart(2,'0'),ss=String(Math.floor((media.start||0)%60)).padStart(2,'0');
+   const btn=node('button',@json(__('media.play_from'))+' '+mm+':'+ss,fig);btn.type='button';
+   btn.onclick=()=>{
+    const d=document.createElement('dialog');d.className='media-dialog';
+    const v=document.createElement('video');v.controls=true;v.autoplay=true;v.playsInline=true;
+    v.src=media.video_url+'#t='+(media.start||0)+','+(media.end||'');
+    d.append(v);
+    const c=node('button',@json(__('media.close')),d);c.type='button';c.onclick=()=>{v.pause();d.close()};
+    d.onclose=()=>d.remove();document.body.append(d);d.showModal();
+   };
+  }else if(media.image_url){
+   const btn=node('button',@json(__('media.open_image')),fig);btn.type='button';
+   btn.onclick=()=>{
+    const d=document.createElement('dialog');d.className='media-dialog';
+    const big=document.createElement('img');big.src=media.image_url;big.alt=img.alt;d.append(big);
+    const c=node('button',@json(__('media.close')),d);c.type='button';c.onclick=()=>d.close();
+    d.onclose=()=>d.remove();document.body.append(d);d.showModal();
+   };
+  }
+ }
+}
+
 function draw(data){
 current=data;
 rating.hidden=fresh||data.chat?.status!=='resolved';
@@ -98,8 +153,9 @@ if(mark===last)return;last=mark;greet();
 for(const m of data.messages){
 const a=node('article','',box);a.className=m.role+(m.role==='user'?'':' md');
 if(m.role==='user')a.textContent=m.body;else a.innerHTML=dadbanMarkdown((m.role==='human'?@json(__('ui.widget.s5')):'')+m.body);
+mediaGuide(m,a);
 if(@js((bool) ($bot->show_sources ?? true))&&m.refs&&m.refs.length){const wrap=node('details','',a);wrap.className='cites';const count=String(m.refs.length).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);node('summary',@json(__('ui.muchat.cite_sources_count')).replace(':count',count),wrap);const list=node('div','',wrap);list.className='cite-list';
-m.refs.forEach((r,i)=>{const art=(r.text||'').match(/ماده\s*[0-9۰-۹]+/);const label='['+(i+1)+'] '+(r.title||'')+(r.source?' — '+r.source:'')+(art?' — '+art[0]:'');
+m.refs.forEach((r,i)=>{const art=(r.text||'').match(/ماده\s*[0-9۰-۹]+/);const vtime=r.media&&r.media.start!=null?' — '+@json(__('media.video_at'))+' '+String(Math.floor(r.media.start/60)).padStart(2,'0')+':'+String(Math.floor(r.media.start%60)).padStart(2,'0'):'';const label='['+(i+1)+'] '+(r.title||'')+(r.source?' — '+r.source:'')+(art?' — '+art[0]:'')+vtime;
 const item=node('details','',list);item.className='cite-item';node('summary',label,item);node('p',r.text||'',item);
 if(/^https?:\/\//i.test(r.url||'')){const link=node('a',@json(__('ui.muchat.cite_open')),item);link.href=r.url;link.target='_blank';link.rel='noopener noreferrer';link.title=@json(__('ui.muchat.cite_open'))}
 else{const b=node('button',@json(__('ui.muchat.cite_chunk')),item);b.type='button';b.onclick=()=>{const d=document.createElement('dialog');node('strong',label,d);node('p',r.text||'',d);const c=node('button',@json(__('ui.muchat.cite_close')),d);c.onclick=()=>d.close();d.onclose=()=>d.remove();document.body.append(d);d.showModal()}}})}

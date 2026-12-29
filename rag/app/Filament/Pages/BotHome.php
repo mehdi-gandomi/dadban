@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Models\LegalSetting;
 use App\Services\OnboardingService;
 use BackedEnum;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,13 @@ class BotHome extends Page
         abort_unless(auth()->user()->belongsToOrganization($id), 403);
         session()->put('workspace_id', $id);
         $this->redirect('/admin/bot-home');
+    }
+
+    public function createSewingBot(): void
+    {
+        $org = auth()->user()->ensureOrganization();
+        app(\App\Services\SewingBotTemplate::class)->create($org);
+        Notification::make()->title(__('media.sewing_created'))->success()->send();
     }
 
     public function createWorkspace(): void

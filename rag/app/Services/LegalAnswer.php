@@ -69,6 +69,12 @@ class LegalAnswer
             try {
                 $semantic = $this->vectors->find($settings, $q);
                 $refs = collect([$refs[0] ?? null, ...$semantic, ...array_slice($refs, 1)])->filter()->unique('text')->take(4)->values()->all();
+                // A relevant visual guide must not be crowded out by text
+                // chunks: keep the best media ref in the final set.
+                $mediaRef = collect($semantic)->first(fn ($ref) => ! empty($ref['media']));
+                if ($mediaRef && ! collect($refs)->contains(fn ($ref) => ! empty($ref['media']))) {
+                    $refs = array_slice([...$refs, $mediaRef], -4);
+                }
             } catch (Throwable $e) {
                 app(ErrorRecorder::class)->record('embedding', $e, $settings->id);
                 // Internal diagnostic only: end users must not see provider
@@ -89,7 +95,12 @@ class LegalAnswer
             }
         }
         $refs = array_values(array_filter($refs, fn (array $ref) => $this->search->matchesIdentifiers($q, ($ref['title'] ?? '').' '.($ref['text'] ?? ''))));
-        $refs = array_slice($this->search->rerank($refs, $q), 0, 4);
+        $ranked = $this->search->rerank($refs, $q);
+        $refs = array_slice($ranked, 0, 4);
+        $mediaRef = collect($ranked)->first(fn ($ref) => ! empty($ref['media']));
+        if ($mediaRef && ! collect($refs)->contains(fn ($ref) => ! empty($ref['media']))) {
+            $refs[3] = $mediaRef;
+        }
         if (! $refs) {
             return ['body' => $warning.__('ui.legal_answer.s23'), 'refs' => []];
         }
@@ -104,7 +115,7 @@ class LegalAnswer
                     // Only out-of-range markers are removed.
                     $answer = preg_replace_callback('/\[(\d+)\]/', fn ($m) => (int) $m[1] >= 1 && (int) $m[1] <= count($refs) ? $m[0] : '', $answer);
 
-                    return ['body' => $warning.trim($answer), 'refs' => $refs];
+                    return ['body' => $this->appendCatalog($warning.trim($answer), $q, $settings), 'refs' => $refs];
                 }
             } catch (Throwable $e) {
                 app(ErrorRecorder::class)->record('llm', $e, $settings->id);
@@ -117,7 +128,41 @@ class LegalAnswer
             $emit($word);
         }
 
-        return ['body' => $body, 'refs' => $refs];
+        return ['body' => $this->appendCatalog($body, $q, $settings), 'refs' => $refs];
+    }
+
+    /** Buying questions on a bot with the Digikala MCP server get live
+     *  read-only prices appended; without a key the answer continues
+     *  with a clear no-price note and never invents a number. */
+    private function appendCatalog(string $body, string $q, LegalSetting $settings): string
+    {
+        if (! preg_match('/خرید|بخرم|قیمت|بودجه|پیشنهاد.*چرخ|چرخ.*پیشنهاد/u', $q)) {
+            return $body;
+        }
+        $hasDigikala = \App\Models\McpServer::where('enabled', true)
+            ->where(fn ($query) => $query->where('bot_id', $settings->id)->orWhereNull('bot_id'))
+            ->where('name', 'like', '%دیجی‌کالا%')->exists();
+        if (! $hasDigikala) {
+            return $body;
+        }
+        $result = app(DigikalaCatalog::class)->search($settings, 'چرخ خیاطی '.$q, DigikalaCatalog::budgetFromQuestion($q));
+        if (! $result['ok']) {
+            return $body."\n\n".$result['message'];
+        }
+        $lines = [str_replace(':time', $result['checked_at'], __('media.catalog_note'))];
+        if ($result['products']) {
+            foreach ($result['products'] as $product) {
+                $lines[] = '- '.$product['title']
+                    .($product['price_toman'] ? ' — '.number_format($product['price_toman']).' تومان' : '')
+                    .($product['seller'] ? ' — فروشنده: '.$product['seller'] : '')
+                    .($product['available'] === false ? ' — ناموجود' : '')
+                    .($product['url'] ? "\n  ".$product['url'] : '');
+            }
+        } else {
+            $lines[] = mb_strimwidth($result['message'], 0, 1500, '…');
+        }
+
+        return $body."\n\n".implode("\n", $lines);
     }
 
     /** Clean fallback when the model cannot answer: the most relevant

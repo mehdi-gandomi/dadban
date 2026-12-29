@@ -56,8 +56,8 @@ test('toggle labels are rtl with the switch pushed to the far end', function () 
 test('upload limits in docker cover the promised 10MB files', function () {
     $dockerfile = file_get_contents(base_path('Dockerfile'));
     $entrypoint = file_get_contents(base_path('docker/entrypoint.sh'));
-    expect($dockerfile)->toContain('upload_max_filesize=12M')->toContain('post_max_size=220M')
-        ->and($entrypoint)->toContain('upload_max_filesize=12M')->toContain('post_max_size=220M');
+    expect($dockerfile)->toContain('upload_max_filesize=210M')->toContain('post_max_size=460M')
+        ->and($entrypoint)->toContain('upload_max_filesize=210M')->toContain('post_max_size=460M');
 });
 
 test('upload errors name the file in Persian, never files.0', function () {

@@ -8,7 +8,7 @@ cd /var/www/html
 # makes the fix apply on a plain dev `up` (bind-mounted entrypoint),
 # without waiting for an image rebuild.
 mkdir -p /usr/local/etc/php/conf.d 2>/dev/null || true
-printf 'upload_max_filesize=12M\npost_max_size=220M\nmemory_limit=512M\n' \
+printf 'upload_max_filesize=210M\npost_max_size=460M\nmemory_limit=512M\n' \
   > /usr/local/etc/php/conf.d/dadban-uploads.ini 2>/dev/null || true
 # Stale package-discovery cache from the host (bind mount / copied tree) can
 # reference dev-only providers such as Laravel Boost, which is absent from

@@ -152,10 +152,16 @@ class ModelGateway
         $system = ($bot->dadras ? __('ui.model_gateway.s1') : __('ui.model_gateway.general'))
             .($openWebUi && ! $refs ? "\n".__('ui.model_gateway.openwebui_grounding') : '')
             .($custom !== '' ? "\n".$custom : '');
+        if ($bot->business_name || $bot->support_phone) {
+            $system .= "\nنام کسب‌وکار: ".($bot->business_name ?: '-').'؛ شمارهٔ پشتیبانی/تعمیرکار برای ارجاع: '.($bot->support_phone ?: '-');
+        }
+        if (collect($refs)->contains(fn ($ref) => ! empty($ref['media']))) {
+            $system .= "\n".__('media.safety');
+        }
         $messages = [['role' => 'system', 'content' => $system]];
         if ($refs) {
             $messages[] = ['role' => 'system', 'content' => __('ui.model_gateway.s2')];
-            $question = json_encode(['question' => $question, 'sources' => array_combine(range(1, count($refs)), $refs)], JSON_UNESCAPED_UNICODE);
+            $question = json_encode(['question' => $question, 'sources' => array_combine(range(1, count($refs)), array_map(fn ($ref) => array_diff_key($ref, ['media' => true]) + (isset($ref['media']['start']) ? ['video_start_seconds' => $ref['media']['start']] : []), $refs))], JSON_UNESCAPED_UNICODE);
         }
         $messages[] = ['role' => 'user', 'content' => $question];
         $payload = $dify ? ['query' => $system."\n\n".$question, 'inputs' => (object) ['custom_instruction' => $custom], 'user' => $user, 'response_mode' => $stream ? 'streaming' : 'blocking'] : ['model' => $bot->model ?: config('legal.webui_model'), 'messages' => $messages, 'stream' => $stream] + ($stream ? ['stream_options' => ['include_usage' => true]] : []);

@@ -125,6 +125,19 @@ class VectorSearch
         return $out;
     }
 
+    /** Attach decoded media pointer; media shows only above the
+     *  relevance threshold so a wrong image never reaches the user. */
+    public static function withMedia(array $row): array
+    {
+        $media = json_decode((string) ($row['media_meta'] ?? ''), true);
+        unset($row['media_meta']);
+        if (is_array($media) && (float) ($row['score'] ?? 0) >= (float) config('legal.media.min_score', 0.55)) {
+            $row['media'] = $media;
+        }
+
+        return $row;
+    }
+
     public function find(LegalSetting $bot, string $query): array
     {
         $rows = DB::table('knowledge_chunks as k')->join('legal_sources as s', 's.id', '=', 'k.source_id')->where('s.bot_id', $bot->id)->where('s.active', true)->where('s.index_state', 'ready')->where('k.profile', $this->profile($bot));
@@ -137,7 +150,7 @@ class VectorSearch
         } elseif (! method_exists(DB::connection()->getPdo(), 'sqliteCreateFunction')) {
             // Some PHP builds ship pdo_sqlite without the UDF registration
             // method; score in PHP instead of silently returning no refs.
-            return $rows->addSelect('s.title', 's.url', 'k.excerpt as text', 'k.embedding')->get()
+            return $rows->addSelect('s.id as source_id', 's.title', 's.url', 's.source_type', 'k.excerpt as text', 'k.media_meta', 'k.embedding')->get()
                 ->map(function ($row) use ($vector) {
                     $data = json_decode($row->embedding, true);
                     $row->score = is_array($data) && count($data) === count($vector)
@@ -148,8 +161,8 @@ class VectorSearch
                     return $row;
                 })
                 ->filter(fn ($row) => $row->score >= 0.45)
-                ->sortByDesc('score')->take(4)
-                ->map(fn ($row) => (array) $row)->values()->all();
+                ->sortByDesc('score')->take(8)
+                ->map(fn ($row) => self::withMedia((array) $row))->values()->all();
         } else {
             DB::connection()->getPdo()->sqliteCreateFunction('vector_similarity', static function ($value) use ($vector) {
                 $data = json_decode($value, true);
@@ -166,6 +179,6 @@ class VectorSearch
             $rows->selectRaw('vector_similarity(k.embedding) as score');
         }
 
-        return $rows->addSelect('s.title', 's.url', 'k.excerpt as text')->orderByDesc('score')->limit(4)->get()->filter(fn ($row) => $row->score >= 0.45)->map(fn ($row) => (array) $row)->values()->all();
+        return $rows->addSelect('s.id as source_id', 's.title', 's.url', 's.source_type', 'k.excerpt as text', 'k.media_meta')->orderByDesc('score')->limit(8)->get()->filter(fn ($row) => $row->score >= 0.45)->map(fn ($row) => self::withMedia((array) $row))->values()->all();
     }
 }
