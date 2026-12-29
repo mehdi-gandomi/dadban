@@ -109,3 +109,31 @@ test('only app installs composer dependencies and others wait for vendor', funct
         ->and($devCompose)->toContain('dadban-composer-cache:/tmp/composer-cache')
         ->toContain('COMPOSER_CACHE_DIR: /tmp/composer-cache');
 });
+
+test('docker build keeps download caches in buildkit mounts with an off switch', function () {
+    $dockerfile = file_get_contents(base_path('Dockerfile'));
+    $compose = file_get_contents(base_path('../docker-compose.yml'));
+
+    // Cache mounts survive layer invalidation: adding one apt package must
+    // not re-download every .deb, and npm/composer downloads are reused.
+    // docker-clean would delete the .deb cache after each apt run, and an
+    // rm of the lists would empty the mount instead of the image.
+    expect($dockerfile)->toContain('# syntax=docker/dockerfile:1')
+        ->toContain('--mount=type=cache,target=/var/cache/apt,sharing=locked')
+        ->toContain('--mount=type=cache,target=/var/lib/apt/lists,sharing=locked')
+        ->toContain('--mount=type=cache,target=/root/.npm,sharing=locked')
+        ->toContain('--mount=type=cache,target=/root/.cache/composer,sharing=locked')
+        ->toContain('rm -f /etc/apt/apt.conf.d/docker-clean')
+        ->not->toContain('rm -rf /var/lib/apt/lists/*'."\n")
+        // Packages and behaviour are unchanged by the cache mounts.
+        ->toContain('poppler-utils tesseract-ocr tesseract-ocr-fas ffmpeg')
+        ->toContain('pecl install redis-6.2.0')
+        ->toContain('npm ci --include=optional')
+        ->toContain('composer install --no-dev')
+        // Off switch: default on in both stages, compose passes it from the
+        // environment, and 0 clears every download cache before and after
+        // installing so nothing is used or kept.
+        ->and(substr_count($dockerfile, 'ARG DADBAN_BUILD_CACHE=1'))->toBe(2)
+        ->and(substr_count($dockerfile, '"$DADBAN_BUILD_CACHE" = "0"'))->toBe(6)
+        ->and($compose)->toContain('DADBAN_BUILD_CACHE: ${DADBAN_BUILD_CACHE:-1}');
+});

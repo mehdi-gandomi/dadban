@@ -126,6 +126,11 @@ services:
     <<: *dadban
     build:
       context: ./rag
+      args:
+        # 1 (default) keeps apt/npm/composer download caches between
+        # builds; set DADBAN_BUILD_CACHE=0 in the shell/root .env to
+        # build without using or keeping them.
+        DADBAN_BUILD_CACHE: ${DADBAN_BUILD_CACHE:-1}
     command: ["app"]
     ports:
       - "8077:8077"

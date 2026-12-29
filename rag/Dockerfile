@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Dadban (Laravel 13 / PHP 8.4) - local & server image
 # Assets: glibc Node (not alpine/musl). package-lock.json was generated on
 # Windows; npm ci there skips rolldown's optional native bindings for other
@@ -13,25 +14,42 @@
 # sockets is required by Reverb's underlying event loop. Without pcntl
 # Reverb crashes with: Undefined constant "...\SIGINT".
 FROM node:22-bookworm-slim AS assets
+# Download caches (apt/npm/composer) are BuildKit cache mounts: they survive
+# layer invalidation, so adding one system package no longer re-downloads
+# every .deb. Set DADBAN_BUILD_CACHE=0 to not use or keep them (the RUN
+# steps clear the mounts before and after installing).
+ARG DADBAN_BUILD_CACHE=1
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --include=optional \
+RUN --mount=type=cache,target=/root/.npm,sharing=locked \
+    if [ "$DADBAN_BUILD_CACHE" = "0" ]; then rm -rf /root/.npm/*; fi \
+    && npm ci --include=optional \
     && ROLLDOWN_VERSION=$(node -p "require('./package-lock.json').packages['node_modules/rolldown'].version") \
     && case "$(uname -m)" in \
          x86_64) BINDING=@rolldown/binding-linux-x64-gnu ;; \
          aarch64|arm64) BINDING=@rolldown/binding-linux-arm64-gnu ;; \
          *) echo "Unsupported arch: $(uname -m)" && exit 1 ;; \
        esac \
-    && npm install --no-save --include=optional "$BINDING@$ROLLDOWN_VERSION"
+    && npm install --no-save --include=optional "$BINDING@$ROLLDOWN_VERSION" \
+    && if [ "$DADBAN_BUILD_CACHE" = "0" ]; then rm -rf /root/.npm/*; fi
 COPY . .
 RUN npm run build
 
 FROM php:8.4-cli
-RUN apt-get update && apt-get install -y --no-install-recommends \
+ARG DADBAN_BUILD_CACHE=1
+# docker-clean in the base image deletes downloaded .deb files after every
+# apt run, which would defeat the cache mount; remove it. The lists and
+# archives live only in the cache mounts, never in the final image, so no
+# rm of /var/lib/apt/lists is needed (it would empty the cache instead).
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    rm -f /etc/apt/apt.conf.d/docker-clean \
+    && if [ "$DADBAN_BUILD_CACHE" = "0" ]; then rm -rf /var/cache/apt/* /var/lib/apt/lists/*; fi \
+    && apt-get update && apt-get install -y --no-install-recommends \
         git unzip postgresql-client libzip-dev libxml2-dev libsqlite3-dev libpq-dev libicu-dev libonig-dev poppler-utils tesseract-ocr tesseract-ocr-fas ffmpeg \
     && docker-php-ext-install pdo_sqlite pdo_pgsql mbstring xml zip intl bcmath pcntl sockets \
     && pecl install redis-6.2.0 && docker-php-ext-enable redis \
-    && rm -rf /var/lib/apt/lists/*
+    && if [ "$DADBAN_BUILD_CACHE" = "0" ]; then rm -rf /var/cache/apt/* /var/lib/apt/lists/*; fi
 # poppler (pdftotext/pdftoppm) + tesseract fas: Persian law PDFs are
 # CID-encoded or scanned; without these, extraction finds no text.
 # ffmpeg: video knowledge (audio, scene cuts, key frames). Knowledge uploads
@@ -42,8 +60,11 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /var/www/html
 COPY . .
 COPY --from=assets /app/public/build ./public/build
-RUN rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/config.php bootstrap/cache/routes-v7.php bootstrap/cache/events.php \
+RUN --mount=type=cache,target=/root/.cache/composer,sharing=locked \
+    rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/config.php bootstrap/cache/routes-v7.php bootstrap/cache/events.php \
+    && if [ "$DADBAN_BUILD_CACHE" = "0" ]; then rm -rf /root/.cache/composer/*; fi \
     && composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader \
+    && if [ "$DADBAN_BUILD_CACHE" = "0" ]; then rm -rf /root/.cache/composer/*; fi \
     && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs database \
     && chmod -R ug+rwX storage database
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
