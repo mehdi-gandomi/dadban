@@ -90,3 +90,19 @@ test('digikala catalog prices append to buying answers and no key means no inven
         ->and($withPrice['body'])->toContain('18,500,000 تومان')
         ->and($withPrice['body'])->toContain('ممکن است تغییر کند');
 });
+
+test('sewing seeder diagram falls back to svg without gd', function () {
+    // Mehdi's Docker image had no GD and the seeder crashed on
+    // imagecreatetruecolor(); the template must complete in any
+    // environment, so diagram() guards GD and svgDiagram() is the fallback.
+    $template = app(SewingBotTemplate::class);
+    $svg = new ReflectionMethod($template, 'svgDiagram');
+    foreach (['motor', 'thread'] as $kind) {
+        $path = $svg->invoke($template, $kind);
+        expect($path)->toEndWith('.svg')
+            ->and(is_file($path))->toBeTrue()
+            ->and(file_get_contents($path))->toContain('<svg');
+    }
+    expect(file_get_contents(app_path('Services/SewingBotTemplate.php')))
+        ->toContain("function_exists('imagecreatetruecolor')");
+});
