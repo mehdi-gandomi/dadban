@@ -11,11 +11,15 @@
             'qa' => '<path d="M21 12a8 8 0 0 1-8 8H4l2.3-2.9A8 8 0 1 1 21 12Z"/><path d="M9.5 10.2c.3-1.2 1.3-2 2.5-2a2.4 2.4 0 0 1 .4 4.8c-.8.2-1.2.7-1.2 1.5"/><circle cx="11.2" cy="17" r=".4" fill="currentColor"/>',
             'wordpress' => '<circle cx="12" cy="12" r="9"/><path d="m5.5 8 2.2 8L10 9l2.3 7 2.2-8M15 8h3.5"/>',
             'api' => '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
+            'image' => '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="m5 19 5-5 3 3 3-3 3 3"/>',
+            'video' => '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
         ];
         $cards = [
             ['mode' => 'file', 'label' => 'src_file', 'desc' => 'src_file_desc', 'tone' => 'file'],
             ['mode' => 'link', 'label' => 'src_website', 'desc' => 'src_website_desc', 'tone' => 'link'],
             ['mode' => 'text', 'label' => 'src_text', 'desc' => 'src_text_desc', 'tone' => 'text'],
+            ['mode' => 'image', 'label' => 'src_image', 'desc' => 'src_image_desc', 'tone' => 'image', 'media' => true],
+            ['mode' => 'video', 'label' => 'src_video', 'desc' => 'src_video_desc', 'tone' => 'video', 'media' => true],
         ];
         $soon = [
             ['label' => 'src_qa', 'desc' => 'src_qa_desc', 'tone' => 'qa'],
@@ -65,8 +69,8 @@
                         <span class="km-icon km-i-{{ $card['tone'] }}">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{!! $icons[$card['tone']] !!}</svg>
                         </span>
-                        <strong>{{ __('ui.muchat.'.$card['label']) }}</strong>
-                        <small>{{ __('knowledge.'.$card['desc']) }}</small>
+                        <strong>{{ !empty($card['media']) ? __('media.'.$card['label']) : __('ui.muchat.'.$card['label']) }}</strong>
+                        <small>{{ !empty($card['media']) ? __('media.'.$card['desc']) : __('knowledge.'.$card['desc']) }}</small>
                         @if ($mode === $card['mode'])<span class="km-check">✓</span>@endif
                     </button>
                 @endforeach
@@ -113,6 +117,35 @@
                     <button type="submit" class="dadban-btn km-submit" wire:loading.attr="disabled">{{ __('ui.knowledge_management.s57') }}</button>
                     <span wire:loading wire:target="uploadFiles,files">{{ __('ui.knowledge_management.s58') }}</span>
                 </form>
+            @elseif ($mode === 'image' || $mode === 'video')
+                <form wire:submit="{{ $mode === 'image' ? 'uploadImages' : 'uploadVideo' }}" class="space-y-4">
+                    <p class="km-hint">{{ __($mode === 'image' ? 'media.image_hint' : 'media.video_hint') }}</p>
+                    <label>{{ __('media.media_title') }}
+                        <input type="text" wire:model="mediaTitle" class="dadban-input">
+                    </label>
+                    <label>{{ __('media.media_tags') }}
+                        <input type="text" wire:model="mediaTags" class="dadban-input" placeholder="{{ __('media.media_tags_ph') }}">
+                    </label>
+                    <label>{{ __('media.media_desc') }}
+                        <textarea wire:model="mediaDescription" rows="3" class="dadban-input" placeholder="{{ __('media.media_desc_ph') }}"></textarea>
+                    </label>
+                    @if ($mode === 'image')
+                    <label class="km-drop">{{ __('media.src_image') }}
+                        <input type="file" wire:model="images" multiple accept=".jpg,.jpeg,.png,.webp,.gif" class="dadban-input"
+                        onchange="for (const f of this.files) { if (f.size > 10 * 1024 * 1024) { alert(@js(__('media.image_too_big'))); this.value = ''; break; } }">
+                    </label>
+                    @error('images') <p class="dadban-error">{{ $message }}</p> @enderror
+                    @error('images.*') <p class="dadban-error">{{ $message }}</p> @enderror
+                    @else
+                    <label class="km-drop">{{ __('media.src_video') }}
+                        <input type="file" wire:model="video" accept=".mp4,.webm,.mov,.mkv" class="dadban-input"
+                        onchange="if (this.files[0] && this.files[0].size > 200 * 1024 * 1024) { alert(@js(__('media.video_too_big'))); this.value = ''; }">
+                    </label>
+                    @error('video') <p class="dadban-error">{{ $message }}</p> @enderror
+                    @endif
+                    <button type="submit" class="dadban-btn km-submit" wire:loading.attr="disabled">{{ __($mode === 'image' ? 'media.add_images' : 'media.add_video') }}</button>
+                    <span wire:loading>{{ __('ui.knowledge_management.s58') }}</span>
+                </form>
             @else
                 <form wire:submit="addLink" class="space-y-4">
                     <p class="km-hint">{{ __('ui.knowledge_management.s59') }}</p>
@@ -132,9 +165,9 @@
             <div class="km-sources">
             @forelse ($sources as $source)
                 @php
-                    $stateLabel = ['pending' => __('ui.knowledge_management.s34'), 'chunking' => __('ui.knowledge_management.s35'), 'embedding' => __('ui.knowledge_management.s36'), 'done' => __('ui.knowledge_management.s37'), 'ready' => __('ui.knowledge_management.s38'), 'off' => __('ui.knowledge_management.s39'), 'error' => __('ui.knowledge_management.s40'), 'failed' => __('ui.knowledge_management.s41')][$source->index_state] ?? $source->index_state;
-                    $typeLabel = ['text' => __('ui.knowledge_management.s6'), 'web' => __('ui.knowledge_management.s8'), 'pdf' => 'PDF', 'docx' => 'Word', 'xlsx' => 'Excel', 'txt' => __('ui.knowledge_management.s31'), 'md' => 'Markdown', 'csv' => 'CSV'][$source->source_type] ?? ($source->source_type ?: '—');
-                    $tone = $source->source_type === 'web' ? 'link' : ($source->source_type === 'text' ? 'text' : 'file');
+                    $stateLabel = ['analyzing' => __('media.stage_analyzing'), 'audio' => __('media.stage_audio'), 'transcribing' => __('media.stage_transcribing'), 'framing' => __('media.stage_framing'), 'vision' => __('media.stage_vision'), 'pending' => __('ui.knowledge_management.s34'), 'chunking' => __('ui.knowledge_management.s35'), 'embedding' => __('ui.knowledge_management.s36'), 'done' => __('ui.knowledge_management.s37'), 'ready' => __('ui.knowledge_management.s38'), 'off' => __('ui.knowledge_management.s39'), 'error' => __('ui.knowledge_management.s40'), 'failed' => __('ui.knowledge_management.s41')][$source->index_state] ?? $source->index_state;
+                    $typeLabel = ['text' => __('ui.knowledge_management.s6'), 'web' => __('ui.knowledge_management.s8'), 'pdf' => 'PDF', 'docx' => 'Word', 'xlsx' => 'Excel', 'txt' => __('ui.knowledge_management.s31'), 'md' => 'Markdown', 'csv' => 'CSV', 'image' => __('media.src_image'), 'video' => __('media.src_video')][$source->source_type] ?? ($source->source_type ?: '—');
+                    $tone = in_array($source->source_type, ['image','video'], true) ? $source->source_type : ($source->source_type === 'web' ? 'link' : ($source->source_type === 'text' ? 'text' : 'file'));
                 @endphp
                 <article class="km-source">
                     <span class="km-icon km-i-{{ $tone }}">
@@ -148,6 +181,21 @@
                             <span class="km-badge">{{ $source->active ? __('ui.knowledge_management.s43') : __('ui.knowledge_management.s42') }}</span>
                         </div>
                         @if ($source->url) <small dir="ltr" class="km-url">{{ $source->url }}</small> @endif
+                        @if ($source->isMedia() && $source->media_path)
+                            @php $mediaFile = basename($source->media_path); $meta = $source->mediaMeta(); @endphp
+                            <div style="margin:8px 0">
+                            @if ($source->source_type === 'image')
+                                <img src="/knowledge-media/{{ $source->id }}/{{ $mediaFile }}" alt="{{ $source->title }}" style="max-width:220px;max-height:160px;border-radius:12px;object-fit:contain;background:#10231c">
+                            @else
+                                <video src="/knowledge-media/{{ $source->id }}/{{ $mediaFile }}" controls preload="metadata" style="max-width:320px;max-height:200px;border-radius:12px;background:#10231c"></video>
+                                @if ($source->media_duration) <small>{{ __('media.duration') }}: {{ number_format($source->media_duration) }} {{ __('media.seconds') }}</small> @endif
+                            @endif
+                            @if (!empty($meta['calls_estimate'])) <small>{{ __('media.calls_estimate') }}: {{ number_format($meta['calls_estimate']) }}</small> @endif
+                            @if (!empty($meta['cached'])) <small>{{ __('media.cached') }}</small> @endif
+                            @if (!empty($meta['warning'])) <p class="dadban-error">{{ $meta['warning'] }}</p> @endif
+                            @if (!empty($meta['analysis']['description'])) <small>{{ $meta['analysis']['description'] }}</small> @endif
+                            </div>
+                        @endif
                         <div class="km-progress"><div class="km-progress-bar @if ($source->index_state === 'failed') km-progress-failed @endif" style="width:{{ $source->progress }}%"></div></div>
                         <small>{{ $source->progress }}{{ __('ui.knowledge_management.s76') }} {{ number_format($source->chunk_count) }} {{ __('ui.knowledge_management.s77') }} {{ number_format($source->total_chunks) }} {{ __('ui.knowledge_management.s91') }}
                             @if ($source->synced_at) · {{ __('ui.knowledge_management.s79') }} {{ $source->synced_at }} @endif
@@ -157,6 +205,7 @@
                         @endif
                         <div class="km-actions">
                             <button type="button" wire:click="showChunks({{ $source->id }})">{{ __('ui.knowledge_management.s80') }}</button>
+                            @if ($source->isMedia()) <button type="button" wire:click="editMedia({{ $source->id }})">{{ __('media.edit_media') }}</button> @endif
                             @if ($source->url) <button type="button" wire:click="syncSource({{ $source->id }})">{{ __('ui.knowledge_management.s81') }}</button> @endif
                             @if ($source->index_state === 'failed')
                                 <button type="button" class="km-danger" wire:click="reindex({{ $source->id }})">{{ __('ui.knowledge_management.s78') }}</button>
@@ -166,6 +215,14 @@
                             <button type="button" wire:click="toggleActive({{ $source->id }})">{{ $source->active ? __('ui.knowledge_management.s42') : __('ui.knowledge_management.s43') }}</button>
                             <button type="button" class="km-danger" wire:click="deleteSource({{ $source->id }})" wire:confirm="{{ __('ui.knowledge_management.confirm_delete') }}">{{ __('ui.knowledge_management.s83') }}</button>
                         </div>
+                        @if ($editingMediaId === $source->id)
+                            <form wire:submit="saveMediaEdit" class="km-form space-y-4">
+                                <label>{{ __('media.media_title') }}<input type="text" wire:model="editTitle" class="dadban-input"></label>
+                                <label>{{ __('media.media_tags') }}<input type="text" wire:model="editTags" class="dadban-input"></label>
+                                <label>{{ __('media.media_desc') }}<textarea wire:model="editDescription" rows="3" class="dadban-input"></textarea></label>
+                                <button type="submit" class="dadban-btn km-submit">{{ __('media.save_reindex') }}</button>
+                            </form>
+                        @endif
                         @if ($chunksSourceId === $source->id)
                             <div class="km-chunks">
                                 @forelse ($this->getChunks() as $chunk)

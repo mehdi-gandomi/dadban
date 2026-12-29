@@ -76,6 +76,13 @@ class LegalSettingResource extends Resource
             Select::make('embedding_service_id')->label(__('ui.legal_settings_legal_setting_resource.s14'))->options(fn () => AiService::where('enabled', true)->pluck('name', 'id'))->searchable()->live()
                 ->visible(fn (Get $get): bool => $get('embedding_provider') === 'custom'),
             self::modelSelect('embedding_model', 'embedding_provider', __('ui.legal_settings_legal_setting_resource.s16'), __('ui.legal_settings_legal_setting_resource.s17')),
+            Select::make('vision_provider')->options(['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => __('ui.bot.custom_service'), 'openwebui' => 'Open WebUI', 'ollama' => __('ui.legal_settings_legal_setting_resource.s8')])->label(__('media.vision_provider'))->default('avalai')->live()
+                ->afterStateUpdated(fn (Set $set, $state) => $state === 'custom' ? null : $set('vision_service_id', null)),
+            Select::make('vision_service_id')->label(__('ui.legal_settings_legal_setting_resource.s6'))->options(fn () => AiService::where('enabled', true)->pluck('name', 'id'))->searchable()->live()
+                ->visible(fn (Get $get): bool => $get('vision_provider') === 'custom'),
+            self::modelSelect('vision_model', 'vision_provider', __('media.vision_model'), __('media.vision_model_help').' '.__('media.preset_note').' '.__('media.vision_local_warn')),
+            TextInput::make('business_name')->label(__('media.business_name'))->maxLength(120),
+            TextInput::make('support_phone')->label(__('media.support_phone'))->maxLength(60),
             Textarea::make('origins')->label(__('ui.desk.s39'))->helperText(__('ui.desk.s40'))->placeholder('https://example.com')->rows(2)->maxLength(2000)->columnSpanFull(),
             Toggle::make('enabled')->label(__('ui.legal_settings_legal_setting_resource.s18'))->default(true),
             Toggle::make('dadras')->label(__('ui.legal_settings_legal_setting_resource.s19'))->default(false),

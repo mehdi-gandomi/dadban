@@ -63,7 +63,14 @@ class IndexSource implements ShouldQueue
         try {
             // Article-aware chunking on OCR-cleaned text; fixed windows
             // mixed unrelated articles and hurt retrieval quality.
-            $chunks = app(IndexerEngine::class)->chunks($source->body);
+            $mediaSegments = [];
+            if ($source->isMedia()) {
+                $mediaSegments = app(\App\Services\MediaIndexer::class)->segments($source, $bot);
+                $chunks = array_column($mediaSegments, 'text');
+                LegalSource::whereKey($source->id)->update(['body' => implode("\n\n", $chunks)]);
+            } else {
+                $chunks = app(IndexerEngine::class)->chunks($source->body);
+            }
             $profile = $vectors->profile($bot);
             // Chunks from an earlier attempt (same revision + profile) are
             // already embedded: skip them so a timeout/retry resumes.
@@ -75,21 +82,23 @@ class IndexSource implements ShouldQueue
                 $done[$excerpt] = ($done[$excerpt] ?? 0) + 1;
             }
             $pending = [];
-            foreach ($chunks as $part) {
+            foreach ($chunks as $index => $part) {
                 if (($done[$part] ?? 0) > 0) {
                     $done[$part]--;
 
                     continue;
                 }
-                $pending[] = $part;
+                $pending[] = $index;
             }
+            $pendingTexts = array_map(fn ($index) => $chunks[$index], $pending);
             LegalSource::where('revision', $this->revision)->whereKey($this->id)->update(['index_state' => 'embedding']);
             $batchSize = max(1, (int) config('legal.indexing.batch', 32));
             $concurrency = max(1, min(8, (int) config('legal.indexing.concurrency', 4)));
             foreach (array_chunk(array_chunk($pending, $batchSize), $concurrency) as $group) {
+                $groupTexts = array_map(fn ($batch) => array_map(fn ($index) => $chunks[$index], $batch), $group);
                 $embedded = $vectors->embedBatches($bot, array_map(
                     fn ($batch) => array_map(fn ($part) => $source->title."\n".$part, $batch),
-                    $group
+                    $groupTexts
                 ));
                 // Save each batch immediately: progress (ready/total chunks)
                 // moves live and a later timeout loses at most one group.
@@ -98,8 +107,9 @@ class IndexSource implements ShouldQueue
                 }
                 foreach ($group as $g => $batch) {
                     $records = [];
-                    foreach ($batch as $n => $part) {
-                        $records[] = ['source_id' => $source->id, 'profile' => $profile, 'excerpt' => $part, 'embedding' => json_encode($embedded[$g][$n])];
+                    foreach ($batch as $n => $index) {
+                        $records[] = ['source_id' => $source->id, 'profile' => $profile, 'excerpt' => $chunks[$index], 'embedding' => json_encode($embedded[$g][$n]),
+                            'media_meta' => isset($mediaSegments[$index]) ? json_encode($mediaSegments[$index]['media'], JSON_UNESCAPED_UNICODE) : null];
                     }
                     DB::table('knowledge_chunks')->insert($records);
                 }

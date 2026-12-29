@@ -155,3 +155,11 @@ Artisan::command('dadban:weekly-exports', function () {
 Schedule::call(fn () => DB::table('channel_receipts')->where('created_at', '<', now()->subDays(7))->delete())->daily();
 
 Schedule::command('dadban:weekly-exports')->weeklyOn(6, '08:00')->withoutOverlapping();
+
+Artisan::command('dadban:sewing-bot {org=1}', function () {
+    $org = Organization::findOrFail((int) $this->argument('org'));
+    $bot = app(\App\Services\SewingBotTemplate::class)->create($org);
+    $this->info(__('media.sewing_created').' #'.$bot->id.' '.$bot->name);
+
+    return 0;
+})->purpose('Create the sample sewing-machine guide bot (idempotent)');

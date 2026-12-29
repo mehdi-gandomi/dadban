@@ -65,6 +65,31 @@ return [
         'vajlabs_poll_interval' => env('VAJLABS_POLL_INTERVAL_S', 2),
         'vajlabs_poll_timeout' => env('VAJLABS_POLL_TIMEOUT_S', 180),
     ],
+    // Image/video knowledge. Cheap first: OCR + manual text is free,
+    // vision presets are approximate AvalAI prices (USD per 1M input/output
+    // tokens, Dec 2026 docs) and may change; the panel labels them so.
+    'media' => [
+        'image_max_mb' => (int) env('MEDIA_IMAGE_MAX_MB', 10),
+        'image_max_count' => (int) env('MEDIA_IMAGE_MAX_COUNT', 30),
+        'video_max_mb' => (int) env('MEDIA_VIDEO_MAX_MB', 200),
+        'video_max_seconds' => (int) env('MEDIA_VIDEO_MAX_SECONDS', 1800),
+        'segment_seconds' => (int) env('MEDIA_SEGMENT_SECONDS', 20),
+        'max_frames' => (int) env('MEDIA_MAX_FRAMES', 30),
+        'min_score' => (float) env('MEDIA_MIN_SCORE', 0.55),
+        'ffmpeg' => env('FFMPEG_PATH', 'ffmpeg'),
+        'ffprobe' => env('FFPROBE_PATH', 'ffprobe'),
+        'vision_presets' => [
+            'gemma-4-26b-a4b-it' => ['in' => 0.13, 'out' => 0.40],
+            'qwen3.8-flash' => ['in' => 0.15, 'out' => 0.47],
+            'moonshot-v1-8k-vision-preview' => ['in' => 0.20, 'out' => 2.00],
+            'cf.moondream3.1-9b-a2b' => ['in' => 0.30, 'out' => 1.00],
+            'gemini-3.5-flash-lite' => ['in' => 0.30, 'out' => 2.50],
+        ],
+        'embedding_cheap' => [
+            'text-embedding-3-small', 'nvidia_nim.bge-m3',
+            'tongyi-embedding-vision-flash', 'tongyi-embedding-vision-plus', 'bge-m3',
+        ],
+    ],
     'providers' => [
         'openwebui' => ['url' => env('OPENWEBUI_URL') ?: 'http://host.docker.internal:3090/api', 'key' => env('OPENWEBUI_API_KEY'), 'knowledge_collection_id' => env('OPENWEBUI_KNOWLEDGE_ID')],
         'dify' => ['url' => env('DIFY_URL'), 'key' => env('DIFY_API_KEY')],
