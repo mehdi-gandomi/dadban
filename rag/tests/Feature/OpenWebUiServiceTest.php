@@ -8,6 +8,22 @@ use Illuminate\Support\Facades\Http;
 
 uses(RefreshDatabase::class);
 
+// These panel-service tests simulate dadban running in Docker (the real
+// setup), where a saved host.docker.internal address must stay as-is.
+// Without pinning this, CI (not in Docker) rewrites it to localhost in
+// HostUrl::resolve(), the Http::fake() pattern never matches, and the
+// request escapes to a real localhost:3090 that does not exist there.
+beforeEach(function () {
+    putenv('DADBAN_IN_DOCKER=1');
+    $_ENV['DADBAN_IN_DOCKER'] = '1';
+    $_SERVER['DADBAN_IN_DOCKER'] = '1';
+});
+
+afterEach(function () {
+    putenv('DADBAN_IN_DOCKER');
+    unset($_ENV['DADBAN_IN_DOCKER'], $_SERVER['DADBAN_IN_DOCKER']);
+});
+
 test('openwebui panel service answers from its own knowledge with zero local sources', function () {
     Http::fake(['host.docker.internal:3090/*' => Http::response([
         'choices' => [['message' => ['content' => 'اگر متهم قبل از صدور حکم مبتلا به جنون شود، تعقیب متوقف می‌شود. منبع: قانون آیین دادرسی کیفری']]],
