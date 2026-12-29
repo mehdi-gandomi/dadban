@@ -46,9 +46,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     rm -f /etc/apt/apt.conf.d/docker-clean \
     && if [ "$DADBAN_BUILD_CACHE" = "0" ]; then rm -rf /var/cache/apt/* /var/lib/apt/lists/*; fi \
     && apt-get update && apt-get install -y --no-install-recommends \
-        git unzip postgresql-client libzip-dev libxml2-dev libsqlite3-dev libpq-dev libicu-dev libonig-dev libpng-dev libjpeg62-turbo-dev libfreetype6-dev poppler-utils tesseract-ocr tesseract-ocr-fas ffmpeg \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install pdo_sqlite pdo_pgsql mbstring xml zip intl bcmath pcntl sockets gd \
+        git unzip postgresql-client libzip-dev libxml2-dev libsqlite3-dev libpq-dev libicu-dev libonig-dev poppler-utils tesseract-ocr tesseract-ocr-fas ffmpeg \
+    && docker-php-ext-install pdo_sqlite pdo_pgsql mbstring xml zip intl bcmath pcntl sockets \
     && pecl install redis-6.2.0 && docker-php-ext-enable redis \
     && if [ "$DADBAN_BUILD_CACHE" = "0" ]; then rm -rf /var/cache/apt/* /var/lib/apt/lists/*; fi
 # poppler (pdftotext/pdftoppm) + tesseract fas: Persian law PDFs are

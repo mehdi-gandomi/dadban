@@ -127,9 +127,10 @@ test('docker build keeps download caches in buildkit mounts with an off switch',
         ->not->toContain('rm -rf /var/lib/apt/lists/*'."\n")
         // Packages and behaviour are unchanged by the cache mounts.
         ->toContain('poppler-utils tesseract-ocr tesseract-ocr-fas ffmpeg')
-        ->toContain('libpng-dev libjpeg62-turbo-dev libfreetype6-dev')
-        ->toContain('docker-php-ext-configure gd --with-freetype --with-jpeg')
-        ->toContain('pcntl sockets gd')
+        // No GD: sample images are ready-made repo assets, so the image
+        // needs no extra download/rebuild for them.
+        ->not->toContain('libpng-dev')
+        ->not->toContain('docker-php-ext-configure gd')
         ->toContain('pecl install redis-6.2.0')
         ->toContain('npm ci --include=optional')
         ->toContain('composer install --no-dev')

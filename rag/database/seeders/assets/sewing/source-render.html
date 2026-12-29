@@ -1,0 +1,114 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:v;src:url(vazir.woff2) format('woff2');font-weight:100 900}
+*{margin:0;padding:0;box-sizing:border-box;font-family:v,sans-serif}
+body{width:1280px;height:800px;overflow:hidden;background:linear-gradient(135deg,#f4faf6,#e3f2ea 55%,#d7ecdf);color:#10231c;position:relative}
+.blob{position:absolute;border-radius:50%;filter:blur(2px);opacity:.5}
+.b1{width:520px;height:520px;background:radial-gradient(circle at 35% 35%,#9fe8c3,#34b37a);top:-220px;left:-140px}
+.b2{width:420px;height:420px;background:radial-gradient(circle at 35% 35%,#ffe1a1,#ffb020);bottom:-200px;right:-110px;opacity:.45}
+.badge{position:absolute;top:34px;right:44px;background:#ffb020;color:#3a2703;font-weight:900;font-size:24px;padding:8px 26px;border-radius:999px;box-shadow:0 10px 24px rgba(255,176,32,.45);z-index:5}
+.step{position:absolute;top:34px;left:44px;background:#0b3d2e;color:#d9f5e5;font-weight:800;font-size:24px;padding:8px 26px;border-radius:999px;z-index:5}
+h1{position:absolute;top:104px;right:56px;width:500px;font-size:54px;font-weight:900;color:#0b3d2e;line-height:1.25;z-index:4}
+.sub{position:absolute;top:292px;right:58px;font-size:28px;font-weight:500;color:#33544a;line-height:1.75;width:470px;z-index:4}
+.card{position:absolute;background:rgba(255,255,255,.88);border:2px solid #cfe6d8;border-radius:36px;box-shadow:0 30px 60px rgba(11,61,46,.18)}
+.warn{position:absolute;right:64px;bottom:52px;background:#fff3d6;border:2px solid #ffb020;color:#7a5200;font-size:27px;font-weight:800;padding:16px 28px;border-radius:22px;z-index:4}
+.subtitle{position:absolute;left:50%;transform:translateX(-50%);bottom:34px;background:rgba(11,61,46,.94);color:#fff;font-size:31px;font-weight:700;padding:16px 40px;border-radius:20px;white-space:nowrap;z-index:6;box-shadow:0 18px 40px rgba(11,61,46,.35)}
+.dots{position:absolute;top:44px;left:50%;transform:translateX(-50%);display:flex;gap:12px;z-index:5}
+.dot{width:18px;height:18px;border-radius:50%;background:#b9d8c6}
+.dot.on{background:#0e7490;transform:scale(1.25)}
+.scene{position:absolute;inset:0}
+.rows{position:absolute;top:168px;right:64px;left:64px;display:flex;flex-direction:column;gap:18px;z-index:4}
+.row{display:flex;align-items:center;gap:22px;background:rgba(255,255,255,.92);border:2px solid #cfe6d8;border-radius:24px;padding:14px 28px;box-shadow:0 14px 30px rgba(11,61,46,.10)}
+.ic{width:58px;height:58px;border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:34px;flex:none;color:#fff;font-weight:900}
+.row b{font-size:32px;color:#0b3d2e}
+.row span{font-size:27px;color:#33544a;margin-right:auto}
+</style></head><body>
+<div class="blob b1"></div><div class="blob b2"></div>
+<div id="root"></div>
+<script>
+const machine=(x,y,s,extra='')=>`<g transform="translate(${x},${y}) scale(${s})">
+<defs><linearGradient id="g${x}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17a398"/><stop offset="1" stop-color="#0b6e63"/></linearGradient>
+<linearGradient id="sh${x}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".55"/><stop offset=".5" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs>
+<ellipse cx="300" cy="470" rx="300" ry="26" fill="#0b3d2e" opacity=".14"/>
+<path d="M40 430 L560 430 L560 470 Q560 488 542 488 L58 488 Q40 488 40 470 Z" fill="#0b3d2e"/>
+<path d="M90 430 L90 150 Q90 92 150 92 L470 92 Q530 92 530 152 L530 300 L452 300 L452 205 Q452 178 425 178 L205 178 Q178 178 178 205 L178 430 Z" fill="url(#g${x})"/>
+<path d="M90 430 L90 150 Q90 92 150 92 L470 92 Q530 92 530 152 L530 185 L90 185 Z" fill="url(#sh${x})"/>
+<circle cx="492" cy="248" r="34" fill="#ffb020"/><circle cx="492" cy="248" r="15" fill="#fff3d6"/>
+<rect x="462" y="300" width="16" height="86" rx="8" fill="#94a3b8"/>
+<path d="M470 386 L486 430 L454 430 Z" fill="#64748b"/>
+<rect x="428" y="424" width="84" height="12" rx="6" fill="#334155"/>
+<circle cx="150" cy="140" r="30" fill="#ffb020"/><rect x="140" y="62" width="20" height="52" rx="9" fill="#e11d48"/>
+<path d="M150 92 L452 130 L470 300" fill="none" stroke="#e11d48" stroke-width="5" stroke-dasharray="1 0"/>
+<circle cx="452" cy="130" r="17" fill="#fff" stroke="#0e7490" stroke-width="7"/>
+${extra}</g>`;
+const motorScene=(t=0)=>{
+ const back=Math.min(1,Math.max(0,(t-4.6)/1.6)); const mx=690-back*46;
+ const sag=44-back*40; const pulse=1+0.12*Math.sin(t*6);
+ return `<svg width="1280" height="800" style="position:absolute;inset:0;transform:translateX(-430px) scale(.92);transform-origin:left center">
+ <ellipse cx="880" cy="660" rx="330" ry="30" fill="#0b3d2e" opacity=".14"/>
+ <path d="M${mx+90} 300 Q 880 ${300+sag} 1060 250" fill="none" stroke="#10231c" stroke-width="17" stroke-linecap="round"/>
+ <path d="M${mx+90} 560 Q 880 ${560-sag} 1060 590" fill="none" stroke="#10231c" stroke-width="17" stroke-linecap="round"/>
+ <g><circle cx="1060" cy="420" r="172" fill="#123c30"/><circle cx="1060" cy="420" r="128" fill="#e9f6ef"/>
+ ${[0,60,120,180,240,300].map(a=>{const r=(a+t*40)*Math.PI/180;return `<line x1="1060" y1="420" x2="${1060+118*Math.cos(r)}" y2="${420+118*Math.sin(r)}" stroke="#123c30" stroke-width="17" stroke-linecap="round"/>`}).join('')}
+ <circle cx="1060" cy="420" r="34" fill="#ffb020"/></g>
+ <g transform="translate(${mx},0)">
+ <defs><linearGradient id="mg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#0e7490"/></linearGradient></defs>
+ <circle cx="90" cy="430" r="158" fill="url(#mg)"/>
+ <circle cx="90" cy="430" r="158" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="10"/>
+ <circle cx="90" cy="430" r="66" fill="#e0f2fe"/><circle cx="90" cy="430" r="26" fill="#0b3d2e"/>
+ ${[-90,-45,0,45,90,135,180,225].map(a=>{const r=a*Math.PI/180;return `<circle cx="${90+112*Math.cos(r)}" cy="${430+112*Math.sin(r)}" r="13" fill="#0b3d2e" opacity=".35"/>`}).join('')}
+ </g>
+ <g transform="translate(905,430) scale(${pulse})"><circle r="58" fill="none" stroke="#e11d48" stroke-width="7" opacity=".75"/></g>
+ <circle cx="905" cy="430" r="42" fill="#ffb020"/><path d="M878 430 h54 M905 403 v54" stroke="#7a5200" stroke-width="11" stroke-linecap="round"/>
+ <path d="M905 350 L905 300" stroke="#e11d48" stroke-width="7"/><path d="M888 318 L905 292 L922 318" fill="none" stroke="#e11d48" stroke-width="7" stroke-linecap="round"/>
+ <g font-family="v" font-weight="800"><text x="905" y="262" font-size="34" fill="#be123c" text-anchor="middle">پیچ تنظیم تسمه</text>
+ <text x="${mx+90}" y="645" font-size="32" fill="#0b3d2e" text-anchor="middle">موتور</text>
+ <text x="1060" y="645" font-size="32" fill="#0b3d2e" text-anchor="middle">چرخ دستی</text></g></svg>`};
+const plugScene=(t=0)=>{const off=Math.min(1,Math.max(0,t/1.2));const px=880+off*130;
+ return `<svg width="1280" height="800" style="position:absolute;inset:0;transform:translateX(-420px) scale(.92);transform-origin:left center">
+ <rect x="700" y="300" width="210" height="210" rx="42" fill="#ffffff" stroke="#cfe6d8" stroke-width="4"/>
+ <circle cx="770" cy="380" r="17" fill="#334155"/><circle cx="840" cy="380" r="17" fill="#334155"/>
+ <rect x="790" y="440" width="30" height="42" rx="10" fill="#94a3b8"/>
+ <g transform="translate(${px},0)"><rect x="0" y="345" width="118" height="118" rx="30" fill="#123c30"/>
+ <rect x="-58" y="368" width="62" height="17" rx="8" fill="#94a3b8"/><rect x="-58" y="418" width="62" height="17" rx="8" fill="#94a3b8"/>
+ <path d="M118 404 Q 220 404 235 520" fill="none" stroke="#123c30" stroke-width="17" stroke-linecap="round"/></g>
+ <g transform="translate(805,405)"><circle r="86" fill="none" stroke="#e11d48" stroke-width="14"/><line x1="-60" y1="60" x2="60" y2="-60" stroke="#e11d48" stroke-width="14" stroke-linecap="round"/></g>
+ <path d="M620 250 l-42 92 h38 l-30 84 86-112 h-42 l34-64z" fill="#ffb020" stroke="#d97706" stroke-width="5" stroke-linejoin="round"/>
+ </svg>`};
+const testScene=(t=0)=>{const rot=t*70;
+ return `<svg width="1280" height="800" style="position:absolute;inset:0;transform:translateX(-420px) scale(.92);transform-origin:left center">
+ <ellipse cx="900" cy="665" rx="300" ry="28" fill="#0b3d2e" opacity=".14"/>
+ <circle cx="900" cy="430" r="205" fill="#123c30"/><circle cx="900" cy="430" r="155" fill="#e9f6ef"/>
+ ${[0,60,120,180,240,300].map(a=>{const r=(a+rot)*Math.PI/180;return `<line x1="900" y1="430" x2="${900+142*Math.cos(r)}" y2="${430+142*Math.sin(r)}" stroke="#123c30" stroke-width="20" stroke-linecap="round"/>`}).join('')}
+ <circle cx="900" cy="430" r="42" fill="#ffb020"/>
+ <path d="M700 300 Q900 215 1100 300" fill="none" stroke="#10231c" stroke-width="15" stroke-linecap="round"/>
+ <g transform="translate(1115,225)"><circle r="62" fill="#16a34a"/><path d="M-30 2 L-8 26 L34 -24" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/></g>
+ <text x="900" y="700" font-family="v" font-size="34" font-weight="800" fill="#0b3d2e" text-anchor="middle">تسمه نمی‌لغزد</text></svg>`};
+const head=(step,title,sub)=>`<div class="badge">نمونه</div>${step?`<div class="step">${step}</div>`:''}<h1>${title}</h1><div class="sub">${sub}</div>`;
+const scenes={
+ step1:()=>head('مرحلهٔ ۱ از ۳','قطع برق و<br>بازکردن قاب موتور','چرخ را خاموش و از برق جدا کن، پا را از پدال بردار و قاب یا درپوش موتور را باز کن.')+plugScene(2)+`<div class="warn">⚠ تا پایان کار برق وصل نباشد</div>`,
+ step2:()=>head('مرحلهٔ ۲ از ۳','شل‌کردن پیچ و<br>عقب‌کشیدن موتور','پیچ تنظیم تسمه در سمت راست موتور را کمی شل کن و موتور را آرام عقب بکش تا تسمه سفت شود.')+motorScene(6.5)+`<div class="warn">بیش از حد سفت نکن؛ به بلبرینگ فشار می‌آید</div>`,
+ step3:()=>head('مرحلهٔ ۳ از ۳','محکم‌کردن پیچ<br>و تست نهایی','پیچ را محکم کن، چرخ دستی را با دست بچرخان و بعد با سرعت کم تست کن.')+testScene(1.2)+`<div class="warn">بوی سوختگی یا صدای غیرعادی؟ خاموش کن و به تعمیرکار زنگ بزن</div>`,
+ thread:()=>head('','مسیر نخ و<br>دیسک کشش','نخ از قرقره از راهنماها و دیسک کشش رد می‌شود و به سوزن می‌رسد. نخ‌کشی اشتباه و سوزن کند، علت اصلی پاره‌شدن نخ است.')+`<svg width="1280" height="800" style="position:absolute;inset:0">${machine(30,190,1.02)}</svg><div class="warn">اول مسیر نخ و سوزن را بررسی کن</div>`,
+ oiling:()=>head('','سوزن و<br>روغن‌کاری درست','سوزن کند یا خم را عوض کن. طبق دفترچهٔ همان مدل، فقط یک قطره روغن در نقاط مشخص‌شده بزن و روغن اضافه را پاک کن.')+`<svg width="1280" height="800" style="position:absolute;inset:0">${machine(20,200,1.0)}
+ <g transform="translate(455,205)"><path d="M0-78 C42-18 62 18 62 52 A62 62 0 1 1 -62 52 C-62 18 -42-18 0-78Z" fill="#38bdf8"/><ellipse cx="-20" cy="38" rx="15" ry="26" fill="#e0f2fe" opacity=".8"/></g>
+ <circle cx="488" cy="545" r="52" fill="none" stroke="#e11d48" stroke-width="7"/><text x="610" y="560" font-family="v" font-size="32" font-weight="800" fill="#be123c" text-anchor="middle">نقطهٔ روغن‌کاری</text></svg><div class="warn">روغن زیاد، پارچه را لک می‌کند</div>`,
+ cover:()=>`<div class="badge">نمونه</div><h1 style="top:120px;font-size:60px">چطور از چرخ خیاطی<br>نگهداری کنیم؟</h1><div class="sub" style="top:330px">تمیزکاری منظم، سوزن سالم و روغن‌کاری درست؛ برای دوخت تمیزتر و خرابی کمتر.</div><svg width="1280" height="800" style="position:absolute;inset:0">${machine(25,215,1.05)}</svg>`,
+ info:()=>`<div class="badge">نمونه</div><h1 style="top:56px;width:900px;right:190px">عیب‌یابی سریع چرخ خیاطی</h1><div class="rows">
+ ${[['#e11d48','نخ','نخ پاره می‌شود','مسیر نخ‌کشی و سوزن را چک کن'],['#0e7490','بخیه','بخیه جا می‌اندازد','سوزن مناسب و جاافتادن ماسوره'],['#7c3aed','پارچه','پارچه گیر می‌کند','زیر صفحهٔ سوزن را تمیز کن'],['#d97706','تسمه','تسمه شل است','پیچ سمت راست موتور را تنظیم کن'],['#dc2626','⚠','بوی سوختگی','خاموش کن و به تعمیرکار زنگ بزن']].map(r=>`<div class="row"><div class="ic" style="background:${r[0]};font-size:${r[1].length>2?22:34}px">${r[1]}</div><b>${r[2]}</b><span>${r[3]}</span></div>`).join('')}</div>`
+};
+const q=new URLSearchParams(location.search);
+if(q.get('scene')) document.getElementById('root').innerHTML=scenes[q.get('scene')]();
+window.__render=(t)=>{
+ const idx=t<4?0:t<8?1:2;
+ const titles=['مرحلهٔ ۱: قطع برق و بازکردن قاب موتور','مرحلهٔ ۲: شل‌کردن پیچ و عقب‌کشیدن موتور','مرحلهٔ ۳: محکم‌کردن پیچ و تست نهایی'];
+ const subs=['چرخ را خاموش و از برق جدا کن؛ تا پایان کار برق وصل نباشد','پیچ سمت راست موتور را شل کن و موتور را آرام عقب بکش','پیچ را محکم کن، با دست بچرخان و با سرعت کم تست کن'];
+ const art=idx===0?plugScene(t):idx===1?motorScene(t):testScene(t-8);
+ const fade=Math.min(1,(t-idx*4)/0.45);
+ document.getElementById('root').innerHTML=`<div class="scene" style="opacity:${fade}">
+ <div class="badge">نمونه</div><div class="step">آموزش تنظیم تسمه</div>
+ <div class="dots">${[0,1,2].map(i=>`<div class="dot ${i===idx?'on':''}"></div>`).join('')}</div>
+ <h1 style="top:104px;font-size:52px;right:64px;left:64px;text-align:right">${titles[idx]}</h1>${art}
+ <div class="subtitle">${subs[idx]}</div></div>`;
+};
+</script></body></html>
