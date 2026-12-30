@@ -10,7 +10,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class LegalSetting extends Model
 {
-    protected $fillable = ['temperature', 'stream', 'embedding_provider', 'embedding_model', 'provider', 'model', 'dadras', 'name', 'color', 'welcome', 'origins', 'instructions', 'enabled', 'organization_id', 'chat_service_id', 'embedding_service_id', 'show_sources', 'external_search', 'vision_provider', 'vision_model', 'vision_service_id', 'business_name', 'support_phone', 'access_qa', 'access_articles', 'access_tutorials', 'access_knowledge', 'access_categories'];
+    protected $fillable = ['temperature', 'stream', 'embedding_provider', 'embedding_model', 'provider', 'model', 'dadras', 'name', 'color', 'welcome', 'origins', 'instructions', 'enabled', 'organization_id', 'chat_service_id', 'embedding_service_id', 'show_sources', 'external_search', 'vision_provider', 'vision_model', 'vision_service_id', 'business_name', 'support_phone', 'access_qa', 'access_articles', 'access_tutorials', 'access_knowledge', 'access_categories', 'access_catalog', 'catalog_woo_url', 'catalog_woo_key', 'catalog_woo_secret', 'llm_monthly_cap'];
+
+    protected $casts = ['access_catalog' => 'boolean', 'llm_monthly_cap' => 'decimal:2'];
 
     protected $attributes = ['show_sources' => true, 'external_search' => true, 'dadras' => false, 'welcome' => '', 'provider' => 'avalai', 'name' => 'دادبان', 'color' => '#18564c'];
 

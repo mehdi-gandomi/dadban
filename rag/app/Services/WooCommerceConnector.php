@@ -59,6 +59,22 @@ class WooCommerceConnector
         ];
     }
 
+    /** Read-only product list for catalog sync. Prices are returned as integer Toman when WooCommerce currency is IRR/IRT. */
+    public function products(int $perPage = 100): array
+    {
+        $rows = $this->get('/products', ['per_page' => min(100, $perPage), 'status' => 'publish']);
+
+        return collect($rows)->filter(fn ($row) => is_array($row) && (int) ($row['id'] ?? 0) > 0)
+            ->map(fn ($row) => [
+                'id' => (int) $row['id'],
+                'sku' => (string) ($row['sku'] ?? ''),
+                'name' => (string) ($row['name'] ?? ''),
+                'price_toman' => isset($row['price']) && $row['price'] !== '' ? (int) round((float) $row['price']) : null,
+                'stock' => ($row['stock_status'] ?? '') === 'outofstock' ? 0 : (isset($row['stock_quantity']) ? (int) $row['stock_quantity'] : null),
+                'url' => $row['permalink'] ?? null,
+            ])->values()->all();
+    }
+
     public function stock(int $productId): array
     {
         $product = $this->get('/products/'.$productId);

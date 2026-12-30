@@ -54,6 +54,23 @@ class LegalAnswer
         if ($intent === 'about') {
             return ['body' => __('ui.legal_answer.s17').$settings->name.__('ui.legal_answer.s18'), 'refs' => []];
         }
+        // فروش‌یار: catalog price/stock/order answers come only from the
+        // catalog, before any model call. Bots without the toggle keep
+        // the exact previous behaviour.
+        $catalog = app(CatalogSales::class);
+        if ($catalog->enabled($settings)) {
+            $catalogAnswer = $catalog->answer($settings, $q);
+            if ($catalogAnswer) {
+                foreach (preg_split('/(?<=\s)/u', $catalogAnswer['body']) as $word) {
+                    $emit($word);
+                }
+
+                return $catalogAnswer;
+            }
+            if ($catalog->capExceeded($settings)) {
+                $external = false;
+            }
+        }
         if ($external && $settings->organization?->capExceeded()) {
             $external = false;
         }
@@ -115,6 +132,10 @@ class LegalAnswer
             $refs[3] = $mediaRef;
         }
         if (! $refs) {
+            if ($catalog->enabled($settings)) {
+                $catalog->recordUnanswered($settings, $q);
+            }
+
             return ['body' => $warning.__('ui.legal_answer.s23'), 'refs' => []];
         }
         $refs = $this->filterContentAccess($refs, $settings);
