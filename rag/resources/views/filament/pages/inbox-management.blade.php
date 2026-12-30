@@ -39,7 +39,7 @@
 </div>
 <div class="dadban-actions">
 @foreach(['all'=>'view_all','mine'=>'view_mine','waiting'=>'view_waiting','bot'=>'view_bot','done'=>'view_done'] as $v=>$label)
-<button type="button" aria-pressed="{{ $inboxView === $v ? 'true' : 'false' }}" wire:click="setView('{{ $v }}')" @class(['dadban-btn' => $inboxView === $v])>{{ __('ui.muchat.'.$label) }}</button>
+<button type="button" aria-pressed="{{ $inboxView === $v ? 'true' : 'false' }}" wire:click="setView('{{ $v }}')" @class(['dadban-btn' => $inboxView === $v])>{{ __('ui.muchat.'.$label) }}@php($counts = $this->tabCounts())@if(($counts[$v] ?? 0) > 0) <span aria-label="{{ $counts[$v] }}">({{ $counts[$v] }})</span>@endif</button>
 @endforeach</div>
 @php($selected = $this->chat())
 <details>
@@ -132,6 +132,7 @@
 @endif
 @unless($locked)
 <div x-data>
+<div class="dadban-actions" aria-label="emoji">@foreach(['🙂','🙏','👍','❤️','😊'] as $emoji)<button type="button" x-on:click="$wire.set('replyText', ($wire.replyText || '') + '{{ $emoji }}')">{{ $emoji }}</button>@endforeach</div>
 <label>{{ __('ui.desk.s58') }}<textarea wire:model="replyText" rows="3" class="dadban-input" style="width:100%" aria-keyshortcuts="Control+Enter Meta+Enter" x-on:keydown.enter="if (($event.ctrlKey || $event.metaKey) && !$event.isComposing && !$event.repeat && $el.value.trim()) { $event.preventDefault(); $refs.sendReply.click() }"></textarea></label>
 @error('replyText')<p role="alert">{{ $message }}</p>@enderror
 <div class="dadban-actions">
