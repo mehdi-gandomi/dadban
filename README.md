@@ -114,6 +114,7 @@ php artisan test
 - [نقشهٔ تحویل، هزینه و معیار انتشار](docs/delivery.md)
 - [دادهٔ نمونه برای تست پذیرش](docs/cases.csv)
 - [دیپلوی روی سرور — راهنمای کامل قدم‌به‌قدم](docs/deployment-fa.md)
+- [عیب‌یابی و دیباگ خطاهای رایج](docs/troubleshooting-fa.md)
 
 ## وضعیت پروژه
 
