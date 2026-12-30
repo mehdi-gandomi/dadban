@@ -169,6 +169,7 @@ class AdminPanelProvider extends PanelProvider
                     </div>
                 </div>
                 HTML))
+            ->sidebarCollapsibleOnDesktop()
             ->colors([
                 'primary' => Color::Emerald,
             ])

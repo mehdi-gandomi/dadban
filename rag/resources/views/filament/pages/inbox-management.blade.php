@@ -1,4 +1,6 @@
 <x-filament-panels::page>
+<script>(function(){function collapseSidebar(){try{var store=window.Alpine&&Alpine.store('sidebar');if(store&&store.isOpen&&window.innerWidth>1024){store.close();return;}}catch(e){}var btn=document.querySelector('[x-on\\:click*="sidebar"]')||document.querySelector('.fi-sidebar-close-btn,.fi-topbar-close-sidebar-btn');if(btn&&window.innerWidth>1024)btn.click();}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(collapseSidebar,300)});else setTimeout(collapseSidebar,300);})();</script>
+
 <style>
 .support-inbox{display:grid;gap:16px;min-width:0}
 .support-inbox .dadban-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;white-space:normal}
