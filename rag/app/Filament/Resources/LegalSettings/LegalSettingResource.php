@@ -70,6 +70,7 @@ class LegalSettingResource extends Resource
             self::modelSelect('model', 'provider', __('ui.legal_settings_legal_setting_resource.s10'), __('ui.legal_settings_legal_setting_resource.s11')),
             Textarea::make('instructions')->label(__('ui.legal_settings_legal_setting_resource.s12'))->helperText(__('ui.legal_settings_legal_setting_resource.s33'))->placeholder(__('ui.legal_settings_legal_setting_resource.s34'))->rows(4)->maxLength(3000)->columnSpanFull(),
             Toggle::make('show_sources')->label(__('ui.muchat.show_sources'))->helperText(__('ui.muchat.show_sources_help'))->default(true),
+            Toggle::make('external_search')->label(__('ui.muchat.external_search'))->helperText(__('ui.muchat.external_search_help'))->default(true),
             Toggle::make('stream')->label(__('ui.legal_settings_legal_setting_resource.s13'))->default(false),
             Select::make('embedding_provider')->options(['avalai' => 'AvalAI', 'openai' => 'OpenAI', 'custom' => __('ui.bot.custom_service'), 'ollama' => __('ui.legal_settings_legal_setting_resource.s8')])->label(__('ui.legal_settings_legal_setting_resource.s15'))->default('avalai')->required()->live()
                 ->afterStateUpdated(fn (Set $set, $state) => $state === 'custom' ? null : $set('embedding_service_id', null)),

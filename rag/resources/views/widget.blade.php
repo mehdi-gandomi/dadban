@@ -56,7 +56,7 @@ dialog.media-dialog img,dialog.media-dialog video{width:100%;max-height:80dvh;ob
     </div>
 </section><p id="status" role="status"></p>
 <form><div id="voiceInline" hidden role="status"><button type="button" id="voiceCancel" class="voice-act" aria-label="{{ __('ui.widget.s40') }}" title="{{ __('ui.widget.s40') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button><span class="rec-dot" id="recDot" aria-hidden="true"></span><span class="spinner" id="voiceSpinner" hidden aria-hidden="true"></span><span class="wave" id="voiceWave" aria-hidden="true"></span><span id="voiceLabel" hidden></span><span id="voiceTime" aria-live="off">{{ __('ui.widget.s36') }}</span><button type="button" id="voiceRetry" class="voice-act" hidden aria-label="{{ __('ui.widget.s39') }}" title="{{ __('ui.widget.s39') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button><button type="button" id="voiceStop" class="voice-act" aria-label="{{ __('ui.widget.s37') }}" title="{{ __('ui.widget.s37') }}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button><button type="button" id="voiceConfirm" class="voice-act" aria-label="{{ __('ui.widget.s45') }}" title="{{ __('ui.widget.s45') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button></div><textarea rows="1" aria-label="{{ __('ui.widget.s28') }}" placeholder="{{ __('ui.widget.s29') }}" required minlength="2" maxlength="1000" autocomplete="off"></textarea><button id="send" class="icon-btn" aria-label="{{ __('ui.widget.s30') }}" title="{{ __('ui.widget.s31') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:scaleX(-1)"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg></button><button type="button" id="mic" class="icon-btn" aria-label="{{ __('ui.widget.s32') }}" title="{{ __('ui.widget.s33') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg></button></form>
-<footer><label><input type="checkbox" id="external" checked> {{ __('ui.widget.s41') }}</label>{{ __('ui.widget.s42') }} @if($bot->dadras){{ __('ui.widget.legal_advice') }}@endif</footer>
+<footer>{{ __('ui.widget.s42') }} @if($bot->dadras){{ __('ui.widget.legal_advice') }}@endif</footer>
 <script src="/markdown.js"></script>
 <script>
 const el=id=>document.getElementById(id),box=el('log'),field=document.querySelector('form textarea'),sendBtn=el('send'),state=el('status'),menu=el('threads'),human=el('human'),welcome=@js($bot->welcome),endpoint='/api/widget/{{$bot->id}}';
@@ -100,7 +100,6 @@ function mediaGuide(m,a){
    const cap=node('figcaption','',card);cap.textContent=r.text||'';
    const link=node('a',r.link_label||r.link_url,card);link.href=r.link_url;link.target='_blank';link.rel='noopener noreferrer';link.style.display='inline-block';link.style.margin='0 12px 12px';
   }
- }
   const media=r.media;if(!media)continue;
   const key=(media.image_url||media.video_url||'')+'@'+(media.start??'');
   if(seen.has(key))continue;seen.add(key);
@@ -199,7 +198,7 @@ if(!isHuman && el('orders') && /سفارش(?:م|‌هایم)|(?:پیگیری|و�
 }
 const v=++version;pending=true;sendBtn.disabled=true;human.disabled=true;state.textContent='';if(!isHuman&&mode==='bot')showTyping();
 try{
-const payload={text,chat:chat||null,human:isHuman,external:el('external').checked};
+const payload={text,chat:chat||null,human:isHuman,external:true};
 const fingerprint=JSON.stringify(payload);
 if(retryRequest?.fingerprint!==fingerprint)retryRequest={fingerprint,id:crypto.randomUUID()};
 const outgoing=retryRequest;
