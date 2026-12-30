@@ -80,6 +80,11 @@ class InboxManagement extends Page
 
     public bool $hasDefaultView = false;
 
+    /** Per-request memo: render + poll called getBot()/chat() many times. */
+    private mixed $botCache = false;
+
+    private mixed $chatCache = false;
+
     private function viewKey(): string
     {
         abort_unless($this->getBot(), 404);
@@ -173,7 +178,11 @@ class InboxManagement extends Page
 
     public function getBot(): ?LegalSetting
     {
-        return $this->visibleBots()->find($this->botId);
+        if ($this->botCache === false) {
+            $this->botCache = $this->visibleBots()->find($this->botId);
+        }
+
+        return $this->botCache;
     }
 
     public function isAvailable(): bool
@@ -188,12 +197,6 @@ class InboxManagement extends Page
             'user_id' => auth()->id(), 'available' => $available, 'last_seen_at' => now(),
             'created_at' => now(), 'updated_at' => now(),
         ], ['user_id'], ['available', 'last_seen_at', 'updated_at']);
-    }
-
-    public function tabCounts(): array
-    {
-        $base = Consultation::where('bot_id', $this->botId);
-        return ['waiting' => (clone $base)->where('state', 'waiting')->count(), 'mine' => (clone $base)->where('operator_id', auth()->id())->where('status', '!=', 'resolved')->count(), 'all' => (clone $base)->where('status', '!=', 'resolved')->count()];
     }
 
     public function threads()
@@ -221,9 +224,13 @@ class InboxManagement extends Page
 
     public function chat(): ?Consultation
     {
-        return $this->chatId && Str::isUuid($this->chatId) && $this->getBot()
-            ? Consultation::where('bot_id', $this->botId)->find($this->chatId)
-            : null;
+        if ($this->chatCache === false) {
+            $this->chatCache = $this->chatId && Str::isUuid($this->chatId) && $this->getBot()
+                ? Consultation::where('bot_id', $this->botId)->find($this->chatId)
+                : null;
+        }
+
+        return $this->chatCache;
     }
 
     public function messages()
@@ -235,10 +242,13 @@ class InboxManagement extends Page
     {
         $this->reset(['inspectId', 'replyText', 'improveAnswer', 'improveQuestion', 'noteText']);
         $this->chatId = $id;
+        $this->chatCache = false;
     }
 
     public function updatedBotId(): void
     {
+        $this->botCache = false;
+        $this->chatCache = false;
         $this->resetFilters();
         $this->loadDefaultView();
         $this->reset(['chatId', 'inspectId', 'replyText', 'improveAnswer', 'improveQuestion', 'noteText', 'search']);
