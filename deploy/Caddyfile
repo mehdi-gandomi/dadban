@@ -1,0 +1,20 @@
+# Production reverse proxy: automatic HTTPS for APP_DOMAIN.
+# /app/* is the Reverb WebSocket endpoint; everything else is the Laravel app.
+{$APP_DOMAIN} {
+	encode gzip
+
+	@reverb path /app/*
+	handle @reverb {
+		reverse_proxy reverb:8087
+	}
+
+	handle {
+		reverse_proxy app:8077
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+	}
+}

@@ -1,0 +1,53 @@
+# Production override: domain + HTTPS via Caddy, internal ports localhost-only.
+# Full step-by-step guide (Persian): docs/deployment-fa.md
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Root .env must define APP_DOMAIN (no scheme) and a strong DB_PASSWORD.
+# rag/.env must define APP_KEY and REVERB_APP_KEY/REVERB_APP_SECRET before
+# the first boot. Never use docker-compose.dev.yml on a server.
+x-prod-env: &prod-env
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_URL: https://${APP_DOMAIN:?set APP_DOMAIN in the root .env}
+  SESSION_SECURE_COOKIE: "true"
+  # Browser reaches Reverb through Caddy on the same domain (wss, 443);
+  # the app still talks to the reverb service over plain http internally.
+  REVERB_PUBLIC_HOST: ${APP_DOMAIN:?set APP_DOMAIN in the root .env}
+  REVERB_PUBLIC_PORT: "443"
+  REVERB_PUBLIC_SCHEME: https
+  PHP_CLI_SERVER_WORKERS: "4"
+
+services:
+  app:
+    environment: *prod-env
+    ports: !override
+      - "127.0.0.1:8077:8077"
+  queue:
+    environment: *prod-env
+  reverb:
+    environment: *prod-env
+    ports: !override
+      - "127.0.0.1:8087:8087"
+  scheduler:
+    environment: *prod-env
+  caddy:
+    image: caddy:2
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN in the root .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+      - reverb
+    restart: unless-stopped
+
+volumes:
+  caddy-data:
+  caddy-config:
