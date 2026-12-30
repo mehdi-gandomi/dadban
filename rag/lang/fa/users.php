@@ -26,5 +26,15 @@ return [
     'operator_welcome' => 'پیام خوش‌آمد اپراتور',
     'save_profile' => 'ذخیره پروفایل',
     'profile_saved' => 'پروفایل اپراتور ذخیره شد.',
-];
 
+    'user' => 'کاربر',
+    'account' => 'حساب کاربری',
+    'edit' => 'ویرایش',
+    'delete' => 'حذف',
+    'created_at' => 'تاریخ ساخت',
+    'password_keep' => 'برای نگه داشتن رمز فعلی خالی بگذارید.',
+    'owner' => 'مالک',
+    'operator' => 'پشتیبان',
+    'supervisor' => 'سرپرست',
+    'knowledge_admin' => 'مدیر منابع',
+];

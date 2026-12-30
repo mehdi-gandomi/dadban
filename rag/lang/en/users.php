@@ -26,5 +26,15 @@ return [
     'operator_welcome' => 'Operator welcome message',
     'save_profile' => 'Save profile',
     'profile_saved' => 'Operator profile saved.',
-];
 
+    'user' => 'User',
+    'account' => 'Account',
+    'edit' => 'Edit',
+    'delete' => 'Delete',
+    'created_at' => 'Created at',
+    'password_keep' => 'Leave empty to keep the current password.',
+    'owner' => 'Owner',
+    'operator' => 'Operator',
+    'supervisor' => 'Supervisor',
+    'knowledge_admin' => 'Knowledge admin',
+];
