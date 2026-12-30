@@ -55,7 +55,7 @@ class WidgetController extends Controller
     public function send(Request $request, LegalSetting $bot)
     {
         $owner = $this->owner($request, $bot);
-        $data = $request->validate(['chat' => 'nullable|uuid', 'text' => 'required|string|min:2|max:1000', 'external' => 'required|boolean', 'human' => 'boolean', 'request_id' => 'nullable|uuid']);
+        $data = $request->validate(['chat' => 'nullable|uuid', 'text' => 'required|string|min:2|max:1000', 'external' => 'nullable|boolean', 'human' => 'boolean', 'request_id' => 'nullable|uuid']);
 
         $requestKey = isset($data['request_id']) ? hash('sha256', $owner.':'.$data['request_id']) : null;
         $send = function () use ($owner, $bot, $data, $requestKey) {
@@ -66,7 +66,7 @@ class WidgetController extends Controller
                 return ['id' => $chat->id, 'pending' => $chat->state === 'bot' && $chat->messages()->max('id') === $prior->id ? $prior->id : null];
             }
 
-            return $this->storeMessage($owner, $bot, $data['text'], $data['chat'] ?? null, (bool) $data['external'], (bool) ($data['human'] ?? false), $requestKey);
+            return $this->storeMessage($owner, $bot, $data['text'], $data['chat'] ?? null, (bool) ($bot->external_search ?? true), (bool) ($data['human'] ?? false), $requestKey);
         };
 
         return $requestKey ? Cache::lock('widget-send:'.$requestKey, 90)->block(3, $send) : $send();

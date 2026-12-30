@@ -1,21 +1,19 @@
 <div class="sh-stage" role="img" aria-label="{{ __('sewing.hero_scene_q') }}">
 <style>
-.sh-stage{width:min(500px,100%);background:linear-gradient(150deg,#0a4a36,#063c30 60%,#04291f);border-radius:34px;padding:22px;box-shadow:0 34px 70px -30px rgba(3,55,39,.55);color:#e9f6ee;overflow:hidden}
-.sh-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
-.sh-head img{width:64px;height:48px;object-fit:cover;border-radius:14px;background:#e7f6ee}
-.sh-head b{font-size:18px}.sh-head small{display:block;color:#9fd8ba}
-.sh-dot{margin-inline-start:auto;width:12px;height:12px;border-radius:50%;background:#53cd9b;box-shadow:0 0 0 5px #53cd9b33}
-.sh-chat{display:grid;gap:12px;min-height:340px;align-content:start}
-.sh-msg{max-width:92%;padding:13px 16px;border-radius:18px;font-weight:700;line-height:1.8;opacity:0;transform:translateY(14px);animation:sh-in .6s ease forwards}
-.sh-q{margin-inline-start:auto;background:#18564c;color:#fff;border-end-end-radius:4px;animation-delay:.4s}
-.sh-a{background:#f5f8f6;color:#063c30;border-end-start-radius:4px;animation-delay:1.6s}
-.sh-a img{width:100%;border-radius:14px;margin-top:10px;display:block}
-.sh-next{display:inline-block;margin-top:10px;background:#53cd9b;color:#063c30;border-radius:99px;padding:4px 16px;font-size:14px}
-.sh-card{background:#fff;color:#063c30;border:1.8px solid #9fd8ba;border-radius:16px;padding:12px 16px;animation-delay:3.4s}
-.sh-card b{color:#0a6b4a}
-.sh-buy{background:#fdf3d8;color:#5b4305;border-end-start-radius:4px;animation-delay:5.2s}
-@keyframes sh-in{to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.sh-msg{animation:none;opacity:1;transform:none}}
+.sh-stage{width:100%;background:#fff;border:1px solid #ddd6c4;border-radius:16px;padding:18px;color:#17352b}
+.sh-head{display:flex;align-items:center;gap:10px;padding-bottom:14px;border-bottom:1px solid #ddd6c4;margin-bottom:14px}
+.sh-head img{width:44px;height:34px;object-fit:cover;border-radius:8px}
+.sh-head b{font-size:15px}.sh-head small{display:block;font-size:12px;color:#4d665c}
+.sh-dot{margin-inline-start:auto;width:9px;height:9px;border-radius:50%;background:#0c6b4c}
+.sh-chat{display:grid;gap:10px;font-size:14px;line-height:1.8}
+.sh-msg{max-width:94%;padding:10px 14px;border-radius:12px;}
+.sh-q{margin-inline-start:auto;background:#e3efe6;font-weight:700;border-end-end-radius:4px;}
+.sh-a{background:#faf6ec;border:1px solid #ddd6c4;border-end-start-radius:4px;}
+.sh-a img{width:100%;height:130px;object-fit:cover;border-radius:9px;margin-top:10px;display:block}
+.sh-next{display:inline-block;margin-top:10px;background:#0c6b4c;color:#fff;border-radius:8px;padding:3px 14px;font-size:13px;font-weight:700}
+.sh-card{border:1px solid #b9d2c5;border-radius:10px;padding:9px 14px;}
+.sh-card b{color:#0c6b4c}
+.sh-buy{background:#fdf3d8;border-end-start-radius:4px;}
 </style>
 <div class="sh-head"><img src="/sewing-assets/machine.svg" alt=""><div><b>{{ __('sewing.title') }}</b><small>{{ __('sewing.tagline') }}</small></div><span class="sh-dot"></span></div>
 <div class="sh-chat">
