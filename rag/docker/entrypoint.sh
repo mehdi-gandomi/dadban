@@ -23,6 +23,53 @@ rm -f bootstrap/cache/packages.php bootstrap/cache/services.php \
   bootstrap/cache/config.php bootstrap/cache/routes-v7.php \
   bootstrap/cache/events.php
 if [ ! -f .env ]; then cp .env.example .env; fi
+# Reverb refuses every widget connection when REVERB_APP_KEY/SECRET are
+# blank (the .env.example ships them empty), and the header then sits on
+# "reconnecting" forever. In dev the source tree is bind-mounted and shared
+# by app/queue/reverb/scheduler, so only app fills blank values once (never
+# overwriting existing ones) and the other services wait for them. The
+# values are exported too: compose env_file snapshots the blank values at
+# container creation, and Laravel will not override an existing empty
+# variable from the updated .env file. Production keeps its own keys in
+# rag/.env on the server (docs/deployment-fa.md); nothing is generated
+# there because each container would invent a different pair.
+reverb_env_ready() {
+  grep -Eq '^REVERB_APP_KEY=.+' .env && grep -Eq '^REVERB_APP_SECRET=.+' .env
+}
+if [ "$DADBAN_DEV" = "1" ]; then
+  if [ "$1" = "app" ]; then
+    if ! reverb_env_ready; then
+      php -r '
+        $path = ".env";
+        $content = file_get_contents($path);
+        foreach (["REVERB_APP_KEY", "REVERB_APP_SECRET"] as $name) {
+            if (preg_match("/^".$name."=.+$/m", $content)) continue;
+            $value = bin2hex(random_bytes(32));
+            if (preg_match("/^".$name."=.*$/m", $content)) {
+                $content = preg_replace("/^".$name."=.*$/m", $name."=".$value, $content, 1);
+            } else {
+                $content = rtrim($content, "\r\n")."\n".$name."=".$value."\n";
+            }
+        }
+        file_put_contents($path, $content);
+      '
+      echo "Generated local Reverb key/secret in rag/.env (dev only)."
+    fi
+  else
+    i=0
+    until reverb_env_ready; do
+      i=$((i+1))
+      if [ "$i" -gt 60 ]; then echo "Reverb key/secret still blank after 120s; start the app service first." >&2; break; fi
+      if [ $((i % 15)) -eq 1 ]; then echo "Waiting for app service to generate local Reverb key/secret..."; fi
+      sleep 2
+    done
+  fi
+  if reverb_env_ready; then
+    REVERB_APP_KEY="$(sed -n 's/^REVERB_APP_KEY=//p' .env | head -n 1)"
+    REVERB_APP_SECRET="$(sed -n 's/^REVERB_APP_SECRET=//p' .env | head -n 1)"
+    export REVERB_APP_KEY REVERB_APP_SECRET
+  fi
+fi
 mkdir -p database/sqlite-data storage/logs vendor
 # Dev bind mount hides the image public/build behind the host tree; if the
 # host never ran `npm run build`, every @vite page (widget) 500s with

@@ -119,10 +119,10 @@ test('docker build keeps download caches in buildkit mounts with an off switch',
     // docker-clean would delete the .deb cache after each apt run, and an
     // rm of the lists would empty the mount instead of the image.
     expect($dockerfile)->toContain('# syntax=docker/dockerfile:1')
-        ->toContain('--mount=type=cache,target=/var/cache/apt,sharing=locked')
-        ->toContain('--mount=type=cache,target=/var/lib/apt/lists,sharing=locked')
-        ->toContain('--mount=type=cache,target=/root/.npm,sharing=locked')
-        ->toContain('--mount=type=cache,target=/root/.cache/composer,sharing=locked')
+        ->toContain('--mount=type=cache,id=dadban-apt,target=/var/cache/apt,sharing=locked')
+        ->toContain('--mount=type=cache,id=dadban-apt-lists,target=/var/lib/apt/lists,sharing=locked')
+        ->toContain('--mount=type=cache,id=dadban-npm,target=/root/.npm,sharing=locked')
+        ->toContain('--mount=type=cache,id=dadban-composer,target=/root/.cache/composer,sharing=locked')
         ->toContain('rm -f /etc/apt/apt.conf.d/docker-clean')
         ->not->toContain('rm -rf /var/lib/apt/lists/*'."\n")
         // Packages and behaviour are unchanged by the cache mounts.

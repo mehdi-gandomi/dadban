@@ -67,6 +67,11 @@ services:
       - dadban-node-modules:/var/www/html/node_modules
       - dadban-npm-cache:/tmp/npm-cache
     command: ["sh", "/var/www/html/docker/vite-dev.sh"]
+    # Vite is often named alone with app/queue; pull Reverb up with it
+    # so the widget socket is not left reconnecting to a stopped service.
+    depends_on:
+      - app
+      - reverb
   app:
     <<: *dadban-dev
   queue:

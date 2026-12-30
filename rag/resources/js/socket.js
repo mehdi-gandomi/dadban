@@ -13,6 +13,14 @@ async function connect(config, handlers) {
     } else {
         headers['X-CSRF-TOKEN'] = document.querySelector('meta[name="csrf-token"]')?.content ?? document.querySelector('[name=_token]').value;
     }
+    // Without a key/host there is nothing to connect to: say so instead of
+    // sitting on "reconnecting" forever, and keep the widget live by
+    // polling sync() until the page is reloaded with a fixed config.
+    if (!key || !host) {
+        status(config.strings.unavailable);
+        const poll = setInterval(sync, 5000);
+        return () => clearInterval(poll);
+    }
     const client = new Pusher(key, {
         cluster: 'mt1', wsHost: host, wsPort: port, wssPort: port,
         forceTLS: tls, enabledTransports: ['ws','wss'], disableStats: true,
@@ -21,17 +29,44 @@ async function connect(config, handlers) {
             headers, transport: 'ajax'
         }
     });
+    // Until the subscription succeeds the socket is not usable, so poll
+    // sync() as a fallback: messages still arrive (a few seconds late)
+    // even when Reverb is down, instead of the widget looking stuck.
+    // If connecting takes too long, stop claiming "reconnecting" and say
+    // live connection is unavailable; Pusher keeps retrying underneath
+    // and a later subscription flips the status back to connected.
+    let subscribed = false;
+    const poll = setInterval(() => { if (!subscribed) sync(); }, 5000);
+    let unavailableTimer = null;
+    const armUnavailable = () => {
+        clearTimeout(unavailableTimer);
+        unavailableTimer = setTimeout(() => {
+            if (!subscribed) status(config.strings.unavailable);
+        }, 8000);
+    };
+    armUnavailable();
     client.connection.bind('state_change', ({current})=>{
-        if (current !== 'connected') status(config.strings.reconnecting);
+        if (current !== 'connected' && !subscribed) {
+            status(config.strings.reconnecting);
+            armUnavailable();
+        }
     });
     const subscription = client.subscribe(channel);
-    subscription.bind('pusher:subscription_succeeded',()=>{status(config.strings.connected);sync()});
+    subscription.bind('pusher:subscription_succeeded',()=>{
+        subscribed = true;
+        clearInterval(poll);
+        clearTimeout(unavailableTimer);
+        status(config.strings.connected);
+        sync();
+    });
     subscription.bind('pusher:subscription_error',()=>status(config.strings.access_error));
     subscription.bind('chat.updated',update);
     if (handlers.delta) subscription.bind('chat.delta',handlers.delta);
     const restore = e => { if (e.persisted) sync(); };
     window.addEventListener('pageshow', restore);
     return () => {
+        clearInterval(poll);
+        clearTimeout(unavailableTimer);
         window.removeEventListener('pageshow', restore);
         client.unsubscribe(channel);
         client.disconnect();
