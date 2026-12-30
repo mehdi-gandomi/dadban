@@ -21,7 +21,7 @@ FROM node:22-bookworm-slim AS assets
 ARG DADBAN_BUILD_CACHE=1
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm,sharing=locked \
+RUN --mount=type=cache,id=dadban-npm,target=/root/.npm,sharing=locked \
     if [ "$DADBAN_BUILD_CACHE" = "0" ]; then rm -rf /root/.npm/*; fi \
     && npm ci --include=optional \
     && ROLLDOWN_VERSION=$(node -p "require('./package-lock.json').packages['node_modules/rolldown'].version") \
@@ -41,8 +41,8 @@ ARG DADBAN_BUILD_CACHE=1
 # apt run, which would defeat the cache mount; remove it. The lists and
 # archives live only in the cache mounts, never in the final image, so no
 # rm of /var/lib/apt/lists is needed (it would empty the cache instead).
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+RUN --mount=type=cache,id=dadban-apt,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,id=dadban-apt-lists,target=/var/lib/apt/lists,sharing=locked \
     rm -f /etc/apt/apt.conf.d/docker-clean \
     && if [ "$DADBAN_BUILD_CACHE" = "0" ]; then rm -rf /var/cache/apt/* /var/lib/apt/lists/*; fi \
     && apt-get update && apt-get install -y --no-install-recommends \
@@ -57,14 +57,25 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 # rejected real law PDFs before Livewire validation ever ran.
 RUN printf 'upload_max_filesize=210M\npost_max_size=460M\nmemory_limit=512M\n' > /usr/local/etc/php/conf.d/dadban-uploads.ini
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+# Pin Composer's home/cache so the cache mount below is always the
+# directory Composer actually reads, whatever HOME the base image sets.
+ENV COMPOSER_HOME=/root/.composer \
+    COMPOSER_CACHE_DIR=/root/.cache/composer
 WORKDIR /var/www/html
+# Dependencies BEFORE the source copy: this layer is keyed only by
+# composer.json/lock, so a code change no longer invalidates it and
+# re-runs `composer install` (which re-downloaded every package on
+# every build). Scripts/autoloader need the app code, so they run in
+# the layer after COPY below; that layer downloads nothing.
+COPY composer.json composer.lock ./
+RUN --mount=type=cache,id=dadban-composer,target=/root/.cache/composer,sharing=locked \
+    if [ "$DADBAN_BUILD_CACHE" = "0" ]; then rm -rf /root/.cache/composer/*; fi \
+    && composer install --no-dev --no-interaction --prefer-dist --no-scripts --no-autoloader \
+    && if [ "$DADBAN_BUILD_CACHE" = "0" ]; then rm -rf /root/.cache/composer/*; fi
 COPY . .
 COPY --from=assets /app/public/build ./public/build
-RUN --mount=type=cache,target=/root/.cache/composer,sharing=locked \
-    rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/config.php bootstrap/cache/routes-v7.php bootstrap/cache/events.php \
-    && if [ "$DADBAN_BUILD_CACHE" = "0" ]; then rm -rf /root/.cache/composer/*; fi \
-    && composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader \
-    && if [ "$DADBAN_BUILD_CACHE" = "0" ]; then rm -rf /root/.cache/composer/*; fi \
+RUN rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/config.php bootstrap/cache/routes-v7.php bootstrap/cache/events.php \
+    && composer dump-autoload --optimize --no-interaction \
     && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs database \
     && chmod -R ug+rwX storage database
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
