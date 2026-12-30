@@ -18,4 +18,8 @@ return [
     'open' => 'Open',
     'pending' => 'Pending',
     'resolved' => 'Resolved',
+    'visitor' => 'Visitor',
+    'channel' => 'Channel',
+    'tags' => 'Tags',
+    'created' => 'Started',
 ];

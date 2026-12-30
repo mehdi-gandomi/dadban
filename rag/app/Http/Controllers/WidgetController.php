@@ -6,6 +6,7 @@ use App\Jobs\AnswerChat;
 use App\Models\Consultation;
 use App\Models\LegalMessage;
 use App\Models\LegalSetting;
+use App\Models\User;
 use App\Services\ChatSocket;
 use App\Services\ErrorRecorder;
 use App\Services\HandoffRules;
@@ -31,7 +32,8 @@ class WidgetController extends Controller
     {
         abort_unless($bot->enabled, 404);
 
-        return response()->view('widget', compact('bot'))->header('Content-Security-Policy', "frame-ancestors 'self' ".implode(' ', preg_split('/\s+/', trim($bot->origins ?? ''))));
+        $operators = User::where('legal_admin', true)->orderBy('name')->limit(5)->get()->map(fn (User $u) => ['name' => $u->display_name ?: $u->name, 'avatar' => $u->avatarUrl(), 'status' => $u->operatorPresenceStatus(), 'hours' => trim(($u->working_days ? $u->working_days.' ' : '').($u->working_hours ?? ''))])->all();
+        return response()->view('widget', compact('bot', 'operators'))->header('Content-Security-Policy', "frame-ancestors 'self' ".implode(' ', preg_split('/\s+/', trim($bot->origins ?? ''))));
     }
 
     private function owner(Request $request, LegalSetting $bot): string

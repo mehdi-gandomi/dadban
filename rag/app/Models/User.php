@@ -15,13 +15,21 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['name', 'email', 'password', 'display_name', 'avatar_path', 'operator_status', 'working_hours', 'working_days', 'operator_welcome'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    public function operatorPresenceStatus(): string
+    {
+        if (in_array($this->operator_status, ['busy', 'offline'], true)) return $this->operator_status;
+        $presence = DB::table('operator_presence')->where('user_id', $this->id)->first();
+        $seen = $presence?->last_seen_at ? \Illuminate\Support\Carbon::parse($presence->last_seen_at) : null;
+        return ($presence && $presence->available && $seen && $seen->gt(now()->subMinutes(3))) ? 'online' : 'offline';
+    }
+    public function avatarUrl(): ?string { return $this->avatar_path ? asset('storage/'.$this->avatar_path) : null; }
     public function organizations(): BelongsToMany
     {
         return $this->belongsToMany(Organization::class, 'memberships')

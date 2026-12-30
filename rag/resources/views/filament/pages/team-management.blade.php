@@ -21,7 +21,7 @@
 <h2>اعضای فعال</h2>
 @foreach($this->members() as $member)
 <div class="dadban-card" wire:key="member-{{ $member->id }}-{{ $member->pivot->role }}">
-<strong>{{ $member->name }}</strong><span>{{ $member->email }}</span>
+<strong>{{ $member->name }}</strong><button type="button" wire:click="editProfile({{ $member->id }})" class="dadban-btn">{{ __('users.profile') }}</button><span>{{ $member->email }}</span>
 @if($member->pivot->role==='owner')<span>مالک</span>@else
 <label>نقش<select class="dadban-input" wire:change="updateMember({{ $member->id }},$event.target.value)">
 @foreach($this::ROLES as $value=>$label)<option value="{{ $value }}" @selected($member->pivot->role===$value)>{{ $label }}</option>@endforeach
@@ -31,4 +31,13 @@
 </div>
 @endforeach
 </div>
+
+@if($profileUserId)<section class="dadban-card" style="display:grid;gap:12px"><strong>{{ __('users.profile') }}</strong>
+<label>{{ __('users.display_name') }}<input wire:model="displayName" class="dadban-input"></label>
+<label>{{ __('users.avatar') }}<input type="file" wire:model="avatar" accept="image/*" class="dadban-input"></label>
+<label>{{ __('users.status') }}<select wire:model="operatorStatus" class="dadban-input"><option value="online">{{ __('users.online') }}</option><option value="busy">{{ __('users.busy') }}</option><option value="offline">{{ __('users.offline') }}</option></select></label>
+<label>{{ __('users.working_hours') }}<input wire:model="workingHours" class="dadban-input"></label>
+<label>{{ __('users.working_days') }}<input wire:model="workingDays" class="dadban-input"></label>
+<label>{{ __('users.operator_welcome') }}<input wire:model="operatorWelcome" class="dadban-input"></label>
+<button type="button" wire:click="saveProfile" class="dadban-btn">{{ __('users.save_profile') }}</button></section>@endif
 </x-filament-panels::page>

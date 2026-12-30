@@ -7,7 +7,7 @@
 .support-inbox .dadban-actions .dadban-btn,.support-inbox .dadban-btn{background:#047857;color:white;border-color:transparent}
 .support-inbox :disabled{opacity:.55;cursor:not-allowed}
 .support-inbox .filters>*{flex:1 1 220px;min-width:0}
-.support-inbox .workspace{display:grid;grid-template-columns:minmax(245px,32%) minmax(0,1fr);gap:16px;align-items:start}
+.support-inbox .workspace{display:grid;grid-template-columns:minmax(230px,28%) minmax(0,1fr) minmax(200px,24%);gap:16px;align-items:start}
 .support-inbox .queue{max-height:70dvh;overflow:auto;display:grid;gap:6px}
 .support-inbox .thread{display:grid;text-align:start;gap:6px;padding:12px;border-radius:12px;overflow-wrap:anywhere;border:1px solid #80808045}
 .support-inbox .thread[aria-current=true]{border-color:#059669;background:#05966916}
@@ -153,5 +153,6 @@
 @else
 <div class="empty">{{ __('inbox.choose') }}</div>
 @endif
+@if($selected)<aside class="dadban-card"><strong>{{ __('inbox.visitor') }}</strong><p>{{ $selected->title }}</p>@if($selected->channel)<p>{{ __('inbox.channel') }}: <bdi>{{ $selected->channel }}</bdi></p>@endif@if(!empty($selected->tags))<p>{{ __('inbox.tags') }}: {{ implode('، ', (array) $selected->tags) }}</p>@endif<p>{{ __('inbox.created') }}: {{ $selected->created_at?->format('Y/m/d H:i') }}</p></aside>@endif
 </div>
 </div></x-filament-panels::page>

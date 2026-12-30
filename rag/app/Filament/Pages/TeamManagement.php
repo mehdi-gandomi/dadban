@@ -9,10 +9,22 @@ use Filament\Pages\Page;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use App\Models\User;
+use Filament\Notifications\Notification;
 use Livewire\Attributes\Locked;
+use Livewire\Features\SupportFileUploads\WithFileUploads;
 
 class TeamManagement extends Page
 {
+    use WithFileUploads;
+    public ?int $profileUserId = null;
+    public string $displayName = '';
+    public string $operatorStatus = 'offline';
+    public string $workingHours = '';
+    public string $workingDays = '';
+    public string $operatorWelcome = '';
+    public $avatar = null;
+
     public const ROLES = ['operator' => 'پشتیبان', 'supervisor' => 'سرپرست', 'knowledge_admin' => 'مدیر منابع'];
 
     protected string $view = 'filament.pages.team-management';
@@ -115,5 +127,16 @@ class TeamManagement extends Page
             }
             AuditLog::record('team.role', $org->id, $member, ['role' => $role]);
         });
+    }
+
+    public function editProfile(int $id): void { $u = User::findOrFail($id); $this->profileUserId = $id; $this->displayName = (string) ($u->display_name ?? $u->name); $this->operatorStatus = (string) ($u->operator_status ?? 'offline'); $this->workingHours = (string) ($u->working_hours ?? ''); $this->workingDays = (string) ($u->working_days ?? ''); $this->operatorWelcome = (string) ($u->operator_welcome ?? ''); }
+    public function saveProfile(): void {
+        $this->org();
+        $this->validate(['profileUserId' => 'required|exists:users,id', 'displayName' => 'nullable|string|max:120', 'operatorStatus' => 'required|in:online,offline,busy', 'workingHours' => 'nullable|string|max:120', 'workingDays' => 'nullable|string|max:120', 'operatorWelcome' => 'nullable|string|max:300', 'avatar' => 'nullable|image|max:2048']);
+        $data = ['display_name' => $this->displayName ?: null, 'operator_status' => $this->operatorStatus, 'working_hours' => $this->workingHours ?: null, 'working_days' => $this->workingDays ?: null, 'operator_welcome' => $this->operatorWelcome ?: null];
+        if ($this->avatar) $data['avatar_path'] = $this->avatar->store('operators', 'public');
+        User::findOrFail($this->profileUserId)->forceFill($data)->save();
+        $this->avatar = null;
+        Notification::make()->title(__('users.profile_saved'))->success()->send();
     }
 }
