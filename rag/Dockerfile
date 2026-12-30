@@ -74,6 +74,11 @@ RUN --mount=type=cache,id=dadban-composer,target=/root/.cache/composer,sharing=l
     && if [ "$DADBAN_BUILD_CACHE" = "0" ]; then rm -rf /root/.cache/composer/*; fi
 COPY . .
 COPY --from=assets /app/public/build ./public/build
+# Dev bind mount (docker-compose.dev.yml) hides ./public/build behind the
+# host tree, which has no build until `npm run build` runs on Windows:
+# the widget then 500s with "Vite manifest not found". Keep a second copy
+# outside the bind mount; the entrypoint restores it when manifest is absent.
+COPY --from=assets /app/public/build /opt/dadban-public-build
 RUN rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/config.php bootstrap/cache/routes-v7.php bootstrap/cache/events.php \
     && composer dump-autoload --optimize --no-interaction \
     && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs database \

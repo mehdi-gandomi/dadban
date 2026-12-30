@@ -141,3 +141,18 @@ test('docker build keeps download caches in buildkit mounts with an off switch',
         ->and(substr_count($dockerfile, '"$DADBAN_BUILD_CACHE" = "0"'))->toBe(6)
         ->and($compose)->toContain('DADBAN_BUILD_CACHE: ${DADBAN_BUILD_CACHE:-1}');
 });
+
+test('dev bind mount restores vite build when host manifest is missing', function () {
+    $dockerfile = file_get_contents(base_path('Dockerfile'));
+    $entrypoint = file_get_contents(base_path('docker/entrypoint.sh'));
+
+    // The dev bind mount hides the image public/build behind the host tree;
+    // without a host `npm run build` the widget 500s with
+    // "Vite manifest not found". The image keeps a copy outside the bind
+    // mount and the entrypoint restores it only when the manifest is absent,
+    // so a host build (npm run dev) always wins.
+    expect($dockerfile)->toContain('COPY --from=assets /app/public/build /opt/dadban-public-build')
+        ->and($entrypoint)->toContain('[ ! -f public/build/manifest.json ]')
+        ->toContain('/opt/dadban-public-build/manifest.json')
+        ->toContain('cp -a /opt/dadban-public-build/. public/build/');
+});
