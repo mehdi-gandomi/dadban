@@ -12,10 +12,12 @@
 # the volume, so `migrate` said "Nothing to migrate" and tables such as
 # ai_services were missing.) The SQLite backup volume from the base file
 # mounts only on database/sqlite-data, a data-only subdirectory.
-# public/build: if the host has no build, the entrypoint restores the
-# image build from /opt/dadban-public-build so @vite pages do not 500 with
-# "Vite manifest not found". Run `npm run build` (or `npm run dev`) in
-# rag/ on Windows for JS/CSS changes; a host build always wins.
+# Styles/JS: the `vite` service below runs Vite dev with HMR on the
+# bind-mounted source (polling watch), so CSS/JS changes apply instantly
+# with no image rebuild and no npm on Windows. Vite port: 5173
+# (override with VITE_FORWARD_PORT). If vite is stopped, public/hot is
+# removed and the entrypoint-restored image build serves @vite pages, so
+# there is no "Vite manifest not found" either way.
 # Rebuild the image only when Dockerfile, composer.json/lock or PHP
 # extensions change:  docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 # Production/default stays without bind mounts: plain `docker compose up`.
@@ -48,6 +50,23 @@ x-dadban-dev: &dadban-dev
     - dadban-composer-cache:/tmp/composer-cache
 
 services:
+  vite:
+    image: node:22-bookworm-slim
+    working_dir: /var/www/html
+    environment:
+      VITE_HOST: 0.0.0.0
+      VITE_PORT: "5173"
+      VITE_HMR_HOST: localhost
+      VITE_HMR_CLIENT_PORT: "${VITE_FORWARD_PORT:-5173}"
+      VITE_USE_POLLING: "1"
+      npm_config_cache: /tmp/npm-cache
+    ports:
+      - "127.0.0.1:${VITE_FORWARD_PORT:-5173}:5173"
+    volumes:
+      - ./rag:/var/www/html
+      - dadban-node-modules:/var/www/html/node_modules
+      - dadban-npm-cache:/tmp/npm-cache
+    command: ["sh", "/var/www/html/docker/vite-dev.sh"]
   app:
     <<: *dadban-dev
   queue:
@@ -60,3 +79,5 @@ services:
 volumes:
   dadban-vendor:
   dadban-composer-cache:
+  dadban-node-modules:
+  dadban-npm-cache:
