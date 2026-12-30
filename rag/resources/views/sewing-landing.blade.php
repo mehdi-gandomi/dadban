@@ -56,20 +56,73 @@ section h2{font-size:clamp(22px,2.4vw,29px);font-weight:850;line-height:1.5}
 .learn-grid h3{font-size:16.5px;font-weight:800;margin-bottom:6px}
 .learn-grid p{color:var(--muted)}
 .buy{background:#fff;border-block:1px solid var(--line)}
-.buy .rows{border-top:0}
+.buy-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:36px;align-items:start}
+.buy-notes{display:grid;gap:0;border-top:1px solid var(--line)}
+.buy-note{display:grid;grid-template-columns:40px 1fr;gap:14px;padding-block:16px;border-bottom:1px solid var(--line);align-items:start}
+.buy-note .ic{width:40px;height:40px;border-radius:11px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
+.buy-note h3{font-size:15.5px;font-weight:800;margin-bottom:2px}
+.buy-note p{color:var(--muted);font-size:14.5px}
+.buy-cta{margin-top:20px}
+.buy-panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:20px}
+.buy-panel-head{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.buy-panel-head img{width:40px;height:31px;object-fit:cover;border-radius:7px;border:1px solid var(--line)}
+.buy-panel-head b{font-size:14.5px}
+.sample-badge{margin-inline-start:auto;font-size:12px;font-weight:750;color:var(--warn);background:#fdf3d8;border:1px solid #e3c878;border-radius:999px;padding:2px 10px}
+.msg{max-width:88%;border-radius:14px;padding:11px 14px;font-size:14.5px;line-height:1.75;margin-bottom:10px}
+.msg-user{background:var(--accent);color:#fff;margin-inline-start:auto;border-end-end-radius:4px}
+.msg-bot{background:#fff;border:1px solid var(--line);border-end-start-radius:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
+.chips span{font-size:13px;font-weight:650;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:5px 12px}
+.catalog{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px;display:grid;grid-template-columns:76px 1fr;gap:16px;align-items:center}
+.catalog img{width:76px;height:58px;object-fit:cover;border-radius:9px;border:1px solid var(--line)}
+.catalog h3{font-size:15.5px;font-weight:800}
+.catalog dl{display:grid;gap:3px;margin:6px 0 0;font-size:13.5px;text-align:start}
+.catalog dd{margin:0}
+.catalog dl div{display:flex;flex-wrap:wrap;gap:4px 10px}
+.catalog dt{color:var(--muted)}
+.catalog dd{font-weight:750}
+.safety-grid{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);gap:20px}
+.safety-warn{background:#fdf3d8;color:#5c4300;border-radius:16px;padding:26px}
+.safety-warn .ic{width:48px;height:48px;border-radius:13px;background:#f3dfae;color:#8a5a00;display:grid;place-items:center;margin-bottom:14px}
+.safety-warn h3{font-size:18px;font-weight:850;margin-bottom:6px}
+.safety-warn p{color:#6d5518}
+.safety-stack{display:grid;gap:20px}
+.safety-card{border:1px solid #ffffff2b;border-radius:16px;padding:22px 24px}
+.safety-card h3{color:#fff;font-size:16px;font-weight:800;margin-bottom:5px}
+.safety-card p{color:#b9d2c5;font-size:14.5px}
+.handoff{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px;font-size:13.5px;font-weight:700}
+.handoff span{border:1px solid #ffffff38;border-radius:999px;padding:5px 13px;color:#dcebe2}
+.handoff i{font-style:normal;color:#7fd6ae}
+.faq-wrap{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:36px;align-items:start}
+.faq-side p{color:var(--muted);margin-top:10px;max-width:34ch}
+.faq-side .cta{margin-top:18px}
+.faq-grid{display:grid;gap:12px}
+.faq-grid details{background:#fff;border:1px solid var(--line);border-radius:13px;padding:2px 18px}
+.faq-grid summary{list-style:none;display:flex;align-items:center;gap:12px}
+.faq-grid summary::-webkit-details-marker{display:none}
+.faq-grid summary::after{content:"+";margin-inline-start:auto;color:var(--accent);font-size:20px;font-weight:700;line-height:1}
+.faq-grid details[open] summary::after{content:"−"}
+.final{grid-template-columns:minmax(0,7fr) minmax(0,5fr);border-inline-start:5px solid var(--accent)}
+.final-asks{display:grid;gap:10px}
+.final-asks span{font-size:13px;font-weight:750;color:var(--accent)}
+.final-asks button{background:#fff;border:1px solid var(--line);border-radius:11px;text-align:start;font-size:14.5px;font-weight:650;color:var(--ink);padding:12px 16px;min-height:48px;display:flex;align-items:center;gap:10px}
+.final-asks button:hover{border-color:var(--accent);color:var(--accent)}
+.final-asks b{margin-inline-start:auto;color:var(--accent)}
+footer{padding-block:40px 92px}
+footer li a{display:inline-block;padding-block:3px}
+.foot-contact{background:#ffffff12;border:1px solid #ffffff24;border-radius:13px;padding:16px 18px}
+.foot-contact li{overflow-wrap:anywhere}
 .safety{background:var(--ink);color:#dcebe2}
 .safety h2{color:#fff}.safety .sec-sub{color:#a9c4b6}
 .safety .rows{border-top-color:#ffffff2b}
 .safety .row{border-bottom-color:#ffffff2b}
 .safety .row p{color:#b9d2c5}.safety .num{color:#7fd6ae}
-.faq-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:0 44px}
-details{border-bottom:1px solid var(--line);padding-block:6px}
 summary{cursor:pointer;font-weight:750;font-size:15.5px;padding-block:12px;min-height:48px}
 details p{color:var(--muted);padding-bottom:16px}
-.final{display:grid;grid-template-columns:minmax(0,7fr) auto;gap:28px;align-items:center;border:1px solid var(--line);border-radius:16px;background:var(--accent-soft);padding:34px 36px;margin-bottom:64px}
+.final{display:grid;gap:28px;align-items:center;border:1px solid var(--line);border-radius:16px;background:var(--accent-soft);padding:34px 36px;margin-bottom:64px}
 .final h2{font-size:clamp(21px,2.2vw,27px);font-weight:850;line-height:1.5}
 .final p{color:var(--muted);margin-top:8px;max-width:52ch}
-footer{background:var(--ink);color:#b9d2c5;padding-block:44px 96px;font-size:14px}
+footer{background:var(--ink);color:#b9d2c5;font-size:14px}
 .foot-grid{display:grid;grid-template-columns:2.2fr 1fr 1fr 1.2fr;gap:36px}
 footer h3{color:#fff;font-size:15px;font-weight:800;margin-bottom:12px}
 footer ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
@@ -82,7 +135,8 @@ footer a:hover{color:#7fd6ae;text-decoration:underline}
 .hero-side{justify-self:start}
 .sec-head{grid-template-columns:1fr;gap:8px}
 .learn-grid{grid-template-columns:1fr}
-.faq-grid{grid-template-columns:1fr}
+.buy-grid,.safety-grid,.faq-wrap{grid-template-columns:1fr}
+.buy-panel{order:-1}
 .final{grid-template-columns:1fr;padding:28px 24px}
 .foot-grid{grid-template-columns:1fr 1fr}
 }
@@ -97,6 +151,9 @@ h1{font-size:29px}
 .row p{grid-column:2}
 section{padding-block:40px}
 .foot-grid{grid-template-columns:1fr}
+.catalog{grid-template-columns:60px 1fr;gap:12px}
+.catalog img{width:60px;height:48px}
+.msg{max-width:96%}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
@@ -135,21 +192,56 @@ section{padding-block:40px}
 
 <section id="buy" class="buy"><div class="wrap">
 <div class="sec-head"><h2>{{ __('sewing.buy_title') }}</h2><p class="sec-sub">{{ __('sewing.buy_sub') }}</p></div>
-<div class="rows">@foreach(['buy1','buy2','buy3'] as $i => $k)<article class="row"><span class="num">{{ $i + 1 }}</span><h3>{{ __('sewing.'.$k.'_t') }}</h3><p>{{ __('sewing.'.$k.'_d') }}</p></article>@endforeach</div>
+<div class="buy-grid">
+<div><div class="buy-notes">
+<article class="buy-note"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span><div><h3>{{ __('sewing.buy1_t') }}</h3><p>{{ __('sewing.buy1_d') }}</p></div></article>
+<article class="buy-note"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20c6-1 14-9 16-16-7 2-15 10-16 16Z"/><path d="M4 20c3-6 8-11 14-14"/></svg></span><div><h3>{{ __('sewing.buy2_t') }}</h3><p>{{ __('sewing.buy2_d') }}</p></div></article>
+<article class="buy-note"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><h3>{{ __('sewing.buy3_t') }}</h3><p>{{ __('sewing.buy3_d') }}</p></div></article>
+</div>
+@if($bot && $bot->enabled)<button class="cta buy-cta" data-ask="{{ __('sewing.ask3') }}">{{ __('sewing.buy_cta') }}</button>@endif
+</div>
+<div class="buy-panel" role="img" aria-label="{{ __('sewing.buy_panel_label') }}">
+<div class="buy-panel-head"><img src="/sewing-assets/machine.svg" alt=""><b>{{ __('sewing.title') }}</b><span class="sample-badge">{{ __('sewing.sample_label') }}</span></div>
+<p class="msg msg-user">{{ __('sewing.buy_chat_q') }}</p>
+<p class="msg msg-bot">{{ __('sewing.buy_chat_a') }}</p>
+<div class="chips"><span>{{ __('sewing.buy_chip_budget') }}</span><span>{{ __('sewing.buy_chip_fabric') }}</span><span>{{ __('sewing.buy_chip_use') }}</span></div>
+<div class="catalog"><img src="/sewing-assets/machine.svg" alt=""><div>
+<h3>{{ __('sewing.buy_catalog_model') }}</h3>
+<dl>
+<div><dt>{{ __('sewing.buy_price_label') }}</dt><dd>{{ __('sewing.buy_price_value') }}</dd></div>
+<div><dt>{{ __('sewing.buy_checked_label') }}</dt><dd>{{ __('sewing.buy_checked_value') }}</dd></div>
+</dl></div></div>
+</div>
+</div>
 </div></section>
 
 <section id="safety" class="safety"><div class="wrap">
 <div class="sec-head"><h2>{{ __('sewing.safety_title') }}</h2><p class="sec-sub">{{ __('sewing.safety_sub') }}</p></div>
-<div class="rows">@foreach(['s1','s2','s3'] as $i => $k)<article class="row"><span class="num">{{ $i + 1 }}</span><h3>{{ __('sewing.'.$k.'_t') }}</h3><p>{{ __('sewing.'.$k.'_d') }}</p></article>@endforeach</div>
+<div class="safety-grid">
+<article class="safety-warn"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg></span><h3>{{ __('sewing.s1_t') }}</h3><p>{{ __('sewing.s1_d') }}</p></article>
+<div class="safety-stack">
+<article class="safety-card"><h3>{{ __('sewing.s2_t') }}</h3><p>{{ __('sewing.s2_d') }}</p></article>
+<article class="safety-card"><h3>{{ __('sewing.s3_t') }}</h3><p>{{ __('sewing.s3_d') }}</p>
+<div class="handoff"><span>{{ __('sewing.safety_handoff_from') }}</span><i aria-hidden="true">←</i><span>{{ __('sewing.safety_handoff_to') }}</span><span>{{ __('sewing.safety_handoff_note') }}</span></div>
+</article>
+</div>
+</div>
 </div></section>
 
-<section id="faq"><div class="wrap">
-<div class="sec-head"><h2>{{ __('sewing.faq_title') }}</h2></div>
+<section id="faq"><div class="wrap faq-wrap">
+<div class="faq-side"><h2>{{ __('sewing.faq_title') }}</h2><p>{{ __('sewing.faq_sub') }}</p>
+@if($bot && $bot->enabled)<button class="cta cta-ghost" data-ask="">{{ __('sewing.faq_cta') }}</button>@endif
+</div>
 <div class="faq-grid">@foreach([1,2,3,4] as $n)<details><summary>{{ __('sewing.faq_q'.$n) }}</summary><p>{{ __('sewing.faq_a'.$n) }}</p></details>@endforeach</div>
 </div></section>
 
-<div class="wrap"><div class="final"><div><h2>{{ __('sewing.final_title') }}</h2><p>{{ __('sewing.final_sub') }}</p></div>
-@if($bot && $bot->enabled)<button class="cta" data-ask="">{{ __('sewing.final_cta') }}</button>@else<a class="cta" href="/admin">{{ __('sewing.panel_login') }}</a>@endif
+<div class="wrap"><div class="final"><div><h2>{{ __('sewing.final_title') }}</h2><p>{{ __('sewing.final_sub') }}</p>
+@if($bot && $bot->enabled)<div class="cta-row"><button class="cta" data-ask="">{{ __('sewing.final_cta') }}</button></div>@else<div class="cta-row"><a class="cta" href="/admin">{{ __('sewing.panel_login') }}</a></div>@endif
+</div>
+@if($bot && $bot->enabled)<div class="final-asks"><span>{{ __('sewing.final_ask_label') }}</span>
+<button data-ask="{{ __('sewing.ask1') }}">{{ __('sewing.ask1') }}<b aria-hidden="true">‹</b></button>
+<button data-ask="{{ __('sewing.ask3') }}">{{ __('sewing.ask3') }}<b aria-hidden="true">‹</b></button>
+</div>@endif
 </div></div>
 
 <footer><div class="wrap">
@@ -157,7 +249,7 @@ section{padding-block:40px}
 <div><div class="foot-logo"><img src="/sewing-assets/machine.svg" alt="">{{ __('sewing.title') }}</div><p>{{ __('sewing.footer_about') }}</p></div>
 <div><h3>{{ __('sewing.footer_sections') }}</h3><ul><li><a href="#troubleshoot">{{ __('sewing.nav_troubleshoot') }}</a></li><li><a href="#learn">{{ __('sewing.nav_learn') }}</a></li><li><a href="#buy">{{ __('sewing.nav_buy') }}</a></li><li><a href="#faq">{{ __('sewing.nav_faq') }}</a></li></ul></div>
 <div><h3>{{ __('sewing.footer_product') }}</h3><ul><li><a href="/admin">{{ __('sewing.footer_panel') }}</a></li><li><a href="/">{{ __('sewing.footer_main') }}</a></li></ul></div>
-<div><h3>{{ __('sewing.footer_contact') }}</h3><ul><li>{{ $bot?->business_name ?: __('sewing.sample_label') }}</li><li>{{ $bot?->support_phone ?: __('sewing.sample_label') }}</li></ul></div>
+<div class="foot-contact"><h3>{{ __('sewing.footer_contact') }}</h3><ul><li>{{ $bot?->business_name ?: __('sewing.sample_label') }}</li><li>{{ $bot?->support_phone ?: __('sewing.sample_label') }}</li></ul></div>
 </div>
 <div class="foot-legal"><p>{{ __('sewing.footer_legal') }}</p><p>© {{ __('sewing.title') }} — {{ __('sewing.footer_rights') }}</p></div>
 </div></footer>
