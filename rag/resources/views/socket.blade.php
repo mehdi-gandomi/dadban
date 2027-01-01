@@ -10,4 +10,15 @@
 @else
 <script>window.chatConfig=@js($config);</script>
 @endif
-@vite('resources/js/socket.js')
+{{-- Root fix: the socket script must never depend on the Vite dev server.
+     @vite() follows public/hot, so a stale hot file (vite stopped, PC off)
+     pointed the widget at a dead dev server and it sat on "connecting"
+     forever, in local and production alike. Resolve the built asset from
+     the manifest directly, ignoring the hot file entirely: local ws and
+     production wss both load the same built socket.js. --}}
+@php($manifestPath = public_path('build/manifest.json'))
+@php($manifest = is_file($manifestPath) ? json_decode(file_get_contents($manifestPath), true) : [])
+@php($socketAsset = $manifest['resources/js/socket.js']['file'] ?? null)
+@if($socketAsset)
+<script type="module" src="{{ asset('build/'.$socketAsset) }}"></script>
+@endif
