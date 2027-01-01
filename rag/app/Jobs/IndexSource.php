@@ -8,12 +8,14 @@ use App\Services\ErrorRecorder;
 use App\Services\IndexerEngine;
 use App\Services\MediaIndexer;
 use App\Services\ModelGateway;
+use App\Services\PersianText;
 use App\Services\VectorSearch;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class IndexSource implements ShouldQueue
@@ -71,17 +73,23 @@ class IndexSource implements ShouldQueue
         }
         $bot = LegalSetting::findOrFail($source->bot_id);
         LegalSource::where('revision', $this->revision)->whereKey($this->id)->update(['index_state' => 'chunking']);
+        $started = hrtime(true);
+        $timings = ['chunking_ms' => 0, 'embedding_ms' => 0, 'storage_ms' => 0, 'total_ms' => 0, 'chunks' => 0];
         try {
             // Article-aware chunking on OCR-cleaned text; fixed windows
             // mixed unrelated articles and hurt retrieval quality.
             $mediaSegments = [];
+            $chunkStarted = hrtime(true);
             if ($source->isMedia()) {
                 $mediaSegments = app(MediaIndexer::class)->segments($source, $bot);
-                $chunks = array_column($mediaSegments, 'text');
-                LegalSource::whereKey($source->id)->update(['body' => implode("\n\n", $chunks)]);
+                $pairs = array_map(fn ($segment) => ['text' => $segment['text'], 'parent' => $segment['text']], $mediaSegments);
+                LegalSource::whereKey($source->id)->update(['body' => implode("\n\n", array_column($pairs, 'text'))]);
             } else {
-                $chunks = app(IndexerEngine::class)->chunks($source->body);
+                $pairs = app(IndexerEngine::class)->chunkPairs($source->body);
             }
+            $chunks = array_column($pairs, 'text');
+            $timings['chunking_ms'] = (int) round((hrtime(true) - $chunkStarted) / 1_000_000);
+            $timings['chunks'] = count($chunks);
             $profile = $vectors->profile($bot);
             // Chunks from an earlier attempt (same revision + profile) are
             // already embedded: skip them so a timeout/retry resumes.
@@ -107,10 +115,12 @@ class IndexSource implements ShouldQueue
             $concurrency = max(1, min(8, (int) config('legal.indexing.concurrency', 4)));
             foreach (array_chunk(array_chunk($pending, $batchSize), $concurrency) as $group) {
                 $groupTexts = array_map(fn ($batch) => array_map(fn ($index) => $chunks[$index], $batch), $group);
+                $embedStarted = hrtime(true);
                 $embedded = $vectors->embedBatches($bot, array_map(
                     fn ($batch) => array_map(fn ($part) => $source->title."\n".$part, $batch),
                     $groupTexts
                 ));
+                $timings['embedding_ms'] += (int) round((hrtime(true) - $embedStarted) / 1_000_000);
                 // Save each batch immediately: progress (ready/total chunks)
                 // moves live and a later timeout loses at most one group.
                 if (! LegalSource::where('revision', $this->revision)->whereKey($this->id)->exists()) {
@@ -119,15 +129,27 @@ class IndexSource implements ShouldQueue
                 foreach ($group as $g => $batch) {
                     $records = [];
                     foreach ($batch as $n => $index) {
-                        $records[] = ['source_id' => $source->id, 'profile' => $profile, 'excerpt' => $chunks[$index], 'embedding' => json_encode($embedded[$g][$n]),
+                        $record = ['source_id' => $source->id, 'profile' => $profile, 'excerpt' => $chunks[$index], 'embedding' => json_encode($embedded[$g][$n]),
                             'media_meta' => isset($mediaSegments[$index]) ? json_encode($mediaSegments[$index]['media'], JSON_UNESCAPED_UNICODE) : null,
                             'tutorial_id' => $source->tutorial_id, 'tutorial_step_id' => $source->tutorial_step_id, 'step_position' => $source->step_position, 'article_id' => $source->article_id, 'qa_id' => $source->qa_id];
+                        if (Schema::hasColumn('knowledge_chunks', 'parent_text')) {
+                            $record['parent_text'] = $pairs[$index]['parent'] ?? $chunks[$index];
+                            $record['search_text'] = PersianText::normalize($source->title.' '.$chunks[$index]);
+                            $record['chunk_index'] = $index;
+                        }
+                        $records[] = $record;
                     }
+                    $storageStarted = hrtime(true);
                     DB::table('knowledge_chunks')->insert($records);
+                    $timings['storage_ms'] += (int) round((hrtime(true) - $storageStarted) / 1_000_000);
                 }
             }
-            LegalSource::where('revision', $this->revision)->whereKey($this->id)
-                ->update(['index_state' => 'ready', 'index_error' => null]);
+            $timings['total_ms'] = (int) round((hrtime(true) - $started) / 1_000_000);
+            $ready = ['index_state' => 'ready', 'index_error' => null];
+            if (Schema::hasColumn('legal_sources', 'index_timings')) {
+                $ready['index_timings'] = json_encode($timings);
+            }
+            LegalSource::where('revision', $this->revision)->whereKey($this->id)->update($ready);
         } catch (\Throwable $e) {
             // Let the queue retry (chunks saved so far stay saved); only the
             // final attempt marks the source failed.

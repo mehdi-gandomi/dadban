@@ -391,7 +391,14 @@
                         @if ($chunksSourceId === $source->id)
                             <div class="km-chunks">
                                 @forelse ($this->getChunks() as $chunk)
-                                    <p class="dadban-chunk">{{ $chunk }}</p>
+                                    <div class="dadban-chunk">
+                                        <strong>{{ __('knowledge.chunk_child') }}</strong>
+                                        <p style="white-space:pre-wrap">{{ is_array($chunk) ? $chunk['text'] : $chunk }}</p>
+                                        @if (is_array($chunk) && ($chunk['parent'] ?? '') !== $chunk['text'])
+                                            <strong>{{ __('knowledge.chunk_parent') }}</strong>
+                                            <p style="white-space:pre-wrap">{{ $chunk['parent'] }}</p>
+                                        @endif
+                                    </div>
                                 @empty
                                     <p>{{ __('ui.knowledge_management.s84') }}</p>
                                 @endforelse
@@ -445,6 +452,69 @@
             @endif
         </section>
 
+
+
+        <section class="km-panel space-y-4">
+            <div class="km-panel-head"><h3>{{ __('knowledge.rag_settings_title') }}</h3></div>
+            <p class="km-hint">{{ __('knowledge.rag_settings_hint') }}</p>
+            @php($ragHealth = $this->ragHealth())
+            <p class="km-hint">
+                {{ $ragHealth['embedding_ready'] ? __('knowledge.rag_health_embedding_ok') : __('knowledge.rag_health_embedding_missing') }} ·
+                {{ __('knowledge.rag_health_chunks') }}: {{ number_format($ragHealth['ready_chunks']) }} ·
+                {{ __('knowledge.rag_health_parent') }}: {{ number_format($ragHealth['parent_chunks']) }} ·
+                {{ __('knowledge.rag_health_engine') }}: {{ $ragHealth['engine'] }}
+            </p>
+            <p class="km-hint">{{ __('knowledge.rag_health_parent_hint') }}</p>
+            <label><input type="checkbox" wire:model="ragHybrid"> {{ __('knowledge.rag_hybrid') }}</label>
+            <p class="km-hint">{{ __('knowledge.rag_hybrid_hint') }}</p>
+            <label><input type="checkbox" wire:model="ragRerank"> {{ __('knowledge.rag_rerank') }}</label>
+            <p class="km-hint">{{ __('knowledge.rag_rerank_hint') }}</p>
+            <label><input type="checkbox" wire:model="ragParentContext"> {{ __('knowledge.rag_parent') }}</label>
+            <p class="km-hint">{{ __('knowledge.rag_parent_hint') }}</p>
+            <button type="button" class="dadban-btn km-submit" wire:click="saveRagSettings" wire:loading.attr="disabled">{{ __('knowledge.rag_save') }}</button>
+        </section>
+        <form wire:submit="testRetrieval" class="km-panel space-y-4">
+            <div class="km-panel-head"><h3>{{ __('knowledge.retrieval_title') }}</h3></div>
+            <p class="km-hint">{{ __('knowledge.retrieval_hint') }}</p>
+            <label>{{ __('knowledge.retrieval_question') }}
+                <input type="text" wire:model="retrievalQuestion" class="dadban-input">
+            </label>
+            @error('retrievalQuestion') <p class="dadban-error">{{ $message }}</p> @enderror
+            <button type="submit" class="dadban-btn km-submit" wire:loading.attr="disabled">{{ __('knowledge.retrieval_run') }}</button>
+            @if ($retrievalResult)
+                @if (! empty($retrievalResult['error']))
+                    <p class="dadban-error">{{ $retrievalResult['error'] }}</p>
+                @endif
+                @if (! empty($retrievalResult['timings']))
+                    <p class="km-hint">
+                        {{ __('knowledge.timing_embedding') }}: {{ number_format($retrievalResult['timings']['embedding_ms'] ?? 0) }} {{ __('knowledge.timing_ms') }} ·
+                        {{ __('knowledge.timing_retrieval') }}: {{ number_format($retrievalResult['timings']['retrieval_ms'] ?? 0) }} {{ __('knowledge.timing_ms') }} ·
+                        {{ __('knowledge.timing_rerank') }}: {{ number_format($retrievalResult['timings']['rerank_ms'] ?? 0) }} {{ __('knowledge.timing_ms') }} ·
+                        {{ __('knowledge.timing_total') }}: {{ number_format($retrievalResult['timings']['total_ms'] ?? 0) }} {{ __('knowledge.timing_ms') }}
+                    </p>
+                @endif
+                <div class="km-form">
+                    @forelse ($retrievalResult['refs'] as $i => $ref)
+                        <div class="dadban-chunk">
+                            <strong>[{{ $i + 1 }}] {{ $ref['title'] ?? '' }}</strong>
+                            <p class="km-hint">
+                                {{ __('knowledge.score_semantic') }}: {{ number_format((float) ($ref['semantic_score'] ?? 0), 3) }} ·
+                                {{ __('knowledge.score_text') }}: {{ number_format((float) ($ref['text_score'] ?? 0), 3) }} ·
+                                {{ __('knowledge.score_final') }}: {{ number_format((float) ($ref['rerank_score'] ?? 0), 3) }}
+                            </p>
+                            <strong>{{ __('knowledge.chunk_child') }}</strong>
+                            <p style="white-space:pre-wrap">{{ $ref['child_text'] ?? $ref['text'] ?? '' }}</p>
+                            @if (($ref['text'] ?? '') !== ($ref['child_text'] ?? ''))
+                                <strong>{{ __('knowledge.chunk_parent') }}</strong>
+                                <p style="white-space:pre-wrap">{{ $ref['text'] }}</p>
+                            @endif
+                        </div>
+                    @empty
+                        <p>{{ __('knowledge.retrieval_empty') }}</p>
+                    @endforelse
+                </div>
+            @endif
+        </form>
         <form wire:submit="askBot" class="km-panel space-y-4">
             <div class="km-panel-head"><h3>{{ __('knowledge.test_title') }}</h3></div>
             <p class="km-hint">{{ __('ui.knowledge_management.s87') }}</p>
@@ -457,6 +527,14 @@
             @if ($testResult)
                 <div class="km-form">
                     <p style="white-space:pre-wrap">{{ $testResult['body'] }}</p>
+                    @if (! empty($testResult['timings']))
+                        <p class="km-hint">
+                            {{ __('knowledge.timing_embedding') }}: {{ number_format($testResult['timings']['embedding_ms'] ?? 0) }} {{ __('knowledge.timing_ms') }} ·
+                            {{ __('knowledge.timing_retrieval') }}: {{ number_format($testResult['timings']['retrieval_ms'] ?? 0) }} {{ __('knowledge.timing_ms') }} ·
+                            {{ __('knowledge.timing_first_token') }}: {{ number_format($testResult['timings']['llm_first_token_ms'] ?? 0) }} {{ __('knowledge.timing_ms') }} ·
+                            {{ __('knowledge.timing_total') }}: {{ number_format($testResult['timings']['total_ms'] ?? 0) }} {{ __('knowledge.timing_ms') }}
+                        </p>
+                    @endif
                     @forelse ($testResult['refs'] as $i => $ref)
                         <p class="dadban-chunk">[{{ $i + 1 }}] {{ $ref['title'] }}<br>{{ $ref['text'] }}</p>
                     @empty

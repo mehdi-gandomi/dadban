@@ -35,7 +35,32 @@ class LegalAnswer
 
     public function answer(string $q, bool $external, LegalSetting $settings, ?callable $emit = null, string $user = 'visitor'): array
     {
-        $emit ??= static function (string $delta) {};
+        $started = hrtime(true);
+        $firstTokenMs = null;
+        $innerEmit = $emit ?? static function (string $delta) {};
+        $emit = function (string $delta) use ($innerEmit, $started, &$firstTokenMs) {
+            if ($firstTokenMs === null && trim($delta) !== '') {
+                $firstTokenMs = (int) round((hrtime(true) - $started) / 1_000_000);
+            }
+            $innerEmit($delta);
+        };
+        $timings = [];
+        $result = $this->answerInternal($q, $external, $settings, $emit, $user, $timings);
+        $timings['llm_first_token_ms'] = $firstTokenMs;
+        $timings['total_ms'] = (int) round((hrtime(true) - $started) / 1_000_000);
+        $result['timings'] = $timings;
+        try {
+            // Stage timings only: never the question, answer or secrets.
+            app(UsageRecorder::class)->record($settings, 'rag_timing', $settings->provider, $settings->model,
+                0, 0, 0, 0, ['timings' => $timings, 'refs' => count($result['refs'] ?? [])]);
+        } catch (Throwable) {
+        }
+
+        return $result;
+    }
+
+    private function answerInternal(string $q, bool $external, LegalSetting $settings, callable $emit, string $user, array &$timings): array
+    {
         $intent = $this->intent($q);
         if ($intent === 'greeting') {
             $body = __('ui.legal_answer.s15').$settings->name.__('ui.legal_answer.s16');
@@ -93,12 +118,18 @@ class LegalAnswer
 
             return ['body' => __('ui.legal_answer.s19'), 'refs' => []];
         }
+        $localStarted = hrtime(true);
         $refs = $this->search->local($q, $settings->id);
+        $timings['local_search_ms'] = (int) round((hrtime(true) - $localStarted) / 1_000_000);
         $warning = '';
         if ($external && $settings->embedding_model) {
             try {
-                $semantic = $this->vectors->find($settings, $q);
-                $refs = collect([$refs[0] ?? null, ...$semantic, ...array_slice($refs, 1)])->filter()->unique('text')->take(4)->values()->all();
+                $detailed = $this->vectors->findDetailed($settings, $q, 20);
+                $semantic = $detailed['refs'];
+                $timings += $detailed['timings'];
+                $refs = collect([$refs[0] ?? null, ...$semantic, ...array_slice($refs, 1)])->filter()
+                    ->unique(fn ($ref) => ($ref['source_id'] ?? '').'|'.($ref['child_text'] ?? $ref['text'] ?? ''))
+                    ->values()->all();
                 // A relevant visual guide must not be crowded out by text
                 // chunks: keep the best media ref in the final set.
                 $mediaRef = collect($semantic)->first(fn ($ref) => ! empty($ref['media']));
@@ -160,7 +191,9 @@ class LegalAnswer
         $p = $settings->chatService?->config() ?? config('legal.providers.'.$settings->provider);
         if ($external && $settings->model && $p && $p['url'] && ($p['key'] || in_array($settings->provider, ['custom', 'ollama'], true))) {
             try {
+                $llmStarted = hrtime(true);
                 $answer = $this->gateway->chat($settings, $q, $refs, $user, $emit);
+                $timings['llm_total_ms'] = (int) round((hrtime(true) - $llmStarted) / 1_000_000);
                 if (is_string($answer) && trim($answer) !== '') {
                     // Sources are shown separately under the answer, so a
                     // model reply without [n] markers is still usable;
@@ -500,6 +533,7 @@ class LegalAnswer
                 ];
             }
         }
+
         return ['body' => $body, 'refs' => $this->enrichContentRefs(array_values(array_filter($refs)))];
     }
 

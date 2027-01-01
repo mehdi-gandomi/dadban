@@ -16,6 +16,9 @@ except Exception:  # hazm not installed (default lean image)
     _hazm = None
 
 MAX = 1000
+PARENT_MAX = 3000
+# Versioned knowledge-engine contract, mirrored by PersianChunker.php.
+CONTRACT = "rag-contract-v2"
 _MAP = str.maketrans({
     "ي": "ی", "ك": "ک", "ة": "ه", "ؤ": "و", "إ": "ا", "أ": "ا",
     "ٱ": "ا", "ى": "ی", "\u0640": "",
@@ -70,24 +73,28 @@ def _pack(segment: str) -> list[str]:
 
 
 def chunks(body: str) -> list[dict]:
+    """Parent-child pairs (rag-contract-v2): child searched, parent context."""
     text = clean(body)
     if not text:
         return []
     segments = re.split(r"(?=^ماده\s*[0-9۰-۹]+\s*[-ـ:.]?)", text, flags=re.M)
-    out: list[str] = []
+    out: list[dict] = []
     for segment in segments:
         segment = segment.strip()
         if not segment:
             continue
+        parent = segment if len(segment) <= PARENT_MAX else segment[:PARENT_MAX - 1] + "…"
         if len(segment) <= MAX:
             if len(segment) < 120 and out and not re.match(r"^ماده\s*[0-9۰-۹]", segment):
-                out[-1] += "\n" + segment
+                out[-1]["text"] += "\n" + segment
+                out[-1]["parent"] += "\n" + segment
             else:
-                out.append(segment)
+                out.append({"text": segment, "parent": parent})
         else:
-            out.extend(_pack(segment))
+            out.extend({"text": part, "parent": parent} for part in _pack(segment))
     result = []
-    for i, part in enumerate(out or [text]):
-        m = re.match(r"^ماده\s*([0-9۰-۹]+)", part)
-        result.append({"text": part, "article": m.group(1) if m else None, "index": i})
+    for i, pair in enumerate(out or [{"text": text, "parent": text}]):
+        m = re.match(r"^ماده\s*([0-9۰-۹]+)", pair["text"])
+        result.append({"text": pair["text"], "parent": pair["parent"],
+                       "article": m.group(1) if m else None, "index": i})
     return result

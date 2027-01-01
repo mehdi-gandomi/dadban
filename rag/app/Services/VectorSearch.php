@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\LegalSetting;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
 class VectorSearch
@@ -138,35 +139,114 @@ class VectorSearch
         return $row;
     }
 
-    public function find(LegalSetting $bot, string $query): array
+    public function find(LegalSetting $bot, string $query, int $limit = 8): array
     {
-        $rows = DB::table('knowledge_chunks as k')->join('legal_sources as s', 's.id', '=', 'k.source_id')->where('s.bot_id', $bot->id)->where('s.active', true)->where('s.index_state', 'ready')->where('k.profile', $this->profile($bot));
-        if (! $rows->exists()) {
-            return [];
+        return $this->findDetailed($bot, $query, $limit)['refs'];
+    }
+
+    /**
+     * Hybrid retrieval: semantic (pgvector / SQLite cosine) plus
+     * Persian-normalized text search in the same database, fused with
+     * reciprocal-rank fusion. Tenant/bot filters live inside both
+     * queries. Returns refs plus per-stage timings for the panel and
+     * usage log; no query text or secret is ever recorded.
+     *
+     * @return array{refs: array<int, array>, timings: array<string, int>}
+     */
+    public function findDetailed(LegalSetting $bot, string $query, int $limit = 20, bool $preview = false): array
+    {
+        $started = hrtime(true);
+        $timings = ['embedding_ms' => 0, 'retrieval_ms' => 0, 'rerank_ms' => 0, 'total_ms' => 0];
+        $base = fn () => DB::table('knowledge_chunks as k')->join('legal_sources as s', 's.id', '=', 'k.source_id')
+            ->where('s.bot_id', $bot->id)->where('s.active', true)->where('s.index_state', 'ready')
+            ->where('k.profile', $this->profile($bot));
+        if (! $base()->exists()) {
+            $timings['total_ms'] = $this->elapsedMs($started);
+
+            return ['refs' => [], 'timings' => $timings];
         }
+        $embedStarted = hrtime(true);
         $vector = $this->embed($bot, [$query])[0];
+        $timings['embedding_ms'] = $this->elapsedMs($embedStarted);
+
+        $retrievalStarted = hrtime(true);
+        // Opt-in per bot (panel toggle): off = the exact old
+        // semantic-only path. The panel retrieval test previews the
+        // hybrid path without enabling it for visitors.
+        $hybrid = $preview || (bool) ($bot->rag_hybrid ?? false);
+        $semantic = $this->semanticCandidates($base, $vector, $hybrid ? max($limit, 20) : $limit, $preview || (bool) ($bot->rag_parent_context ?? false));
+        $text = $hybrid ? $this->textCandidates($base, $query, max($limit, 20), $preview || (bool) ($bot->rag_parent_context ?? false)) : [];
+        $timings['retrieval_ms'] = $this->elapsedMs($retrievalStarted);
+
+        $rerankStarted = hrtime(true);
+        $refs = $this->fuse($semantic, $text, $query);
+        if ($preview || (bool) ($bot->rag_rerank ?? false)) {
+            $refs = app(LawSearch::class)->rerank($refs, $query);
+        }
+        $timings['rerank_ms'] = $this->elapsedMs($rerankStarted);
+        $timings['total_ms'] = $this->elapsedMs($started);
+
+        return ['refs' => array_slice($refs, 0, $limit), 'timings' => $timings];
+    }
+
+    private function elapsedMs(int $started): int
+    {
+        return (int) round((hrtime(true) - $started) / 1_000_000);
+    }
+
+    /** @return array<int, string> */
+    private function columns(): array
+    {
+        $columns = ['k.id as chunk_id', 's.id as source_id', 's.title', 's.url', 's.source_type',
+            'k.excerpt as child_text', 'k.media_meta', 'k.tutorial_id', 'k.tutorial_step_id',
+            'k.step_position', 'k.article_id', 'k.qa_id', 's.updated_at as source_updated_at'];
+        if (Schema::hasColumn('knowledge_chunks', 'parent_text')) {
+            $columns[] = 'k.parent_text';
+        }
+        if (Schema::hasColumn('knowledge_chunks', 'chunk_index')) {
+            $columns[] = 'k.chunk_index';
+        }
+        if (Schema::hasColumn('knowledge_chunks', 'catalog_item_id')) {
+            $columns[] = 'k.catalog_item_id';
+        }
+
+        return $columns;
+    }
+
+    private function shape(object $row, bool $parentContext = false): array
+    {
+        $data = (array) $row;
+        $child = (string) ($data['child_text'] ?? '');
+        // Parent context for the model/citation; old chunks without a
+        // parent fall back to the chunk itself (no forced re-index).
+        $data['text'] = $parentContext && trim((string) ($data['parent_text'] ?? '')) !== '' ? (string) $data['parent_text'] : $child;
+        unset($data['parent_text'], $data['embedding']);
+
+        return $data;
+    }
+
+    private function semanticCandidates(callable $base, array $vector, int $limit, bool $parentContext = false): array
+    {
+        $rows = $base();
         if (DB::getDriverName() === 'pgsql') {
-            $rows->selectRaw('1 - (k.embedding <=> ?::vector) as score', [json_encode($vector)]);
+            $rows->selectRaw('1 - (k.embedding <=> ?::vector) as semantic_score', [json_encode($vector)]);
         } elseif (! method_exists(DB::connection()->getPdo(), 'sqliteCreateFunction')) {
-            // Some PHP builds ship pdo_sqlite without the UDF registration
-            // method; score in PHP instead of silently returning no refs.
-            return $rows->addSelect('s.id as source_id', 's.title', 's.url', 's.source_type', 'k.excerpt as text', 'k.media_meta', 'k.tutorial_id', 'k.tutorial_step_id', 'k.step_position', 'k.article_id', 'k.qa_id', 'k.embedding')->get()
+            return $rows->addSelect([...$this->columns(), 'k.embedding'])->get()
                 ->map(function ($row) use ($vector) {
                     $data = json_decode($row->embedding, true);
-                    $row->score = is_array($data) && count($data) === count($vector)
+                    $row->semantic_score = is_array($data) && count($data) === count($vector)
                         ? array_sum(array_map(fn ($n, $i) => $n * $vector[$i], $data, array_keys($data)))
                         : -1;
-                    unset($row->embedding);
 
                     return $row;
                 })
-                ->filter(fn ($row) => $row->score >= 0.45)
-                ->sortByDesc('score')->take(8)
-                ->map(fn ($row) => self::withMedia((array) $row))->values()->all();
+                ->filter(fn ($row) => $row->semantic_score >= 0.45)
+                ->sortByDesc('semantic_score')->take($limit)
+                ->map(fn ($row) => $this->shape($row, $parentContext))->values()->all();
         } else {
             DB::connection()->getPdo()->sqliteCreateFunction('vector_similarity', static function ($value) use ($vector) {
                 $data = json_decode($value, true);
-                if (count($data) !== count($vector)) {
+                if (! is_array($data) || count($data) !== count($vector)) {
                     return -1;
                 }
                 $score = 0;
@@ -176,9 +256,118 @@ class VectorSearch
 
                 return $score;
             }, 1);
-            $rows->selectRaw('vector_similarity(k.embedding) as score');
+            $rows->selectRaw('vector_similarity(k.embedding) as semantic_score');
         }
 
-        return $rows->addSelect('s.id as source_id', 's.title', 's.url', 's.source_type', 'k.excerpt as text', 'k.media_meta', 'k.tutorial_id', 'k.tutorial_step_id', 'k.step_position', 'k.article_id', 'k.qa_id')->orderByDesc('score')->limit(8)->get()->filter(fn ($row) => $row->score >= 0.45)->map(fn ($row) => self::withMedia((array) $row))->values()->all();
+        return $rows->addSelect($this->columns())->orderByDesc('semantic_score')->limit($limit)->get()
+            ->filter(fn ($row) => $row->semantic_score >= 0.45)
+            ->map(fn ($row) => $this->shape($row, $parentContext))->values()->all();
+    }
+
+    /**
+     * Text candidates for exact codes, proper names and article
+     * numbers — where semantic search alone is weak. PostgreSQL uses
+     * the tsvector index on normalized search_text; SQLite/local mode
+     * falls back to LIKE + PHP overlap scoring. A candidate must
+     * share enough query terms (or an exact identifier) so no-answer
+     * questions still abstain.
+     */
+    private function textCandidates(callable $base, string $query, int $limit, bool $parentContext = false): array
+    {
+        $tokens = array_values(array_unique(array_filter(
+            PersianText::tokens($query),
+            fn ($token) => mb_strlen($token) >= 2
+        )));
+        if (! $tokens) {
+            return [];
+        }
+        $hasSearchText = Schema::hasColumn('knowledge_chunks', 'search_text');
+        $rows = $base()->addSelect($this->columns());
+        if ($hasSearchText) {
+            $rows->addSelect('k.search_text');
+        }
+        if (DB::getDriverName() === 'pgsql') {
+            $expression = $hasSearchText
+                ? "to_tsvector('simple', coalesce(nullif(k.search_text, ''), k.excerpt))"
+                : "to_tsvector('simple', k.excerpt)";
+            $tsQuery = implode(' | ', array_map(fn ($token) => preg_replace('/[^\p{L}\p{N}]/u', '', $token), $tokens));
+            $rows->selectRaw("ts_rank($expression, to_tsquery('simple', ?)) as text_rank", [$tsQuery])
+                ->whereRaw("$expression @@ to_tsquery('simple', ?)", [$tsQuery])
+                ->orderByDesc('text_rank')->limit($limit * 2);
+        } else {
+            $rows->where(function ($where) use ($tokens, $hasSearchText) {
+                foreach ($tokens as $token) {
+                    $where->orWhere('k.excerpt', 'like', '%'.$token.'%')
+                        ->orWhere('s.title', 'like', '%'.$token.'%');
+                    if ($hasSearchText) {
+                        $where->orWhere('k.search_text', 'like', '%'.$token.'%');
+                    }
+                }
+            })->limit($limit * 4);
+        }
+
+        return $rows->get()
+            ->map(function ($row) use ($tokens, $query, $parentContext) {
+                $data = $this->shape($row, $parentContext);
+                $haystack = PersianText::normalize(($data['title'] ?? '').' '.($row->search_text ?? '').' '.($data['child_text'] ?? ''));
+                $present = array_filter($tokens, fn ($token) => str_contains($haystack, $token));
+                $data['text_score'] = count($present) / max(1, count($tokens));
+                $data['exact_identifier'] = $this->hasExactIdentifier($query, $haystack);
+
+                return $data;
+            })
+            ->filter(fn ($row) => $row['exact_identifier'] || $row['text_score'] >= 0.6)
+            ->sortByDesc(fn ($row) => ($row['exact_identifier'] ? 1 : 0) + $row['text_score'])
+            ->take($limit)->values()->all();
+    }
+
+    private function hasExactIdentifier(string $query, string $normalizedPassage): bool
+    {
+        $normalizedQuery = PersianText::normalize($query);
+        foreach (['/ماده\s*([0-9]+)/u', '/\b([a-z]+[-_][0-9]+)\b/u', '/\b([a-z]{2,}[0-9]+)\b/u'] as $pattern) {
+            if (preg_match_all($pattern, $normalizedQuery, $matches)) {
+                foreach ($matches[0] as $identifier) {
+                    if (str_contains($normalizedPassage, trim($identifier))) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** Reciprocal-rank fusion of the semantic and text candidate lists. */
+    private function fuse(array $semantic, array $text, string $query): array
+    {
+        $merged = [];
+        foreach ($semantic as $rank => $row) {
+            $row['semantic_score'] = (float) ($row['semantic_score'] ?? 0);
+            $row['text_score'] = 0.0;
+            $row['rrf_score'] = 1 / (60 + $rank + 1);
+            $merged[$row['chunk_id']] = $row;
+        }
+        foreach ($text as $rank => $row) {
+            $key = $row['chunk_id'];
+            if (isset($merged[$key])) {
+                $merged[$key]['text_score'] = (float) ($row['text_score'] ?? 0);
+                $merged[$key]['exact_identifier'] = (bool) ($row['exact_identifier'] ?? false);
+                $merged[$key]['rrf_score'] += 1 / (60 + $rank + 1);
+            } else {
+                $row['semantic_score'] = 0.0;
+                $row['rrf_score'] = 1 / (60 + $rank + 1);
+                $merged[$key] = $row;
+            }
+        }
+        $refs = array_values($merged);
+        foreach ($refs as &$ref) {
+            // Keep `score` in the old 0..1 relevance range for media
+            // thresholds; ranking uses rrf_score + rerank signals.
+            $ref['score'] = max((float) $ref['semantic_score'], (float) $ref['text_score']);
+            $ref = self::withMedia($ref);
+        }
+        unset($ref);
+
+        return collect($refs)->sortByDesc('rrf_score')->values()->all();
     }
 }

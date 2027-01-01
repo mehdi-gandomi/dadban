@@ -19,12 +19,14 @@ use App\Services\LlmAdminService;
 use App\Services\MediaIndexer;
 use App\Services\ModelGateway;
 use App\Services\TutorialManager;
+use App\Services\VectorSearch;
 use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
@@ -158,6 +160,16 @@ class KnowledgeManagement extends Page
 
     public ?array $testResult = null;
 
+    public string $retrievalQuestion = '';
+
+    public ?array $retrievalResult = null;
+
+    public bool $ragHybrid = false;
+
+    public bool $ragRerank = false;
+
+    public bool $ragParentContext = false;
+
     public int $embeddingTimeout = 60;
 
     public string $indexerEngine = 'laravel';
@@ -218,7 +230,11 @@ class KnowledgeManagement extends Page
 
     public function updatedBotId(): void
     {
-        $this->reset(['chunksSourceId', 'testResult', 'embeddingTest', 'files', 'textTitle', 'textBody', 'linkUrl']);
+        $bot = $this->botId ? LegalSetting::visibleTo(auth()->user())->find($this->botId) : null;
+        $this->ragHybrid = (bool) ($bot?->rag_hybrid ?? false);
+        $this->ragRerank = (bool) ($bot?->rag_rerank ?? false);
+        $this->ragParentContext = (bool) ($bot?->rag_parent_context ?? false);
+        $this->reset(['chunksSourceId', 'testResult', 'retrievalResult', 'embeddingTest', 'files', 'textTitle', 'textBody', 'linkUrl']);
         $this->seenStates = $this->botId
             ? $this->sources()->pluck('index_state', 'id')->map(fn ($state) => (string) $state)->all()
             : [];
@@ -236,17 +252,73 @@ class KnowledgeManagement extends Page
                 $source->chunk_count = (int) ($counts[$source->id] ?? 0);
                 $source->total_chunks = $source->totalChunkEstimate($source->chunk_count);
                 $source->progress = $source->indexProgress($source->chunk_count);
+                $source->index_timings = json_decode((string) ($source->index_timings ?? ''), true) ?: null;
             });
     }
 
+    /** Chunk preview: child text plus parent context when indexed. */
     public function getChunks(): array
     {
         if (! $this->chunksSourceId || ! $this->sources()->whereKey($this->chunksSourceId)->exists()) {
             return [];
         }
+        $columns = ['excerpt'];
+        if (Schema::hasColumn('knowledge_chunks', 'parent_text')) {
+            $columns[] = 'parent_text';
+            $columns[] = 'chunk_index';
+        }
 
         return DB::table('knowledge_chunks')->where('source_id', $this->chunksSourceId)
-            ->orderBy('id')->limit(50)->pluck('excerpt')->all();
+            ->orderBy('id')->limit(50)->get($columns)
+            ->map(fn ($row) => [
+                'text' => $row->excerpt,
+                'parent' => ($row->parent_text ?? null) ?: $row->excerpt,
+                'index' => $row->chunk_index ?? null,
+            ])->all();
+    }
+
+    public function saveRagSettings(): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        $bot->update([
+            'rag_hybrid' => $this->ragHybrid,
+            'rag_rerank' => $this->ragRerank,
+            'rag_parent_context' => $this->ragParentContext,
+        ]);
+        Notification::make()->title(__('knowledge.rag_settings_saved'))->success()->send();
+    }
+
+    /** Plain health state shown before enabling each retrieval feature. */
+    public function ragHealth(): array
+    {
+        $bot = $this->botId ? LegalSetting::visibleTo(auth()->user())->find($this->botId) : null;
+        $readyChunks = $bot ? DB::table('knowledge_chunks')
+            ->join('legal_sources', 'legal_sources.id', '=', 'knowledge_chunks.source_id')
+            ->where('legal_sources.bot_id', $bot->id)->where('legal_sources.index_state', 'ready')->count() : 0;
+        $withParent = $bot && Schema::hasColumn('knowledge_chunks', 'parent_text')
+            ? DB::table('knowledge_chunks')->join('legal_sources', 'legal_sources.id', '=', 'knowledge_chunks.source_id')
+                ->where('legal_sources.bot_id', $bot->id)->whereNotNull('knowledge_chunks.parent_text')->count() : 0;
+
+        return [
+            'embedding_ready' => (bool) ($bot?->embedding_model),
+            'ready_chunks' => $readyChunks,
+            'parent_chunks' => $withParent,
+            'engine' => IndexerEngine::engine(),
+        ];
+    }
+
+    /** Retrieval test: ranked chunks, scores and stage timings, no LLM call. */
+    public function testRetrieval(): void
+    {
+        $this->validate(['botId' => 'required|exists:legal_settings,id', 'retrievalQuestion' => 'required|string|max:500'],
+            [], ['botId' => __('ui.knowledge_management.s1'), 'retrievalQuestion' => __('knowledge.retrieval_question')]);
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        try {
+            $this->retrievalResult = app(VectorSearch::class)->findDetailed($bot, $this->retrievalQuestion, 10, preview: true);
+        } catch (\Throwable $e) {
+            app(ErrorRecorder::class)->record('embedding', $e, $bot->id);
+            $this->retrievalResult = ['refs' => [], 'timings' => [], 'error' => __('knowledge.retrieval_failed')];
+        }
     }
 
     public function uploadFiles(): void

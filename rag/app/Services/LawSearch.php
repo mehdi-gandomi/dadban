@@ -32,23 +32,43 @@ class LawSearch
         return true;
     }
 
-    /** Rerank: exact phrase and numeric matches outrank plain token overlap. */
+    /**
+     * Lightweight deterministic rerank (no paid model): fused
+     * semantic+text rank first, then exact phrase/identifier, term
+     * overlap, curated-content priority and a small recency nudge.
+     * Model-based reranking belongs to the optional Python worker.
+     */
     public function rerank(array $hits, string $query): array
     {
         $phrase = $this->normalize($query);
         $stop = explode(' ', 'و یا از به را در با برای یک چیست چه چیه است قانون ماده درباره شرایط طبق می گوید بگو توضیح بده متن آیا هست که اگه اگر بشه شود میشه');
         $words = array_values(array_diff(array_unique(explode(' ', $phrase)), $stop, ['']));
         foreach ($hits as &$hit) {
-            $text = $this->normalize($hit['title'].' '.$hit['text']);
+            $text = $this->normalize(($hit['title'] ?? '').' '.($hit['child_text'] ?? $hit['text'] ?? ''));
             $tokens = array_unique(explode(' ', $text));
             $overlap = $words ? count(array_intersect($words, $tokens)) / count($words) : 0;
-            $hit['score'] = ($hit['score'] ?? 0)
-                + $overlap * 4
-                + ($phrase !== '' && str_contains($text, $phrase) ? 5 : 0)
-                + count(array_filter(explode(' ', $phrase), fn ($w) => is_numeric($w) && str_contains($text, $w))) * 3;
+            $base = isset($hit['rrf_score'])
+                ? (float) $hit['rrf_score'] * 60
+                : min((float) ($hit['score'] ?? 0), 4.0);
+            $priority = ! empty($hit['qa_id']) ? 0.6
+                : (! empty($hit['tutorial_id']) ? 0.4
+                : (! empty($hit['article_id']) ? 0.3 : 0.0));
+            $recency = 0.0;
+            if (! empty($hit['source_updated_at'])) {
+                $ageDays = max(0, (time() - strtotime((string) $hit['source_updated_at'])) / 86400);
+                $recency = 0.2 / (1 + $ageDays / 180);
+            }
+            $hit['rerank_score'] = $base
+                + $overlap * 2
+                + ($phrase !== '' && str_contains($text, $phrase) ? 3 : 0)
+                + (! empty($hit['exact_identifier']) ? 3 : 0)
+                + count(array_filter(explode(' ', $phrase), fn ($w) => is_numeric($w) && str_contains($text, $w))) * 1.5
+                + $priority + $recency;
+            $hit['score'] = $hit['rerank_score'];
         }
+        unset($hit);
 
-        return collect($hits)->sortByDesc('score')->values()->all();
+        return collect($hits)->sortByDesc('rerank_score')->values()->all();
     }
 
     public function local(string $query, int $bot): array

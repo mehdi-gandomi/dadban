@@ -27,9 +27,12 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
-            ->homeUrl(fn (): string => \App\Filament\Pages\Dashboard::getUrl())->brandName(__('ui.brand'))
-            ->renderHook(PanelsRenderHook::HEAD_END, fn () => Blade::render(<<<'HTML'
-                <style>
+            ->homeUrl(fn (): string => \App\Filament\Pages\Dashboard::getUrl())
+            ->brandName(fn (): string => \App\Services\Brand::name())
+            ->brandLogo(fn (): string => \App\Services\Brand::logo())
+            ->favicon(fn (): string => \App\Services\Brand::favicon())
+            ->colors(['primary' => Color::hex(\App\Services\Brand::token('primary'))])
+            ->renderHook(PanelsRenderHook::HEAD_END, fn () => Blade::render('<style>' . \App\Services\Brand::cssVariables() . <<<'HTML'
                 @font-face{font-family:Vazirmatn;src:url('/fonts/vazir.woff2') format('woff2');font-display:swap}
                 html{direction:rtl} body,.fi-body{font-family:Vazirmatn,Tahoma,sans-serif}
                 .dadban-rtl{text-align:right;line-height:1.9}
@@ -39,7 +42,7 @@ class AdminPanelProvider extends PanelProvider
                 .dadban-card{border:1px solid rgba(127,127,127,.3);border-radius:14px;padding:18px;display:grid;gap:14px}
                 .dadban-card label{display:grid;gap:6px;font-size:14px}
                 .dadban-input{width:100%;border:1px solid rgba(127,127,127,.45);border-radius:10px;padding:9px 12px;background:transparent;color:inherit}
-                .dadban-btn{background:#059669;color:#fff;border:0;border-radius:10px;padding:10px 22px;font-weight:700;cursor:pointer;justify-self:start}
+                .dadban-btn{background:var(--brand-primary);color:#fff;border:0;border-radius:10px;padding:10px 22px;font-weight:700;cursor:pointer;justify-self:start}
                 .dadban-actions{white-space:nowrap}.dadban-actions button{border:1px solid rgba(127,127,127,.45);background:transparent;color:inherit;border-radius:8px;padding:5px 10px;margin-inline-end:6px;cursor:pointer}
                 .dadban-error{color:#f87171}
                 .dadban-table-wrap{overflow-x:auto;border-radius:12px}
@@ -55,7 +58,7 @@ class AdminPanelProvider extends PanelProvider
                 .dadban-modal-meta{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px}
                 .dadban-modal pre{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;max-height:52vh;overflow:auto;background:rgba(127,127,127,.14);border-radius:12px;padding:16px;font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.75;margin:0}
                 .dadban-modal-actions{display:flex;gap:10px;justify-content:flex-start}
-                .dadban-btn-danger{background:#dc2626}.dadban-chunk{border-inline-start:3px solid #059669;padding:6px 12px;margin:8px 0;white-space:pre-wrap}
+                .dadban-btn-danger{background:var(--brand-danger)}.dadban-chunk{border-inline-start:3px solid var(--brand-secondary);padding:6px 12px;margin:8px 0;white-space:pre-wrap}
                 code{direction:ltr;unicode-bidi:isolate}
                 /* Filament 5 toggle: label right, switch at row end, knob LTR inside track */
                 .fi-fo-toggle-wrp{display:flex;align-items:center;gap:.85rem;direction:rtl;width:100%;min-width:0}
@@ -69,7 +72,7 @@ class AdminPanelProvider extends PanelProvider
                 .fi-toggle.fi-toggle-off>:first-child{transform:translateX(0)}
                 @media (max-width:640px){.fi-fo-toggle-wrp{gap:.65rem}.fi-fo-toggle-wrp .fi-fo-field-label-content{font-size:.8125rem}}
                 .km-wrap{display:grid;gap:20px}
-                .km-hero{position:relative;overflow:hidden;display:flex;gap:18px;align-items:center;padding:26px;border-radius:22px;color:#fff;background:linear-gradient(135deg,#064e3b,#059669 55%,#0d9488);box-shadow:0 18px 40px rgba(5,150,105,.28)}
+                .km-hero{position:relative;overflow:hidden;display:flex;gap:18px;align-items:center;padding:26px;border-radius:22px;color:#fff;background:var(--brand-gradient);box-shadow:var(--brand-shadow)}
                 .km-hero::before,.km-hero::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.14)}
                 .km-hero::before{width:260px;height:260px;inset-inline-end:-70px;top:-130px}
                 .km-hero::after{width:150px;height:150px;inset-inline-end:110px;bottom:-95px;background:rgba(250,204,21,.22)}

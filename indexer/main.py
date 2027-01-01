@@ -2,12 +2,12 @@
 
 Only chunking/normalization lives here; embedding, progress, storage and
 notifications stay in Laravel, so both engines share one contract:
-POST /chunk {text} -> {engine, hazm, chunks:[{text, article, index}]}
+POST /chunk {text} -> {engine, contract, hazm, chunks:[{text, parent, article, index}]}
 """
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from chunker import _hazm, chunks
+from chunker import CONTRACT, _hazm, chunks
 
 app = FastAPI(title="dadban-indexer")
 
@@ -18,9 +18,9 @@ class ChunkRequest(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"ok": True, "engine": "python", "hazm": _hazm is not None}
+    return {"ok": True, "engine": "python", "contract": CONTRACT, "hazm": _hazm is not None}
 
 
 @app.post("/chunk")
 def chunk(req: ChunkRequest):
-    return {"engine": "python", "hazm": _hazm is not None, "chunks": chunks(req.text)}
+    return {"engine": "python", "contract": CONTRACT, "hazm": _hazm is not None, "chunks": chunks(req.text)}

@@ -19,3 +19,15 @@ assert any(c["article"] == "۲۴۰" for c in result)
 assert all(len(c["text"]) <= 1200 for c in result)
 assert [c["index"] for c in result] == list(range(len(result)))
 print(f"ok: {len(result)} chunks, first article={result[0]['article']}")
+
+# Shared golden sample: PHP and Python must agree on the contract shape.
+import json
+from chunker import CONTRACT
+golden = json.load(open(os.path.join(os.path.dirname(__file__), "..", "rag", "tests", "fixtures", "rag_golden.json"), encoding="utf-8"))
+assert CONTRACT == golden["contract"]
+pairs = chunks(golden["body"])
+assert len(pairs) == golden["expected_children"], pairs
+assert pairs[0]["text"].startswith(golden["expected_first_article"])
+assert golden["expected_parent_contains"] in pairs[0]["parent"]
+assert all(pair["parent"] for pair in pairs)
+print("golden ok:", CONTRACT, len(pairs))
