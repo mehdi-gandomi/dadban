@@ -61,7 +61,12 @@ class PythonWorker
         }
         $started = hrtime(true);
         try {
-            $this->embed($bot, ['تست اتصال موتور']);
+            // Test the embedding engine the panel actually selected.
+            if (EngineSettings::embedding($bot) === 'python-provider') {
+                $this->embedProvider($bot, ['تست اتصال موتور']);
+            } else {
+                $this->embed($bot, ['تست اتصال موتور']);
+            }
             $health['embed_ms'] = (int) round((hrtime(true) - $started) / 1_000_000);
             $health['message'] = __('engines.test_ok');
         } catch (\Throwable $e) {
@@ -76,6 +81,56 @@ class PythonWorker
     public function embed(LegalSetting $bot, array $texts): array
     {
         return $this->call($bot, '/embed', ['texts' => array_values($texts)])['embeddings'];
+    }
+
+    /**
+     * Provider embedding via the Python worker: the same OpenAI-compatible
+     * service + model the panel selected for this bot (AvalAI, Hormouz,
+     * OpenAI or custom), so quality/dimension match the Laravel path.
+     * The key travels only on the internal worker call and is never
+     * returned, logged or shown in the panel.
+     *
+     * @return array{embeddings: array, dim: int, usage_tokens: int, latency_ms: int, model: string, provider: string}
+     */
+    public function embedProvider(LegalSetting $bot, array $texts): array
+    {
+        $service = app(ProviderResolver::class)->resolve($bot, 'embedding', $bot->embedding_provider);
+        $config = $service?->config() ?? config('legal.providers.'.$bot->embedding_provider, []);
+        $url = rtrim((string) HostUrl::resolve($config['url'] ?? ''), '/');
+        if (! HostUrl::isAllowedProviderUrl($url)
+            || (! ($config['key'] ?? null) && ! in_array($bot->embedding_provider, ['custom', 'ollama', 'openwebui'], true))) {
+            throw new RuntimeException('Missing key or secure endpoint');
+        }
+        $dimensions = (int) config('legal.embedding.dimensions', 0);
+
+        return $this->call($bot, '/embed', [
+            'texts' => array_values($texts),
+            'mode' => 'provider',
+            'provider' => (string) $bot->embedding_provider,
+            'base_url' => $url,
+            'model' => (string) $bot->embedding_model,
+            'api_key' => $config['key'] ?? null,
+            'dimensions' => $dimensions > 0 ? $dimensions : null,
+            'retries' => max(0, min(5, (int) config('legal.embedding.retries', 2))),
+            'backoff_ms' => max(0, (int) config('legal.embedding.retry_backoff_ms', 1000)),
+            'price_per_1k' => (float) (config('legal.prices.'.$bot->embedding_provider.'.embedding') ?? 0),
+        ], ModelGateway::embeddingTimeout());
+    }
+
+    /** Embedding service identity for the panel — never the key. */
+    public function embeddingInfo(LegalSetting $bot): array
+    {
+        $service = app(ProviderResolver::class)->resolve($bot, 'embedding', $bot->embedding_provider);
+        $config = $service?->config() ?? config('legal.providers.'.$bot->embedding_provider, []);
+        $url = rtrim((string) HostUrl::resolve($config['url'] ?? ''), '/');
+
+        return [
+            'provider' => (string) $bot->embedding_provider,
+            'model' => (string) $bot->embedding_model,
+            'base_url' => $url,
+            'dimensions' => (int) config('legal.embedding.dimensions', 0) ?: null,
+            'key_configured' => (bool) ($config['key'] ?? null),
+        ];
     }
 
     /** Local rerank order via worker; throws on failure. */

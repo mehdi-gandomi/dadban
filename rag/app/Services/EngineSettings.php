@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Schema;
 class EngineSettings
 {
     public const PROCESSING = ['laravel', 'python', 'mineru'];
-    public const EMBEDDING = ['provider', 'python-local'];
+    public const EMBEDDING = ['provider', 'python-provider', 'python-local'];
     public const SEARCH = ['laravel', 'python'];
     public const TIERS = ['flash', 'basic', 'standard', 'advanced'];
 
@@ -50,17 +50,17 @@ class EngineSettings
 
     public static function processing(?LegalSetting $bot = null): string
     {
-        return self::pick($bot, 'engine_processing', 'processing', self::PROCESSING, 'laravel');
+        return self::pick($bot, 'engine_processing', 'processing', self::PROCESSING, 'python');
     }
 
     public static function embedding(?LegalSetting $bot = null): string
     {
-        return self::pick($bot, 'engine_embedding', 'embedding', self::EMBEDDING, 'provider');
+        return self::pick($bot, 'engine_embedding', 'embedding', self::EMBEDDING, 'python-provider');
     }
 
     public static function search(?LegalSetting $bot = null): string
     {
-        return self::pick($bot, 'engine_search', 'search', self::SEARCH, 'laravel');
+        return self::pick($bot, 'engine_search', 'search', self::SEARCH, 'python');
     }
 
     public static function mineruEnabled(?LegalSetting $bot = null): bool

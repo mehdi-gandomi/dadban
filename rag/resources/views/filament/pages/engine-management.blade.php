@@ -44,15 +44,29 @@
                     <label>{{ __('engines.embedding') }}
                         <select wire:model="orgEmbedding">
                             <option value="provider">{{ __('engines.engine_provider') }}</option>
-                            <option value="python-local">{{ __('engines.engine_python_local') }}</option>
+                            <option value="python-provider">{{ __('engines.engine_python_provider') }}</option>
+                            <option value="python-provider">{{ __('engines.engine_python_provider') }}</option>
+                                    <option value="python-local">{{ __('engines.engine_python_local') }}</option>
                         </select></label>
                     <small>{{ __('engines.embedding_hint') }}</small>
+                    @if ($this->embeddingInfo())
+                        <small>{{ __('engines.embedding_service') }}:
+                            {{ $this->embeddingInfo()['provider'] }} ·
+                            {{ $this->embeddingInfo()['model'] }} ·
+                            {{ $this->embeddingInfo()['base_url'] }} ·
+                            {{ __('engines.embedding_dimensions') }}={{ $this->embeddingInfo()['dimensions'] ?? __('engines.embedding_dimensions_default') }} ·
+                            {{ $this->embeddingInfo()['key_configured'] ? __('engines.key_configured') : __('engines.key_missing') }}
+                        </small>
+                    @endif
                     <label>{{ __('engines.search') }}
                         <select wire:model="orgSearch">
                             <option value="laravel">{{ __('engines.engine_laravel') }}</option>
                             <option value="python">{{ __('engines.engine_python') }}</option>
                         </select></label>
                     <small>{{ __('engines.search_hint') }}</small>
+                    @if ($this->reindexWarning())
+                        <small role="alert">{{ __('engines.reindex_warning') }}</small>
+                    @endif
                     <label><input type="checkbox" wire:model="orgMineruEnabled"> {{ __('engines.mineru_enabled') }}</label>
                     <label>{{ __('engines.mineru_tier') }}
                         <select wire:model="orgMineruTier">

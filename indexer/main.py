@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from chunker import CONTRACT as CHUNK_CONTRACT, _hazm, chunks
 from engine import extract_document, mineru_status, search
-from worker_core import CONTRACT, WorkerError, embed, graph_extract, rerank
+from worker_core import CONTRACT, WorkerError, embed, embed_provider, graph_extract, rerank
 
 app = FastAPI(title="danagoo-indexer")
 
@@ -32,6 +32,18 @@ class ExtractRequest(Envelope):
     mineru_enabled: bool = True
 class EmbedRequest(Envelope):
     texts: list[str]
+    # provider = OpenAI-compatible service chosen in the panel (AvalAI,
+    # Hormouz, OpenAI, custom). Key arrives per request over the internal
+    # network only and is never stored or echoed back.
+    mode: str = "local"
+    provider: str = "custom"
+    base_url: str | None = None
+    model: str | None = None
+    api_key: str | None = None
+    dimensions: int | None = None
+    retries: int = 2
+    backoff_ms: int = 1000
+    price_per_1k: float = 0
 class RerankRequest(Envelope):
     query: str
     candidates: list[str]
@@ -65,7 +77,7 @@ def health():
     return {"ok": True, "engine": "python", "contract": CONTRACT,
             "chunk_contract": CHUNK_CONTRACT, "hazm": _hazm is not None,
             "mineru": mineru,
-            "capabilities": ["chunk", "extract", "embed-local", "rerank-local",
+            "capabilities": ["chunk", "extract", "embed-local", "embed-provider", "rerank-local",
                              "search-hybrid", "graph-extract"]
                             + (["mineru"] if mineru["installed"] else [])}
 
@@ -88,7 +100,12 @@ def extract_ep(req: ExtractRequest):
 @app.post("/embed")
 def embed_ep(req: EmbedRequest):
     started = time.time(); _guard(req, started)
-    result = embed(req.texts); _guard(req, started)
+    result = (embed_provider(req.texts, req.base_url, req.model, req.api_key,
+                             req.dimensions, max(5, req.deadline_ms // 1000), req.provider,
+                             req.retries, req.backoff_ms, req.cost_cap,
+                             req.price_per_1k, f"{req.organization_id}:{req.bot_id}")
+              if req.mode == "provider" else embed(req.texts))
+    _guard(req, started)
     return {"ok": True, "contract": CONTRACT, "estimated_cost": 0, **result}
 
 @app.post("/rerank")

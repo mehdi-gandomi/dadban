@@ -40,11 +40,11 @@ class EngineManagement extends Page
 
     protected string $view = 'filament.pages.engine-management';
 
-    public string $orgProcessing = 'laravel';
+    public string $orgProcessing = 'python';
 
-    public string $orgEmbedding = 'provider';
+    public string $orgEmbedding = 'python-provider';
 
-    public string $orgSearch = 'laravel';
+    public string $orgSearch = 'python';
 
     public bool $orgMineruEnabled = true;
 
@@ -82,6 +82,27 @@ class EngineManagement extends Page
     private function botModels()
     {
         return LegalSetting::visibleTo(auth()->user())->orderBy('id')->get();
+    }
+
+    /** Selected embedding service identity (never the key). */
+    public function embeddingInfo(): ?array
+    {
+        $bot = $this->botModels()->first();
+
+        return $bot ? app(PythonWorker::class)->embeddingInfo($bot) : null;
+    }
+
+    /** Instant switch is safe with the same service; local embedding or a
+     *  model/dimension change needs a re-index, said plainly in the panel. */
+    public function reindexWarning(): bool
+    {
+        foreach ($this->botModels() as $bot) {
+            if (EngineSettings::embedding($bot) === 'python-local') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function health(): array

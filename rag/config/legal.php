@@ -26,6 +26,9 @@ return [
         'connect_timeout' => (int) env('EMBEDDING_CONNECT_TIMEOUT_S', 10),
         'retries' => (int) env('EMBEDDING_RETRIES', 2),
         'retry_backoff_ms' => (int) env('EMBEDDING_RETRY_BACKOFF_MS', 1000),
+        // Optional fixed vector size sent to OpenAI-compatible providers
+        // that support it (0 = provider/model default dimension).
+        'dimensions' => (int) env('EMBEDDING_DIMENSIONS', 0),
     ],
     // Indexing job: a large law PDF can hold thousands of chunks and each
     // provider batch takes seconds, so one attempt may run up to an hour.
@@ -47,9 +50,9 @@ return [
         // Engine defaults (docs/engine-spec-fa.md); panel overrides per
         // organization and per bot, effective on the next request.
         'engines' => [
-            'processing' => env('ENGINE_PROCESSING', 'laravel'),
-            'embedding' => env('ENGINE_EMBEDDING', 'provider'),
-            'search' => env('ENGINE_SEARCH', 'laravel'),
+            'processing' => env('ENGINE_PROCESSING', 'python'),
+            'embedding' => env('ENGINE_EMBEDDING', 'python-provider'),
+            'search' => env('ENGINE_SEARCH', 'python'),
             'mineru_enabled' => filter_var(env('MINERU_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
             'mineru_tier' => env('MINERU_TIER', 'flash'),
         ],

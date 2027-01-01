@@ -13,7 +13,9 @@ class VectorSearch
 
     public function profile(LegalSetting $bot): string
     {
-        return hash('sha256', $bot->embedding_provider.'|'.$bot->embedding_model.'|'.config('legal.providers.'.$bot->embedding_provider.'.url'));
+        $dimensions = (int) config('legal.embedding.dimensions', 0);
+
+        return hash('sha256', $bot->embedding_provider.'|'.$bot->embedding_model.'|'.config('legal.providers.'.$bot->embedding_provider.'.url').($dimensions > 0 ? '|dim='.$dimensions : ''));
     }
 
     public function embed(LegalSetting $bot, array $texts): array
@@ -95,7 +97,8 @@ class VectorSearch
             fn ($texts) => array_values(array_map(fn ($t) => trim((string) $t) !== '' ? (string) $t : ' ', $texts)),
             $batches
         ));
-        if (count($batches) <= 1 || app(KnowledgeCache::class)->enabled($bot)) {
+        if (count($batches) <= 1 || app(KnowledgeCache::class)->enabled($bot)
+            || EngineSettings::embedding($bot) === 'python-provider') {
             return array_map(fn ($texts) => $this->embed($bot, $texts), $batches);
         }
         try {
@@ -124,6 +127,21 @@ class VectorSearch
                 app(ErrorRecorder::class)->record('local-embedding', $e);
             }
         }
+        if (EngineSettings::embedding($bot) === 'python-provider') {
+            try {
+                $result = app(PythonWorker::class)->embedProvider($bot, $texts);
+                $rows = array_map(fn ($v) => ['embedding' => $v], $result['embeddings'] ?? []);
+
+                return $this->parseEmbeddingRows($bot, $texts, $rows, (int) ($result['usage_tokens'] ?? 0));
+            } catch (\Throwable $e) {
+                // Same provider/model on the Laravel path below, so the
+                // fallback vectors stay in the same space; never silent.
+                app(ErrorRecorder::class)->record('embedding', $e, $bot->id);
+                if (! EngineSettings::fallback($bot)) {
+                    throw $e instanceof RuntimeException ? $e : new RuntimeException($e->getMessage(), 0, $e);
+                }
+            }
+        }
         $response = $this->api->request($bot->embedding_provider, '/embeddings', ['model' => $bot->embedding_model, 'input' => $texts, 'encoding_format' => 'float'], false, app(ProviderResolver::class)->resolve($bot, 'embedding', $bot->embedding_provider));
 
         return $this->parseEmbeddings($bot, $texts, $response);
@@ -131,9 +149,13 @@ class VectorSearch
 
     private function parseEmbeddings(LegalSetting $bot, array $texts, $response): array
     {
-        $rows = $response->json('data');
+        return $this->parseEmbeddingRows($bot, $texts, $response->json('data'),
+            (int) ($response->json('usage.total_tokens') ?? $response->json('usage.prompt_tokens') ?? 0));
+    }
+
+    private function parseEmbeddingRows(LegalSetting $bot, array $texts, $rows, int $tokens): array
+    {
         try {
-            $tokens = (int) ($response->json('usage.total_tokens') ?? $response->json('usage.prompt_tokens') ?? 0);
             if (! $tokens) {
                 $tokens = (int) ceil(array_sum(array_map(fn ($t) => mb_strlen($t), $texts)) / 4);
             }

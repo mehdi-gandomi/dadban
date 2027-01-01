@@ -5,6 +5,7 @@ use App\Models\Organization;
 use App\Services\DocumentExtractor;
 use App\Services\EngineSettings;
 use App\Services\PythonWorker;
+use App\Services\VectorSearch;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -20,10 +21,11 @@ function engineBot(array $attrs = []): LegalSetting
     ], $attrs));
 }
 
-test('engine defaults are laravel and org default then bot override wins', function () {
+test('engine defaults are python and org default then bot override wins', function () {
     $bot = engineBot();
-    expect(EngineSettings::effective($bot)['processing'])->toBe('laravel')
-        ->and(EngineSettings::effective($bot)['search'])->toBe('laravel');
+    expect(EngineSettings::effective($bot)['processing'])->toBe('python')
+        ->and(EngineSettings::effective($bot)['embedding'])->toBe('python-provider')
+        ->and(EngineSettings::effective($bot)['search'])->toBe('python');
     EngineSettings::setOrgDefault('processing', 'mineru');
     EngineSettings::setOrgDefault('search', 'python');
     expect(EngineSettings::processing($bot))->toBe('mineru')
@@ -55,7 +57,8 @@ test('worker down falls back to laravel extraction', function () {
 });
 
 test('worker health and connection test report mineru state', function () {
-    $bot = engineBot();
+    config(['legal.providers.avalai.key' => 'sk-test']);
+    $bot = engineBot(['embedding_model' => 'text-embedding-3-small']);
     Http::fake([
         '*/health' => Http::response(['ok' => true, 'contract' => 'rag-contract-v4',
             'capabilities' => ['chunk', 'extract', 'mineru'],
@@ -67,4 +70,56 @@ test('worker health and connection test report mineru state', function () {
     expect($health['ok'])->toBeTrue()->and($health['mineru']['installed'])->toBeTrue();
     $test = app(PythonWorker::class)->test($bot);
     expect($test['ok'])->toBeTrue()->and($test['message'])->toBe(__('engines.test_ok'));
+});
+
+test('python worker embeds with the selected openai-compatible provider', function () {
+    config(['legal.providers.avalai.key' => 'sk-test', 'legal.embedding.dimensions' => 4]);
+    $bot = engineBot(['embedding_model' => 'text-embedding-3-small']);
+    Http::fake(['*/embed' => Http::response([
+        'ok' => true, 'contract' => 'rag-contract-v4', 'provider' => 'avalai',
+        'model' => 'text-embedding-3-small', 'dim' => 2, 'usage_tokens' => 7,
+        'embeddings' => [[3.0, 4.0]],
+    ])]);
+    $vectors = app(VectorSearch::class)->embed($bot, ['تسمه چرخ']);
+    expect($vectors[0][0])->toBe(0.6)->and($vectors[0][1])->toBe(0.8);
+    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/embed')
+        && $request['mode'] === 'provider'
+        && $request['provider'] === 'avalai'
+        && $request['base_url'] === 'https://api.avalai.ir/v1'
+        && $request['model'] === 'text-embedding-3-small'
+        && $request['dimensions'] === 4
+        && $request['api_key'] === 'sk-test');
+    $info = app(PythonWorker::class)->embeddingInfo($bot);
+    expect($info['provider'])->toBe('avalai')
+        ->and($info['key_configured'])->toBeTrue()
+        ->and($info)->not->toHaveKey('api_key');
+});
+
+test('python provider embedding failure falls back to same provider in laravel', function () {
+    config(['legal.providers.avalai.key' => 'sk-test']);
+    $bot = engineBot(['embedding_model' => 'text-embedding-3-small']);
+    Http::fake([
+        '*/embed' => Http::response(['ok' => false, 'contract' => 'rag-contract-v4',
+            'message_fa' => 'کارگر در دسترس نیست'], 422),
+        'api.avalai.ir/*' => Http::response([
+            'data' => [['index' => 0, 'embedding' => [0.0, 2.0]]],
+            'usage' => ['total_tokens' => 5],
+        ]),
+    ]);
+    $vectors = app(VectorSearch::class)->embed($bot, ['روغن‌کاری']);
+    expect($vectors[0])->toBe([0.0, 1.0]);
+});
+
+test('instant switch applies next request and same-provider vectors stay valid', function () {
+    $bot = engineBot(['embedding_model' => 'text-embedding-3-small']);
+    expect(EngineSettings::embedding($bot))->toBe('python-provider');
+    EngineSettings::setOrgDefault('embedding', 'provider');
+    expect(EngineSettings::embedding($bot->fresh()))->toBe('provider');
+    EngineSettings::setOrgDefault('embedding', 'python-provider');
+    expect(EngineSettings::embedding($bot->fresh()))->toBe('python-provider');
+    // Same provider+model either side: profile (stored vector space) is
+    // unchanged by the switch, so no re-index is needed.
+    $profile = app(VectorSearch::class)->profile($bot);
+    EngineSettings::setOrgDefault('embedding', 'provider');
+    expect(app(VectorSearch::class)->profile($bot->fresh()))->toBe($profile);
 });

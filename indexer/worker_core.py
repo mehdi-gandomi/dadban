@@ -6,7 +6,7 @@ the worker stores nothing. Capabilities: extract, embed (local),
 rerank (local), graph-extract. All optional, toggled per bot in Laravel,
 with automatic fallback to Laravel on any failure.
 """
-import base64, csv, hashlib, html, io, json, math, os, re, shutil, subprocess, tempfile, time, zipfile
+import base64, csv, hashlib, html, io, json, math, os, re, shutil, subprocess, tempfile, time, urllib.error, urllib.request, zipfile
 from chunker import clean
 
 CONTRACT = "rag-contract-v4"
@@ -121,6 +121,135 @@ def embed(texts):
         n = math.sqrt(sum(x*x for x in v)) or 1.0
         out.append([round(x/n, 6) for x in v])
     return {"model": "local-hash-v1", "dim": DIM, "embeddings": out}
+
+# Bounded in-memory embedding cache, scoped per organization+bot so one
+# tenant's vectors are never served to another. Key is a hash only.
+_EMBED_CACHE = {}
+_EMBED_CACHE_MAX = 4096
+
+def _embed_call(texts, base, model, api_key, dimensions, timeout_s, provider,
+                retries, backoff_ms):
+    body = {"model": model, "input": list(texts), "encoding_format": "float"}
+    if dimensions:
+        body["dimensions"] = int(dimensions)
+    last = None
+    for attempt in range(max(0, retries) + 1):
+        req = urllib.request.Request(base + "/embeddings",
+            data=json.dumps(body).encode(), method="POST",
+            headers={"Content-Type": "application/json",
+                     **({"Authorization": "Bearer " + api_key} if api_key else {})})
+        try:
+            with urllib.request.urlopen(req, timeout=max(5, min(300, timeout_s))) as r:
+                return json.loads(r.read().decode())
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code == 400:
+                raise WorkerError("embedding_provider_400",
+                    f"سرویس بردارسازی {provider} درخواست را رد کرد؛ متن یا مدل را بررسی کنید.")
+            if e.code != 429 and e.code < 500:
+                raise WorkerError("embedding_provider_http",
+                    f"سرویس بردارسازی {provider} خطای {e.code} داد؛ مدل و کلید و اعتبار را در پنل بررسی کنید.")
+        except Exception:
+            last = None
+        if attempt < retries:
+            time.sleep(max(0, backoff_ms) * (attempt + 1) / 1000)
+    if isinstance(last, urllib.error.HTTPError):
+        raise WorkerError("embedding_provider_http",
+            f"سرویس بردارسازی {provider} خطای {last.code} داد؛ مدل و کلید و اعتبار را در پنل بررسی کنید.")
+    raise WorkerError("embedding_provider_down",
+        f"سرویس بردارسازی {provider} در دسترس نیست؛ مسیر لاراول استفاده می‌شود.")
+
+def embed_provider(texts, base_url, model, api_key=None, dimensions=None,
+                   timeout_s=60, provider="custom", retries=2, backoff_ms=1000,
+                   cost_cap=0, price_per_1k=0, cache_scope=""):
+    """OpenAI-compatible /embeddings (AvalAI, Hormouz, OpenAI, custom).
+
+    Full Laravel embedding logic mirrored: per-tenant cache, batch
+    splitting on provider 400 (then text splitting with averaged
+    vectors), retry with backoff on network/429/5xx, cost cap checked
+    before spending, usage tokens reported, vectors normalized and
+    dimension-checked. Same provider+model Laravel would call, so
+    quality and dimension are identical; only the caller moves.
+    The key is used for this request only: never stored, logged or
+    echoed, and errors carry status/provider/model but never the key.
+    """
+    base = (base_url or "").strip().rstrip("/")
+    if not re.match(r"^https?://[^\s/]+", base) or not (model or "").strip():
+        raise WorkerError("embedding_config",
+            "تنظیم سرویس بردارسازی کامل نیست؛ نشانی و مدل را در پنل بررسی کنید.")
+    texts = [t if str(t).strip() else " " for t in texts]
+    est_tokens = max(1, sum(len(t) for t in texts) // 4)
+    if cost_cap and price_per_1k and est_tokens * price_per_1k / 1000 > cost_cap:
+        raise WorkerError("embedding_cost_cap",
+            "سقف هزینهٔ بردارسازی تمام شده است؛ سقف را در پنل بیشتر کنید.")
+    started = time.time()
+    out, misses, usage = [None] * len(texts), {}, 0
+    for i, t in enumerate(texts):
+        key = hashlib.sha256(f"{cache_scope}|{provider}|{model}|{dimensions}|{t}".encode()).hexdigest()
+        if key in _EMBED_CACHE:
+            out[i] = _EMBED_CACHE[key]
+        else:
+            misses.setdefault(t, []).append(i)
+    if misses:
+        fresh, usage = _embed_batch(list(misses), base, model, api_key, dimensions,
+                                    timeout_s, provider, retries, backoff_ms)
+        for (t, idxs), v in zip(misses.items(), fresh):
+            key = hashlib.sha256(f"{cache_scope}|{provider}|{model}|{dimensions}|{t}".encode()).hexdigest()
+            if len(_EMBED_CACHE) >= _EMBED_CACHE_MAX:
+                _EMBED_CACHE.clear()
+            _EMBED_CACHE[key] = v
+            for i in idxs:
+                out[i] = v
+    if len({len(v) for v in out}) != 1:
+        raise WorkerError("embedding_provider_bad",
+            "ابعاد بردارهای سرویس بردارسازی یکدست نیست؛ مسیر لاراول استفاده می‌شود.")
+    return {"model": model, "provider": provider, "dim": len(out[0]),
+            "embeddings": out, "usage_tokens": usage,
+            "cached": len(texts) - sum(len(v) for v in misses.values()),
+            "latency_ms": int(round((time.time() - started) * 1000))}
+
+def _embed_batch(texts, base, model, api_key, dimensions, timeout_s, provider,
+                 retries, backoff_ms):
+    try:
+        payload = _embed_call(texts, base, model, api_key, dimensions,
+                              timeout_s, provider, retries, backoff_ms)
+    except WorkerError as e:
+        if e.code != "embedding_provider_400":
+            raise
+        if len(texts) > 1:
+            half = (len(texts) + 1) // 2
+            a, ua = _embed_batch(texts[:half], base, model, api_key, dimensions,
+                                 timeout_s, provider, retries, backoff_ms)
+            b, ub = _embed_batch(texts[half:], base, model, api_key, dimensions,
+                                 timeout_s, provider, retries, backoff_ms)
+            return a + b, ua + ub
+        text = texts[0]
+        if len(text) > 200:
+            mid = len(text) // 2
+            parts, usage = _embed_batch([text[:mid], text[mid:]], base, model,
+                                        api_key, dimensions, timeout_s,
+                                        provider, retries, backoff_ms)
+            avg = [(x + y) / 2 for x, y in zip(parts[0], parts[1])]
+            n = math.sqrt(sum(x * x for x in avg)) or 1.0
+            return [[round(x / n, 6) for x in avg]], usage
+        raise
+    rows = payload.get("data") or []
+    if len(rows) != len(texts):
+        raise WorkerError("embedding_provider_bad",
+            "پاسخ سرویس بردارسازی کامل نیست؛ مسیر لاراول استفاده می‌شود.")
+    out = [None] * len(texts)
+    for i, row in enumerate(rows):
+        v = row.get("embedding") or []
+        if not v or not all(isinstance(x, (int, float)) and math.isfinite(x) for x in v):
+            raise WorkerError("embedding_provider_bad",
+                "بردار برگشتی سرویس بردارسازی معتبر نیست؛ مسیر لاراول استفاده می‌شود.")
+        n = math.sqrt(sum(x * x for x in v)) or 1.0
+        out[row.get("index", i)] = [round(x / n, 6) for x in v]
+    if any(v is None for v in out):
+        raise WorkerError("embedding_provider_bad",
+            "پاسخ سرویس بردارسازی کامل نیست؛ مسیر لاراول استفاده می‌شود.")
+    usage = payload.get("usage") or {}
+    return out, int(usage.get("total_tokens") or usage.get("prompt_tokens") or 0)
 
 def rerank(query, candidates):
     q = set(re.findall(r"[\w\u200c]+", clean(query).lower()))
