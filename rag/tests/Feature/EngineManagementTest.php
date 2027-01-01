@@ -100,7 +100,7 @@ test('python provider embedding failure falls back to same provider in laravel',
     $bot = engineBot(['embedding_model' => 'text-embedding-3-small']);
     Http::fake([
         '*/embed' => Http::response(['ok' => false, 'contract' => 'rag-contract-v4',
-            'message_fa' => 'کارگر در دسترس نیست'], 422),
+            'message_fa' => 'ورکر در دسترس نیست'], 422),
         'api.avalai.ir/*' => Http::response([
             'data' => [['index' => 0, 'embedding' => [0.0, 2.0]]],
             'usage' => ['total_tokens' => 5],

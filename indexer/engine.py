@@ -100,7 +100,7 @@ def download_mineru_model(tier: str = "basic") -> dict:
     exe = shutil.which("mineru-kit")
     if not exe:
         _download_state.update(state="error", tier=tier,
-            error="MinerU نصب نیست؛ ایمیج کارگر را دوباره بیلد بگیرید.")
+            error="MinerU نصب نیست؛ ایمیج ورکر را دوباره بیلد بگیرید.")
         return mineru_status()
     cli_tier = "basic" if tier == "basic" else "standard"
     def run():
@@ -139,7 +139,7 @@ def _mineru_extract(filename: str, raw: bytes, tier: str, deadline_ms: int) -> d
     exe = shutil.which("mineru-kit")
     if not exe:
         raise WorkerError("mineru_not_installed",
-            "MinerU روی کارگر پایتون نصب نیست؛ ایمیج کارگر را دوباره بیلد بگیرید یا موتور را روی استخراج داخلی بگذارید.")
+            "MinerU روی ورکر پایتون نصب نیست؛ ایمیج ورکر را دوباره بیلد بگیرید یا موتور را روی استخراج داخلی بگذارید.")
     tier = tier if tier in MINERU_TIERS else "basic"
     _ensure_mineru_model(tier)
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "bin"

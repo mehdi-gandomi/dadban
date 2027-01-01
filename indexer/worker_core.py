@@ -62,7 +62,7 @@ def extract(filename: str, content_b64: str) -> dict:
             from pypdf import PdfReader
         except Exception:
             raise WorkerError("pdf_tool_missing",
-                "استخراج PDF در کارگر پایتون فعال نیست؛ مسیر لاراول استفاده می‌شود.")
+                "استخراج PDF در ورکر پایتون فعال نیست؛ مسیر لاراول استفاده می‌شود.")
         try:
             text = "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(raw)).pages)
         except Exception:
@@ -92,7 +92,7 @@ def extract(filename: str, content_b64: str) -> dict:
             text = pytesseract.image_to_string(Image.open(io.BytesIO(raw)), lang="fas+eng")
         except Exception:
             raise WorkerError("ocr_tool_missing",
-                "OCR در کارگر فعال نیست؛ متن تصویر را دستی وارد کنید یا OCR را نصب کنید.")
+                "OCR در ورکر فعال نیست؛ متن تصویر را دستی وارد کنید یا OCR را نصب کنید.")
     else:
         raise WorkerError("unsupported", "این قالب پشتیبانی نمی‌شود؛ txt یا md یا csv یا docx یا xlsx یا pptx یا pdf بدهید.")
     text = clean(text)
