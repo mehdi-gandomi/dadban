@@ -31,6 +31,35 @@ MINERU_EXTS = {"pdf", "docx", "pptx", "xlsx", "doc", "ppt", "xls", "odt",
                "ods", "odp", "epub", "html", "htm", "csv", "tsv", "rtf",
                "png", "jpg", "jpeg", "tiff", "webp", "bmp"}
 
+# Light Basic model measured 2027-01-01: ~414MB on disk. Package with
+# dependencies ~675MB in the worker image. Heavier tiers (standard/
+# advanced) download ONLY when the admin presses download in the panel.
+MINERU_BASIC_MODEL_BYTES = 414 * 1024 * 1024
+_download_state = {"state": "idle", "tier": None, "error": None, "started_at": None}
+
+def _mineru_home() -> str:
+    return os.environ.get("MINERU_HOME") or os.path.expanduser("~/.mineru")
+
+def _dir_bytes(path: str) -> int:
+    total = 0
+    for base, _dirs, files in os.walk(path):
+        for name in files:
+            try:
+                total += os.path.getsize(os.path.join(base, name))
+            except OSError:
+                pass
+    return total
+
+def _model_ready(tier: str) -> bool:
+    models = os.path.join(_mineru_home(), "models")
+    if tier in ("flash",):
+        return True
+    basic = os.path.join(models, "MinerU-4.5_models_onnx")
+    if tier == "basic":
+        return os.path.isdir(basic) and _dir_bytes(basic) > 50 * 1024 * 1024
+    heavy = [d for d in os.listdir(models)] if os.path.isdir(models) else []
+    return any("GGUF" in d or "2.5-Pro" in d for d in heavy) and _model_ready("basic")
+
 def mineru_status() -> dict:
     exe = shutil.which("mineru-kit")
     version = None
@@ -41,18 +70,78 @@ def mineru_status() -> dict:
             version = (out.stdout or out.stderr).strip().splitlines()[0][:80] or None
         except Exception:
             version = None
+    cache_bytes = _dir_bytes(_mineru_home())
+    downloading = _download_state["state"] == "downloading"
+    progress = None
+    if downloading:
+        progress = min(99, int(cache_bytes * 100 / MINERU_BASIC_MODEL_BYTES)) \
+            if _download_state["tier"] == "basic" else None
     return {"installed": bool(exe), "version": version,
             "enabled_env": os.environ.get("MINERU_ENABLED", "1") != "0",
-            "default_tier": os.environ.get("MINERU_TIER", "flash"),
+            "default_tier": os.environ.get("MINERU_TIER", "basic"),
             "tiers": list(MINERU_TIERS),
+            "model_ready": {t: _model_ready(t) for t in MINERU_TIERS},
+            "cache_bytes": cache_bytes,
+            "cache_dir": _mineru_home(),
+            "download_state": _download_state["state"],
+            "download_tier": _download_state["tier"],
+            "download_progress": progress,
+            "download_error": _download_state["error"],
             "attribution": "MinerU (opendatalab/MinerU)"}
+
+def download_mineru_model(tier: str = "basic") -> dict:
+    """Explicit download (panel button / retry). Runs in background."""
+    import threading
+    tier = tier if tier in MINERU_TIERS else "basic"
+    if tier == "flash" or _model_ready(tier):
+        return mineru_status()
+    if _download_state["state"] == "downloading":
+        return mineru_status()
+    exe = shutil.which("mineru-kit")
+    if not exe:
+        _download_state.update(state="error", tier=tier,
+            error="MinerU نصب نیست؛ ایمیج کارگر را دوباره بیلد بگیرید.")
+        return mineru_status()
+    cli_tier = "basic" if tier == "basic" else "standard"
+    def run():
+        _download_state.update(state="downloading", tier=tier, error=None,
+                               started_at=time.time())
+        try:
+            proc = subprocess.run([exe, "models", "download", "--tier", cli_tier],
+                                  capture_output=True, text=True, timeout=3600)
+            if proc.returncode != 0 or not _model_ready(tier):
+                detail = (proc.stderr or proc.stdout or "").strip().splitlines()
+                raise RuntimeError(detail[-1][:200] if detail else "دانلود مدل ناموفق بود.")
+            _download_state.update(state="ready", error=None)
+        except Exception as e:
+            _download_state.update(state="error", error=str(e)[:300])
+    threading.Thread(target=run, daemon=True).start()
+    return mineru_status()
+
+def _ensure_mineru_model(tier: str) -> None:
+    """Basic (light) downloads automatically on first need and is cached
+    in the volume; heavier tiers only via the panel download button."""
+    if tier in ("flash", "basic"):
+        if tier == "basic" and not _model_ready("basic"):
+            download_mineru_model("basic")
+            deadline = time.time() + 1800
+            while _download_state["state"] == "downloading" and time.time() < deadline:
+                time.sleep(2)
+            if not _model_ready("basic"):
+                raise WorkerError("mineru_model_download_failed",
+                    "دانلود مدل سبک MinerU ناموفق بود؛ در پنل موتورهای پردازش تلاش مجدد بزنید.")
+        return
+    if not _model_ready(tier):
+        raise WorkerError("mineru_model_not_downloaded",
+            "مدل سطح سنگین MinerU دانلود نشده است؛ فقط با دکمه دانلود در پنل موتورهای پردازش دانلود می‌شود.")
 
 def _mineru_extract(filename: str, raw: bytes, tier: str, deadline_ms: int) -> dict:
     exe = shutil.which("mineru-kit")
     if not exe:
         raise WorkerError("mineru_not_installed",
-            "MinerU روی کارگر پایتون نصب نیست؛ با INSTALL_MINERU=1 بیلد بگیرید یا موتور را روی استخراج داخلی بگذارید.")
-    tier = tier if tier in MINERU_TIERS else "flash"
+            "MinerU روی کارگر پایتون نصب نیست؛ ایمیج کارگر را دوباره بیلد بگیرید یا موتور را روی استخراج داخلی بگذارید.")
+    tier = tier if tier in MINERU_TIERS else "basic"
+    _ensure_mineru_model(tier)
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "bin"
     with tempfile.TemporaryDirectory(prefix="mineru-") as tmp:
         src = os.path.join(tmp, "input." + re.sub(r"[^a-z0-9]", "", ext))
@@ -80,7 +169,7 @@ def _mineru_extract(filename: str, raw: bytes, tier: str, deadline_ms: int) -> d
             "engine_used": "mineru", "mineru_tier": tier}
 
 def extract_document(filename: str, content_b64: str, engine: str = "auto",
-                     tier: str = "flash", deadline_ms: int = 120000,
+                     tier: str = "basic", deadline_ms: int = 120000,
                      mineru_enabled: bool = True) -> dict:
     """engine: auto|mineru|python. auto falls back honestly, mineru is strict."""
     import base64

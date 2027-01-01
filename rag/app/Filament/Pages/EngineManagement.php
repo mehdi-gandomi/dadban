@@ -48,7 +48,7 @@ class EngineManagement extends Page
 
     public bool $orgMineruEnabled = true;
 
-    public string $orgMineruTier = 'flash';
+    public string $orgMineruTier = 'basic';
 
     public bool $orgFallback = true;
 
@@ -116,6 +116,14 @@ class EngineManagement extends Page
         $this->testResult = $bot
             ? app(PythonWorker::class)->test($bot)
             : app(PythonWorker::class)->health() + ['message' => __('engines.test_worker_down')];
+    }
+
+    public function downloadMineru(string $tier = 'basic'): void
+    {
+        $result = app(PythonWorker::class)->mineruDownload($tier);
+        Notification::make()
+            ->title($result['ok'] ? __('engines.mineru_download_started') : __('engines.mineru_download_failed'))
+            ->{$result['ok'] ? 'success' : 'danger'}()->send();
     }
 
     public function save(): void

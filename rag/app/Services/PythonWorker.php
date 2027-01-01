@@ -52,6 +52,21 @@ class PythonWorker
         }
     }
 
+    /** Explicit MinerU model download / retry from the panel. The light
+     *  Basic model also downloads automatically on first need; heavier
+     *  tiers download only through this button. */
+    public function mineruDownload(string $tier = 'basic'): array
+    {
+        try {
+            $url = rtrim((string) config('legal.indexing.indexer_url', 'http://indexer:8091'), '/');
+            $r = Http::timeout(10)->connectTimeout(2)->post($url.'/mineru/download', ['tier' => $tier]);
+
+            return ['ok' => $r->successful(), 'mineru' => $r->json('mineru') ?? []];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'mineru' => [], 'error' => $e->getMessage()];
+        }
+    }
+
     /** Connection test from the panel: health + a real tiny embed. */
     public function test(LegalSetting $bot): array
     {

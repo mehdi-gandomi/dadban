@@ -311,20 +311,26 @@ services:
   # Python knowledge worker (contract v4, docs/engine-spec-fa.md):
   # processing/embedding/search engines, MinerU document extraction.
   # Starts with every other service; engine choice lives in the panel
-  # (موتورهای پردازش) and switching needs no restart. MinerU itself is
-  # opt-in at build time because it is large:
-  #   INSTALL_MINERU=1 docker compose up -d --build indexer
+  # (موتورهای پردازش) and switching needs no restart. MinerU light Basic
+  # installs by default (opt out: INSTALL_MINERU=0); package downloads are
+  # BuildKit-cached and the model lives in the dadban-mineru-cache volume,
+  # so rebuilds/restarts never re-download. Heavier tiers download only
+  # from the panel button.
   # If the worker is down, Laravel fallback keeps the product up.
   indexer:
     build:
       context: ./indexer
       args:
         INSTALL_HAZM: ${INSTALL_HAZM:-0}
-        INSTALL_MINERU: ${INSTALL_MINERU:-0}
+        INSTALL_MINERU: ${INSTALL_MINERU:-1}
     image: dadban-indexer:latest
     environment:
       MINERU_ENABLED: ${MINERU_ENABLED:-1}
-      MINERU_TIER: ${MINERU_TIER:-flash}
+      MINERU_TIER: ${MINERU_TIER:-basic}
+      MINERU_HOME: /mineru-cache
+    volumes:
+      # MinerU model cache: downloaded once, survives rebuilds/restarts.
+      - dadban-mineru-cache:/mineru-cache
     ports:
       - "127.0.0.1:${INDEXER_PORT:-8091}:8091"
     restart: unless-stopped
@@ -341,3 +347,4 @@ volumes:
   dadban-redis:
   dadban-storage:
   openwebui-data:
+  dadban-mineru-cache:

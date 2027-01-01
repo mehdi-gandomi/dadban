@@ -1,16 +1,18 @@
 FROM python:3.12-slim
 WORKDIR /indexer
-# Optional engines, chosen at build time; toggling at runtime is in the
-# panel (docs/engine-spec-fa.md). MinerU is large (~700MB) so it is opt-in:
-#   docker compose build --build-arg INSTALL_MINERU=1 indexer
+# MinerU (light Basic tier) installs by default; opt out only with
+# INSTALL_MINERU=0. Pip downloads are BuildKit-cached, so rebuilds do
+# not re-download the package. Heavier tiers download only from panel.
 ARG INSTALL_HAZM=0
-ARG INSTALL_MINERU=0
+ARG INSTALL_MINERU=1
 ARG MINERU_VERSION=>=4.0,<5
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
- && if [ "$INSTALL_HAZM" = "1" ]; then pip install --no-cache-dir hazm; fi \
- && if [ "$INSTALL_MINERU" = "1" ]; then pip install --no-cache-dir "mineru$MINERU_VERSION"; fi
+RUN --mount=type=cache,target=/root/.cache/pip,id=dadban-pip \
+    pip install -r requirements.txt \
+ && if [ "$INSTALL_HAZM" = "1" ]; then pip install hazm; fi \
+ && if [ "$INSTALL_MINERU" = "1" ]; then pip install "mineru$MINERU_VERSION"; fi
 COPY chunker.py worker_core.py engine.py main.py pilot.py ./
-ENV MINERU_ENABLED=1 MINERU_TIER=flash
+ENV MINERU_ENABLED=1 MINERU_TIER=basic MINERU_HOME=/mineru-cache
+RUN mkdir -p /mineru-cache
 EXPOSE 8091
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8091"]

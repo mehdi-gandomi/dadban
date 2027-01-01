@@ -80,9 +80,9 @@ class EngineSettings
     {
         $tier = ($bot && Schema::hasColumn('legal_settings', 'mineru_tier') ? $bot->mineru_tier : null)
             ?: self::orgDefault('mineru_tier')
-            ?: (string) config('legal.indexing.engines.mineru_tier', 'flash');
+            ?: (string) config('legal.indexing.engines.mineru_tier', 'basic');
 
-        return in_array($tier, self::TIERS, true) ? $tier : 'flash';
+        return in_array($tier, self::TIERS, true) ? $tier : 'basic';
     }
 
     public static function fallback(?LegalSetting $bot = null): bool

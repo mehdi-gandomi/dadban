@@ -54,7 +54,7 @@ return [
             'embedding' => env('ENGINE_EMBEDDING', 'python-provider'),
             'search' => env('ENGINE_SEARCH', 'python'),
             'mineru_enabled' => filter_var(env('MINERU_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
-            'mineru_tier' => env('MINERU_TIER', 'flash'),
+            'mineru_tier' => env('MINERU_TIER', 'basic'),
         ],
         // Fair queue: max simultaneous indexing jobs per organization
         // (plan limit index_concurrency overrides). Higher plans use

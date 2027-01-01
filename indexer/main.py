@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from chunker import CONTRACT as CHUNK_CONTRACT, _hazm, chunks
-from engine import extract_document, mineru_status, search
+from engine import download_mineru_model, extract_document, mineru_status, search
 from worker_core import CONTRACT, WorkerError, embed, embed_provider, graph_extract, rerank
 
 app = FastAPI(title="danagoo-indexer")
@@ -28,7 +28,7 @@ class ExtractRequest(Envelope):
     filename: str
     content_b64: str
     engine: str = "auto"
-    mineru_tier: str = "flash"
+    mineru_tier: str = "basic"
     mineru_enabled: bool = True
 class EmbedRequest(Envelope):
     texts: list[str]
@@ -80,6 +80,13 @@ def health():
             "capabilities": ["chunk", "extract", "embed-local", "embed-provider", "rerank-local",
                              "search-hybrid", "graph-extract"]
                             + (["mineru"] if mineru["installed"] else [])}
+
+class MineruDownloadRequest(BaseModel):
+    tier: str = "basic"
+
+@app.post("/mineru/download")
+def mineru_download_ep(req: MineruDownloadRequest):
+    return {"ok": True, "contract": CONTRACT, "mineru": download_mineru_model(req.tier)}
 
 @app.post("/chunk")
 def chunk(req: ChunkRequest):

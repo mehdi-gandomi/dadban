@@ -38,5 +38,17 @@ class EngineTest(unittest.TestCase):
         r = extract_document("a.xlsx", b64(buf.getvalue()), engine="python")
         self.assertIn("تسمه", r["text"])
 
+    def test_mineru_status_and_heavy_guard(self):
+        from engine import _ensure_mineru_model, mineru_status
+        st = mineru_status()
+        self.assertEqual(st["default_tier"], "basic")
+        self.assertIn("cache_bytes", st); self.assertIn("model_ready", st)
+        self.assertIn("download_state", st)
+        # Heavier tiers never auto-download: without the panel download
+        # they raise a precise Persian error (unless already cached).
+        if not st["model_ready"]["standard"]:
+            with self.assertRaises(WorkerError):
+                _ensure_mineru_model("standard")
+
 if __name__ == "__main__":
     unittest.main()

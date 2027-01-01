@@ -16,6 +16,24 @@
                 {{ ($health['mineru']['installed'] ?? false) ? __('engines.installed') : __('engines.not_installed') }}
                 @if ($health['mineru']['version'] ?? null) · <span dir="ltr">{{ $health['mineru']['version'] }}</span> @endif
             </div>
+            <div style="margin-top:6px">
+                {{ __('engines.mineru_model') }}:
+                @foreach (['basic','standard','advanced'] as $tier)
+                    {{ $tier }}={{ ($health['mineru']['model_ready'][$tier] ?? false) ? __('engines.model_ready') : __('engines.model_missing') }}
+                @endforeach
+                · {{ __('engines.mineru_cache') }}: {{ number_format(($health['mineru']['cache_bytes'] ?? 0) / 1048576, 1) }} MB
+                @if (($health['mineru']['download_state'] ?? '') === 'downloading')
+                    · {{ __('engines.mineru_downloading') }} {{ $health['mineru']['download_tier'] ?? '' }}
+                    @isset($health['mineru']['download_progress']) ({{ $health['mineru']['download_progress'] }}٪) @endisset
+                @elseif (($health['mineru']['download_state'] ?? '') === 'error')
+                    · <span style="color:#dc2626">{{ $health['mineru']['download_error'] ?? '' }}</span>
+                @endif
+            </div>
+            <div style="margin-top:8px">
+                <button type="button" wire:click="downloadMineru('basic')" wire:loading.attr="disabled">{{ __('engines.mineru_download_basic') }}</button>
+                <button type="button" wire:click="downloadMineru('standard')" wire:loading.attr="disabled">{{ __('engines.mineru_download_heavy') }}</button>
+            </div>
+            <small>{{ __('engines.mineru_cache_hint') }}</small>
             @if ($health['capabilities'] ?? null)
                 <div dir="ltr" style="margin-top:6px;text-align:left">{{ __('engines.capabilities') }}: {{ implode(', ', $health['capabilities']) }}</div>
             @endif
