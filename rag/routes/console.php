@@ -6,9 +6,11 @@ use App\Models\LegalSource;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\AnalyticsService;
+use App\Services\BackupService;
 use App\Services\Evaluator;
 use App\Services\KnowledgeSync;
 use App\Services\SewingBotTemplate;
+use App\Services\SubscriptionService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -164,3 +166,23 @@ Artisan::command('dadban:sewing-bot {org=1}', function () {
 
     return 0;
 })->purpose('Create the sample sewing-machine guide bot (idempotent)');
+
+Artisan::command('danagoo:subscriptions-sweep', function () {
+    $changed = app(SubscriptionService::class)->sweep();
+    $warnings = 0;
+    foreach (Organization::where('billing_enforced', true)->cursor() as $org) {
+        $warnings += count(app(SubscriptionService::class)->checkWarnings($org));
+    }
+    $this->info("changed={$changed} warnings={$warnings}");
+
+    return 0;
+})->purpose('Expire trials/subscriptions into grace and record usage warnings');
+Schedule::command('danagoo:subscriptions-sweep')->daily()->withoutOverlapping();
+
+Artisan::command('danagoo:backup', function () {
+    $file = app(BackupService::class)->backup();
+    $this->info($file);
+
+    return 0;
+})->purpose('Create a database backup with manifest');
+Schedule::command('danagoo:backup')->dailyAt('03:30')->withoutOverlapping();

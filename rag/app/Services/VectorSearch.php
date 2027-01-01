@@ -70,7 +70,7 @@ class VectorSearch
             $responses = $this->api->embeddingsPool(
                 $bot->embedding_provider,
                 array_map(fn ($texts) => ['model' => $bot->embedding_model, 'input' => $texts, 'encoding_format' => 'float'], $batches),
-                $bot->embeddingService
+                app(ProviderResolver::class)->resolve($bot, 'embedding', $bot->embedding_provider)
             );
             $out = [];
             foreach ($batches as $i => $texts) {
@@ -85,7 +85,7 @@ class VectorSearch
 
     private function embedOnce(LegalSetting $bot, array $texts): array
     {
-        $response = $this->api->request($bot->embedding_provider, '/embeddings', ['model' => $bot->embedding_model, 'input' => $texts, 'encoding_format' => 'float'], false, $bot->embeddingService);
+        $response = $this->api->request($bot->embedding_provider, '/embeddings', ['model' => $bot->embedding_model, 'input' => $texts, 'encoding_format' => 'float'], false, app(ProviderResolver::class)->resolve($bot, 'embedding', $bot->embedding_provider));
 
         return $this->parseEmbeddings($bot, $texts, $response);
     }
@@ -100,7 +100,7 @@ class VectorSearch
             }
             $price = config('legal.prices.'.$bot->embedding_provider, []);
             app(UsageRecorder::class)->record($bot, 'embedding', $bot->embedding_provider, $bot->embedding_model,
-                0, 0, $tokens, $tokens * ($price['embedding'] ?? 0) / 1000, ['texts' => count($texts)]);
+                0, 0, $tokens, $tokens * ($price['embedding'] ?? 0) / 1000, ['texts' => count($texts), 'key_owner' => app(ProviderResolver::class)->keyOwner($bot, 'embedding', $bot->embedding_provider)]);
         } catch (\Throwable) {
         }
         if (! is_array($rows) || count($rows) !== count($texts)) {

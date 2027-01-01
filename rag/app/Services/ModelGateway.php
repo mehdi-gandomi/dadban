@@ -188,7 +188,7 @@ class ModelGateway
                 $payload['params'] = ['function_calling' => 'legacy'];
             }
         }
-        $response = $this->request($bot->provider, $dify ? '/chat-messages' : '/chat/completions', $payload, $stream, $bot->chatService);
+        $response = $this->request($bot->provider, $dify ? '/chat-messages' : '/chat/completions', $payload, $stream, app(ProviderResolver::class)->resolve($bot, 'chat', $bot->provider));
         if (! $stream || str_contains($response->header('Content-Type'), 'application/json')) {
             $this->recordUsage($bot, $response->json('usage') ?? $response->json('metadata.usage') ?? [], $user);
 
@@ -323,7 +323,7 @@ class ModelGateway
         $cost = ($input * ($price['input'] ?? 0) + $output * ($price['output'] ?? 0)) / 1000;
         try {
             app(UsageRecorder::class)->record($bot, 'web', $bot->provider, $bot->model,
-                $input, $output, 0, (float) $cost, ['total_tokens' => (int) ($usage['total_tokens'] ?? $input + $output)],
+                $input, $output, 0, (float) $cost, ['total_tokens' => (int) ($usage['total_tokens'] ?? $input + $output), 'key_owner' => app(ProviderResolver::class)->keyOwner($bot, 'chat', $bot->provider)],
                 preg_match('/^[0-9a-f-]{36}$/i', $user) ? $user : null);
         } catch (\Throwable) {
         }

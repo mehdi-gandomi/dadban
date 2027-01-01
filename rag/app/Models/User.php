@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -24,12 +25,20 @@ class User extends Authenticatable implements FilamentUser
 
     public function operatorPresenceStatus(): string
     {
-        if (in_array($this->operator_status, ['busy', 'offline'], true)) return $this->operator_status;
+        if (in_array($this->operator_status, ['busy', 'offline'], true)) {
+            return $this->operator_status;
+        }
         $presence = DB::table('operator_presence')->where('user_id', $this->id)->first();
-        $seen = $presence?->last_seen_at ? \Illuminate\Support\Carbon::parse($presence->last_seen_at) : null;
+        $seen = $presence?->last_seen_at ? Carbon::parse($presence->last_seen_at) : null;
+
         return ($presence && $presence->available && $seen && $seen->gt(now()->subMinutes(3))) ? 'online' : 'offline';
     }
-    public function avatarUrl(): ?string { return $this->avatar_path ? asset('storage/'.$this->avatar_path) : null; }
+
+    public function avatarUrl(): ?string
+    {
+        return $this->avatar_path ? asset('storage/'.$this->avatar_path) : null;
+    }
+
     public function organizations(): BelongsToMany
     {
         return $this->belongsToMany(Organization::class, 'memberships')
@@ -53,7 +62,7 @@ class User extends Authenticatable implements FilamentUser
 
     public function hasWorkspaceRole(string ...$roles): bool
     {
-        return $this->legal_admin && in_array($this->roleIn($this->ensureOrganization()), $roles, true);
+        return in_array($this->roleIn($this->ensureOrganization()), $roles, true);
     }
 
     /** Resolve the selected workspace only through current memberships. */
@@ -97,12 +106,12 @@ class User extends Authenticatable implements FilamentUser
             return false;
         }
 
-        return $this->ensureOrganization()->slug === 'dadban' && $this->hasWorkspaceRole('owner');
+        return $this->legal_admin && $this->ensureOrganization()->slug === 'dadban' && $this->hasWorkspaceRole('owner');
     }
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->legal_admin && $this->canUseDemoHost();
+        return ($this->legal_admin || $this->organizations()->exists()) && $this->canUseDemoHost();
     }
 
     public function canUseDemoHost(): bool

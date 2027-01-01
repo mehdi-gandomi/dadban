@@ -21,6 +21,14 @@ class OnboardingService
                 'instructions' => __('ui.onboarding_service.s6')],
             'clinic' => ['name' => __('ui.onboarding_service.s7'), 'welcome' => __('ui.onboarding_service.s8'),
                 'instructions' => __('ui.onboarding_service.s9')],
+            'sales' => ['name' => __('saas.templates.sales'), 'welcome' => __('saas.templates.sales_welcome'),
+                'instructions' => __('saas.templates.sales_instructions')],
+            'support' => ['name' => __('saas.templates.support'), 'welcome' => __('saas.templates.support_welcome'),
+                'instructions' => __('saas.templates.support_instructions')],
+            'after_sales' => ['name' => __('saas.templates.after_sales'), 'welcome' => __('saas.templates.after_sales_welcome'),
+                'instructions' => __('saas.templates.after_sales_instructions')],
+            'store' => ['name' => __('ui.onboarding_service.s4'), 'welcome' => __('ui.onboarding_service.s5'),
+                'instructions' => __('ui.onboarding_service.s6')],
         ];
     }
 
@@ -34,6 +42,10 @@ class OnboardingService
     public function createOrganization(User $owner, string $name, string $template = 'shop', string $plan = 'free'): Organization
     {
         return DB::transaction(function () use ($owner, $name, $template, $plan) {
+            $existing = $owner->organizations()->where('organizations.name', $name)->first();
+            if ($existing) {
+                return $existing;
+            } // double submit must not duplicate the workspace
             $limits = self::PLANS[$plan] ?? self::PLANS['free'];
             $org = Organization::create([
                 'name' => $name,

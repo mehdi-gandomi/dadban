@@ -14,6 +14,7 @@ use App\Services\InboxService;
 use App\Services\OnboardingService;
 use App\Services\SpeechToText;
 use App\Services\SpeechToTextException;
+use App\Services\SubscriptionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,7 @@ class WidgetController extends Controller
         abort_unless($bot->enabled, 404);
 
         $operators = User::where('legal_admin', true)->orderBy('name')->limit(5)->get()->map(fn (User $u) => ['name' => $u->display_name ?: $u->name, 'avatar' => $u->avatarUrl(), 'status' => $u->operatorPresenceStatus(), 'hours' => trim(($u->working_days ? $u->working_days.' ' : '').($u->working_hours ?? ''))])->all();
+
         return response()->view('widget', compact('bot', 'operators'))->header('Content-Security-Policy', "frame-ancestors 'self' ".implode(' ', preg_split('/\s+/', trim($bot->origins ?? ''))));
     }
 
@@ -111,7 +113,7 @@ class WidgetController extends Controller
         [$chat,$last] = DB::transaction(function () use ($owner, $bot, $chatId, &$human, $q, $requestKey) {
             if (! $chatId && ! $human && $bot->organization_id) {
                 $org = $bot->organization()->lockForUpdate()->firstOrFail();
-                $human = app(OnboardingService::class)->quotaExceeded($org);
+                $human = app(OnboardingService::class)->quotaExceeded($org) || ! app(SubscriptionService::class)->usable($org);
             }
             $c = empty($chatId) ? Consultation::create(['owner' => $owner, 'bot_id' => $bot->id, 'title' => Str::limit($q, 45), 'state' => 'bot']) : Consultation::where('owner', $owner)->where('bot_id', $bot->id)->lockForUpdate()->findOrFail($chatId);
             if ($c->status === 'resolved' && in_array($c->state, ['human', 'waiting'], true)) {

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AiService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -16,13 +17,14 @@ class LlmAdminService
     public static function providersList(): array
     {
         return [
-        'avalai' => __('ui.llm_admin_service.s1'),
-        'openai' => 'OpenAI',
-        'custom' => __('ui.llm_admin_service.s2'),
-        'openwebui' => 'Open WebUI',
-        'dify' => 'Dify',
-        'ollama' => __('ui.llm_admin_service.s3'),
-    ];
+            'avalai' => __('ui.llm_admin_service.s1'),
+            'openai' => 'OpenAI',
+            'custom' => __('ui.llm_admin_service.s2'),
+            'openwebui' => 'Open WebUI',
+            'dify' => 'Dify',
+            'ollama' => __('ui.llm_admin_service.s3'),
+            'hormouz' => 'Hormouz',
+        ];
     }
 
     /** @return array<int, array{key:string,label:string,url:?string,configured:bool}> */
@@ -47,7 +49,7 @@ class LlmAdminService
     }
 
     /** @return array{ok:bool,message:string,latency_ms:int} */
-    public function testConnection(string $provider, ?\App\Models\AiService $service = null): array
+    public function testConnection(string $provider, ?AiService $service = null): array
     {
         if (! isset(self::providersList()[$provider])) {
             return ['ok' => false, 'message' => __('ui.llm_admin_service.s4'), 'latency_ms' => 0];
@@ -79,7 +81,6 @@ class LlmAdminService
         }
     }
 
-
     /** Model ids from the provider's OpenAI-compatible GET /models, cached briefly. Keys never leave the server. @return array{ok:bool,models:array<int,string>,message:string,detail:?string} */
     public function models(string $provider, bool $refresh = false): array
     {
@@ -90,6 +91,7 @@ class LlmAdminService
         if ($refresh) {
             Cache::forget($cacheKey);
         }
+
         return Cache::remember($cacheKey, now()->addMinutes(5), function () use ($provider) {
             $config = config("legal.providers.$provider", []);
             $url = rtrim((string) HostUrl::resolve($config['url'] ?? ''), '/');
@@ -109,6 +111,7 @@ class LlmAdminService
                     return ['ok' => false, 'models' => [], 'message' => __('ui.llm_admin_service.s15'), 'detail' => $url.__('ui.llm_admin_service.s16').$response->status()];
                 }
                 $models = collect($response->json('data') ?? [])->pluck('id')->filter()->unique()->sort()->values()->all();
+
                 return ['ok' => true, 'models' => $models, 'message' => count($models).__('ui.llm_admin_service.s17'), 'detail' => null];
             } catch (Throwable $e) {
                 return ['ok' => false, 'models' => [], 'message' => __('ui.llm_admin_service.s18'), 'detail' => $url.'/models — '.$e->getMessage()];
@@ -124,7 +127,7 @@ class LlmAdminService
      *
      * @return array<string, string> collection id => name
      */
-    public function knowledgeCollections(\App\Models\AiService $service): array
+    public function knowledgeCollections(AiService $service): array
     {
         if ($service->type !== 'openwebui') {
             return [];
@@ -175,12 +178,15 @@ class LlmAdminService
         return $collections;
     }
 
-    public function modelsForService(\App\Models\AiService $service, bool $refresh = false): array
+    public function modelsForService(AiService $service, bool $refresh = false): array
     {
         $original = config('legal.providers.'.$service->type);
         config(['legal.providers.'.$service->type => $service->config()]);
-        try { return $this->models($service->type, $refresh); }
-        finally { config(['legal.providers.'.$service->type => $original]); }
+        try {
+            return $this->models($service->type, $refresh);
+        } finally {
+            config(['legal.providers.'.$service->type => $original]);
+        }
     }
 
     /** Known AvalAI/OpenAI-compatible embedding model ids (docs.avalai.ir). */
@@ -213,12 +219,12 @@ class LlmAdminService
             return ['ok' => false, 'message' => __('ui.llm_management.avalai_personal_key'), 'credit' => null];
         }
         try {
-            $response = \Illuminate\Support\Facades\Cache::remember('avalai_credit_'.hash('sha256', $key), 300, function () use ($key) {
-                $res = \Illuminate\Support\Facades\Http::withToken($key)->timeout(10)->get('https://api.avalai.ir/user/v1/credit');
+            $response = Cache::remember('avalai_credit_'.hash('sha256', $key), 300, function () use ($key) {
+                $res = Http::withToken($key)->timeout(10)->get('https://api.avalai.ir/user/v1/credit');
 
                 return ['status' => $res->status(), 'json' => $res->json()];
             });
-        } catch (\Throwable) {
+        } catch (Throwable) {
             return ['ok' => false, 'message' => __('ui.llm_management.avalai_unavailable'), 'credit' => null];
         }
         if (($response['status'] ?? 0) !== 200 || ! is_array($response['json'] ?? null)) {
