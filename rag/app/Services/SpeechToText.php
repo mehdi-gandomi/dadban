@@ -23,24 +23,43 @@ class SpeechToText
     /**
      * Transcribe a PCM16 WAV recording.
      *
-     * @return array{text: string, provider: string}
+     * Optimization is conservative and deterministic (see
+     * VoiceTranscriptOptimizer): this bot's glossary and the recent
+     * conversation are handed only to providers with a documented context
+     * parameter (VajLabs async), and every provider's output passes the
+     * same meaning-preserving correction. The raw transcript stays in the
+     * result for before/after comparison.
+     *
+     * @return array{text: string, raw_text: string, provider: string, corrected: bool}
      *
      * @throws SpeechToTextException Persian message + HTTP status on any failure
      */
-    public function transcribe(string $wavBytes, ?LegalSetting $bot = null): array
+    public function transcribe(string $wavBytes, ?LegalSetting $bot = null, ?string $owner = null, ?string $chatId = null): array
     {
         $wav = $this->parseWav($wavBytes);
         // Panel choice (app_settings) wins; STT_PROVIDER in .env is fallback.
         $selected = app(VoiceAdminService::class)->activeProvider();
         $provider = str_starts_with($selected, 'vajlabs') ? 'vajlabs' : 'tinyasr';
 
-        $text = match ($provider) {
+        $optimizer = app(VoiceTranscriptOptimizer::class);
+        $glossaryEntries = $bot !== null ? $optimizer->glossaryEntriesForBot($bot) : [];
+        $glossary = $bot !== null ? $optimizer->glossaryForBot($bot) : [];
+        $context = $bot !== null
+            ? $optimizer->providerContext(
+                $glossary,
+                $optimizer->recentContext($bot, $owner, $chatId),
+                (string) config('legal.stt.vajlabs_context', ''),
+            )
+            : '';
+
+        $rawText = match ($provider) {
             'tinyasr' => $this->transcribeWithTinyAsr($wav),
-            'vajlabs' => $this->transcribeWithVajLabs($wavBytes),
+            'vajlabs' => $this->transcribeWithVajLabs($wavBytes, $context),
             default => throw new SpeechToTextException(__('ui.speech_to_text.s1'), 503),
         };
 
-        $text = trim($text);
+        $rawText = trim($rawText);
+        $text = $optimizer->correct($rawText, $glossaryEntries);
         if ($text !== '' && $bot !== null) {
             $seconds = strlen($wav['pcm']) / 2 / max(1, $wav['rate']);
             $price = VoiceAdminService::providersList()[$selected]['price_per_minute'] ?? 0;
@@ -59,7 +78,12 @@ class SpeechToText
             throw new SpeechToTextException(__('ui.speech_to_text.s2'), 422);
         }
 
-        return ['text' => $text, 'provider' => $provider];
+        return [
+            'text' => $text,
+            'raw_text' => $rawText,
+            'provider' => $provider,
+            'corrected' => $text !== $rawText,
+        ];
     }
 
     /**
@@ -177,7 +201,7 @@ class SpeechToText
         return (string) $response->json('text', '');
     }
 
-    private function transcribeWithVajLabs(string $wavBytes): string
+    private function transcribeWithVajLabs(string $wavBytes, string $context = ''): string
     {
         $key = (string) config('legal.stt.vajlabs_key', '');
         if ($key === '') {
@@ -191,8 +215,10 @@ class SpeechToText
 
         try {
             if ($mode === 'async' || $model === 'mahur-async-stt') {
-                return $this->transcribeWithVajLabsAsync($wavBytes, $baseUrl, $key, $timeout);
+                return $this->transcribeWithVajLabsAsync($wavBytes, $baseUrl, $key, $timeout, $context);
             }
+            // Sync (Shur) has no documented context parameter: send none
+            // rather than guessing an undocumented field.
 
             $response = Http::withToken($key)->timeout($timeout)->connectTimeout(5)->acceptJson()
                 ->attach('file', $wavBytes, 'voice.wav', ['Content-Type' => 'audio/wav'])
@@ -208,7 +234,7 @@ class SpeechToText
         return (string) $response->json('text', '');
     }
 
-    private function transcribeWithVajLabsAsync(string $wavBytes, string $baseUrl, string $key, int $timeout): string
+    private function transcribeWithVajLabsAsync(string $wavBytes, string $baseUrl, string $key, int $timeout, string $context = ''): string
     {
         $upload = Http::withToken($key)->timeout($timeout)->connectTimeout(5)->acceptJson()
             ->attach('file', $wavBytes, 'voice.wav', ['Content-Type' => 'audio/wav'])
@@ -222,9 +248,10 @@ class SpeechToText
             'model' => 'mahur-async-stt',
             'language_hints' => ['fa'],
         ];
-        $context = trim((string) config('legal.stt.vajlabs_context', ''));
-        if ($context !== '') {
-            $payload['context'] = $context;
+        // Documented async `context`: operator context + this bot's
+        // glossary + recent conversation, assembled by the optimizer.
+        if (trim($context) !== '') {
+            $payload['context'] = trim($context);
         }
 
         $created = Http::withToken($key)->timeout($timeout)->connectTimeout(5)->acceptJson()

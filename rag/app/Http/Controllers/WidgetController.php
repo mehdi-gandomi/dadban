@@ -76,11 +76,13 @@ class WidgetController extends Controller
 
     public function voice(Request $request, LegalSetting $bot, SpeechToText $speechToText)
     {
-        $this->owner($request, $bot);
-        $data = $request->validate(['audio' => 'required|file|max:10240']);
+        $owner = $this->owner($request, $bot);
+        $data = $request->validate(['audio' => 'required|file|max:10240', 'chat' => 'nullable|uuid']);
 
         try {
-            $result = $speechToText->transcribe((string) file_get_contents($data['audio']->getRealPath()), $bot);
+            // Owner + chat let transcription use this conversation's recent
+            // messages as context; foreign chats yield no context.
+            $result = $speechToText->transcribe((string) file_get_contents($data['audio']->getRealPath()), $bot, $owner, $data['chat'] ?? null);
         } catch (SpeechToTextException $exception) {
             if ($exception->status === 422) {
                 return response()->json(['message' => $exception->getMessage()], 422);

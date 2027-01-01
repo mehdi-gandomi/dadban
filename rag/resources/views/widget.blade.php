@@ -297,8 +297,12 @@ async function startRecording(){
 if(pending||voiceBusy){state.textContent=@json(__('ui.widget.s16'));return}
 if(!window.isSecureContext){state.textContent=@json(__('ui.widget.s17'));return}
 if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){state.textContent=@json(__('ui.widget.s18'));return}
-try{micStream=await navigator.mediaDevices.getUserMedia({audio:true})}
-catch{state.textContent=@json(__('ui.widget.s19'));return}
+try{micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:{ideal:1}}})}
+catch(e){
+ // Older browsers may reject the constraints; plain audio still records.
+ if(e?.name==='OverconstrainedError'){try{micStream=await navigator.mediaDevices.getUserMedia({audio:true})}catch{state.textContent=@json(__('ui.widget.s19'));return}}
+ else{state.textContent=@json(__('ui.widget.s19'));return}
+}
 voiceChunks=[];voiceBlob=null;voiceWav=null;voiceDiscard=false;sendAfterVoice=false;stopMode='transcribe';state.textContent='';
 recorder=new MediaRecorder(micStream);
 recorder.ondataavailable=e=>{if(e.data.size)voiceChunks.push(e.data)};
@@ -331,7 +335,18 @@ const frames=Math.max(1,Math.ceil(decoded.duration*16000));
 const offline=new OfflineAudioContext(1,frames,16000);
 const source=offline.createBufferSource();source.buffer=decoded;source.connect(offline.destination);source.start();
 const rendered=await offline.startRendering();
-const samples=rendered.getChannelData(0);
+let samples=rendered.getChannelData(0);
+// Gently lift quiet recordings before encoding; loud recordings pass
+// through untouched. Silence trimming was A/B-tested against TinyASR and
+// hurt word onsets, so it is deliberately not done.
+{
+ let peak=0;for(let i=0;i<samples.length;i++)peak=Math.max(peak,Math.abs(samples[i]));
+ if(peak>0.02&&peak<0.5){
+  const gain=Math.min(0.89/peak,4),lifted=new Float32Array(samples.length);
+  for(let i=0;i<samples.length;i++)lifted[i]=samples[i]*gain;
+  samples=lifted;
+ }
+}
 const buffer=new ArrayBuffer(44+samples.length*2),view=new DataView(buffer);
 const writeText=(offset,text)=>{for(let i=0;i<text.length;i++)view.setUint8(offset+i,text.charCodeAt(i))};
 writeText(0,'RIFF');view.setUint32(4,36+samples.length*2,true);writeText(8,'WAVE');writeText(12,'fmt ');
@@ -353,6 +368,7 @@ if(!voiceWav)voiceWav=await encodeWav16k(voiceBlob);
 const wav=voiceWav;
 const form=new FormData();
 form.append('audio',wav,'voice.wav');
+if(chat)form.append('chat',chat);
 const res=await fetch(endpoint+'/voice',{method:'POST',headers:{Authorization:'Bearer '+key,Accept:'application/json'},body:form});
 const data=await res.json().catch(()=>({}));
 if(!res.ok)throw Error(data.message||(res.status===429?@json(__('ui.widget.s8')):@json(__('ui.widget.s24'))));

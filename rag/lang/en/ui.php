@@ -587,6 +587,13 @@ return [
         'model_downloading' => 'Downloading model…',
         'model_download_failed' => 'Downloading model file :file failed (status :status); check the server internet connection and retry.',
         'model_download_error' => 'Model download failed: :error; check the server internet connection and retry.',
+        'glossary_title' => 'Manual voice glossary per bot',
+        'glossary_help' => 'Write specialized words, product names and English terms one per line. Put the preferred spelling before the vertical bar and spoken or phonetic variants after it, separated by commas. These words join the automatic catalog and article glossary to help this bot hear voice messages.',
+        'glossary_bot' => 'Bot',
+        'glossary_terms' => 'Terms',
+        'glossary_placeholder' => 'One term per line',
+        'glossary_save' => 'Save glossary',
+        'glossary_saved' => 'Voice glossary saved',
     ],
     'analytics_service' => [
         's1' => 'سفارش',

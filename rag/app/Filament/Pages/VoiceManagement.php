@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\LegalSetting;
 use App\Services\VoiceAdminService;
 use BackedEnum;
 use Filament\Notifications\Notification;
@@ -33,6 +34,47 @@ class VoiceManagement extends Page
 
     /** @var array<string, array{ok: bool, message: string, latency_ms: int}> */
     public array $testResults = [];
+
+    public ?int $glossaryBotId = null;
+
+    public string $glossaryText = '';
+
+    public function mount(): void
+    {
+        $this->glossaryBotId = LegalSetting::visibleTo(auth()->user())->orderBy('id')->value('id');
+        $this->loadGlossary();
+    }
+
+    public function updatedGlossaryBotId(): void
+    {
+        $this->loadGlossary();
+    }
+
+    private function loadGlossary(): void
+    {
+        $bot = $this->glossaryBotId
+            ? LegalSetting::visibleTo(auth()->user())->find($this->glossaryBotId)
+            : null;
+        $this->glossaryText = (string) ($bot->voice_glossary ?? '');
+    }
+
+    /** @return \Illuminate\Support\Collection<int, LegalSetting> */
+    public function getGlossaryBots()
+    {
+        return LegalSetting::visibleTo(auth()->user())->orderBy('id')->get(['id', 'name']);
+    }
+
+    public function saveGlossary(): void
+    {
+        // Tenant isolation: only bots visible to this user can be edited.
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->glossaryBotId);
+        $this->validate(['glossaryText' => 'nullable|string|max:8000']);
+        $bot->update(['voice_glossary' => trim($this->glossaryText) ?: null]);
+        Notification::make()
+            ->title(__('ui.voice_management.glossary_saved'))
+            ->success()
+            ->send();
+    }
 
     public function getProviders(): array
     {

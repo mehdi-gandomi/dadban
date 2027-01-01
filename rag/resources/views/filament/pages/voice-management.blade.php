@@ -53,6 +53,29 @@
             </tbody>
         </table>
 
+        <div class="dadban-table" style="padding:16px">
+            <strong>{{ __('ui.voice_management.glossary_title') }}</strong>
+            <p style="margin-top:8px">{{ __('ui.voice_management.glossary_help') }}</p>
+            <p dir="ltr" style="text-align:left;margin-top:6px"><code>WooCommerce | ووکامرس، وو کامرس</code><br><code>اس‌ک‌یو | SKU</code></p>
+            <label style="display:block;margin-top:12px">
+                {{ __('ui.voice_management.glossary_bot') }}
+                <select wire:model.live="glossaryBotId" style="display:block;margin-top:6px;min-width:220px">
+                    @foreach ($this->getGlossaryBots() as $glossaryBot)
+                        <option value="{{ $glossaryBot->id }}">{{ $glossaryBot->name }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label style="display:block;margin-top:12px">
+                {{ __('ui.voice_management.glossary_terms') }}
+                <textarea wire:model="glossaryText" rows="8" dir="auto" style="display:block;width:100%;margin-top:6px" placeholder="{{ __('ui.voice_management.glossary_placeholder') }}"></textarea>
+            </label>
+            @error('glossaryText') <div style="color:#dc2626;margin-top:6px">{{ $message }}</div> @enderror
+            <button type="button" wire:click="saveGlossary" wire:loading.attr="disabled" style="margin-top:10px">
+                <x-filament::icon icon="heroicon-o-check-circle" class="h-4 w-4" />
+                {{ __('ui.voice_management.glossary_save') }}
+            </button>
+        </div>
+
         <h2 class="font-bold">{{ __('ui.voice_management.s18') }}</h2>
         <table class="dadban-table">
             <thead><tr><th>{{ __('ui.voice_management.s19') }}</th><th>{{ __('ui.voice_management.s20') }}</th><th>{{ __('ui.voice_management.s21') }}</th><th>{{ __('ui.voice_management.s22') }}</th></tr></thead>
