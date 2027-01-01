@@ -2,14 +2,13 @@
 
 namespace App\Filament\Pages;
 
-use App\Jobs\IndexSource;
 use App\Models\AppSetting;
 use App\Models\CannedReply;
 use App\Models\Consultation;
 use App\Models\LegalMessage;
 use App\Models\LegalSetting;
-use App\Models\LegalSource;
 use App\Services\ChatSocket;
+use App\Services\KnowledgeLoop;
 use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -325,9 +324,10 @@ class InboxManagement extends Page
         abort_unless(auth()->user()->hasWorkspaceRole('owner', 'supervisor'), 403);
         Validator::make(['improveQuestion' => $this->improveQuestion, 'improveAnswer' => $this->improveAnswer], ['improveQuestion' => 'required|string|max:2000', 'improveAnswer' => 'required|string|max:10000'])->validate();
         abort_unless($this->getBot(), 404);
-        $source = LegalSource::create(['bot_id' => $this->botId, 'title' => mb_substr($this->improveQuestion, 0, 180),
-            'body' => $this->improveQuestion."\n".$this->improveAnswer, 'url' => '', 'active' => true, 'source_type' => 'qa']);
-        IndexSource::schedule($source);
+        // Operator corrected answer becomes a real prepared Q&A
+        // (owner recorded, indexed like any qa), not a raw source.
+        app(KnowledgeLoop::class)->saveOperatorAnswer(
+            $this->getBot(), $this->improveQuestion, $this->improveAnswer, auth()->user());
         $this->improveQuestion = $this->improveAnswer = '';
         Notification::make()->title(__('ui.muchat.improve_done'))->success()->send();
     }
@@ -392,7 +392,11 @@ class InboxManagement extends Page
 
     public function useCanned(int $id): void
     {
-        $this->replyText = (string) $this->cannedReplies()->firstWhere('id', $id)?->body;
+        $canned = $this->cannedReplies()->firstWhere('id', $id);
+        $this->replyText = (string) $canned?->body;
+        if ($canned && $this->getBot()) {
+            app(KnowledgeLoop::class)->recordCannedHit($this->getBot(), $canned);
+        }
     }
 
     public static function getNavigationGroup(): ?string

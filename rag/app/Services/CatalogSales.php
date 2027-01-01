@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\CatalogProduct;
 use App\Models\LegalSetting;
-use App\Models\UnansweredQuestion;
 use App\Models\UsageEvent;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -240,15 +239,7 @@ class CatalogSales
 
     public function recordUnanswered(LegalSetting $bot, string $q): void
     {
-        if (! Schema::hasTable('unanswered_questions')) {
-            return;
-        }
-        $normalized = PersianText::normalize($q);
-        $row = UnansweredQuestion::firstOrNew(['bot_id' => $bot->id, 'normalized' => $normalized]);
-        $row->question = $q;
-        $row->hits = ($row->exists ? $row->hits : 0) + 1;
-        $row->last_asked_at = now();
-        $row->save();
+        app(KnowledgeLoop::class)->recordUnanswered($bot, $q);
     }
 
     public function botMonthCost(LegalSetting $bot): float

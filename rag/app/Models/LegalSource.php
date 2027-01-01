@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\KnowledgeCache;
 use App\Services\MediaIndexer;
 use App\Services\PersianChunker;
 use Illuminate\Database\Eloquent\Model;
@@ -14,7 +15,7 @@ class LegalSource extends Model
 
     public const CHUNK_STEP = 700;
 
-    protected $fillable = ['bot_id', 'title', 'url', 'body', 'active', 'source_type', 'content_hash', 'auto_sync', 'synced_at', 'index_state', 'index_error', 'media_path', 'media_mime', 'media_size', 'media_duration', 'media_meta', 'manual_tags', 'manual_description', 'tutorial_id', 'tutorial_step_id', 'step_position', 'article_id', 'qa_id'];
+    protected $fillable = ['bot_id', 'title', 'url', 'body', 'active', 'source_type', 'content_hash', 'auto_sync', 'synced_at', 'index_state', 'index_error', 'media_path', 'media_mime', 'media_size', 'media_duration', 'media_meta', 'manual_tags', 'manual_description', 'tutorial_id', 'tutorial_step_id', 'step_position', 'article_id', 'qa_id', 'archived_at', 'archive_reason', 'archived_by', 'index_estimate'];
 
     public function indexProgress(?int $readyChunks = null): int
     {
@@ -78,8 +79,21 @@ class LegalSource extends Model
         return is_array($data) ? $data : [];
     }
 
+    protected $casts = ['archived_at' => 'datetime', 'active' => 'boolean'];
+
     protected static function booted(): void
     {
+        // Any content/visibility change bumps the bot knowledge
+        // version, invalidating the repeated-question cache so an
+        // edited source never returns a stale answer.
+        static::updated(function (self $source) {
+            if ($source->wasChanged(['body', 'title', 'active', 'archived_at'])) {
+                app(KnowledgeCache::class)->bumpKnowledgeVersion($source->bot_id);
+            }
+        });
+        static::deleted(function (self $source) {
+            app(KnowledgeCache::class)->bumpKnowledgeVersion($source->bot_id);
+        });
         // Deleting a media source deletes its files (original + frames).
         static::deleted(function (self $source) {
             if ($source->isMedia()) {

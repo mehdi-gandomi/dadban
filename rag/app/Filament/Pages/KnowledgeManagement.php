@@ -13,10 +13,15 @@ use App\Services\ContentManager;
 use App\Services\DocumentExtractor;
 use App\Services\ErrorRecorder;
 use App\Services\IndexerEngine;
+use App\Services\IndexEstimator;
+use App\Services\IndexFairQueue;
+use App\Services\KnowledgeCache;
+use App\Services\KnowledgeLoop;
 use App\Services\KnowledgeSync;
 use App\Services\LegalAnswer;
 use App\Services\LlmAdminService;
 use App\Services\MediaIndexer;
+use App\Services\MetadataFilter;
 use App\Services\ModelGateway;
 use App\Services\TutorialManager;
 use App\Services\VectorSearch;
@@ -170,6 +175,46 @@ class KnowledgeManagement extends Page
 
     public bool $ragParentContext = false;
 
+    public bool $ragMetadataFilter = false;
+
+    public bool $ragCache = false;
+
+    public bool $ragAnswerHistory = false;
+
+    public bool $ragApproxIndex = false;
+
+    public string $abstainThreshold = '';
+
+    public string $abstainQuestions = '';
+
+    public ?array $abstainPreview = null;
+
+    public string $metaFieldKey = '';
+
+    public string $metaFieldLabel = '';
+
+    public string $metaFieldType = 'text';
+
+    public ?int $metaSourceId = null;
+
+    public string $metaFieldForValue = '';
+
+    public string $metaValue = '';
+
+    public string $retrievalFilterKey = '';
+
+    public string $retrievalFilterValue = '';
+
+    public ?array $indexEstimate = null;
+
+    public bool $confirmOverCap = false;
+
+    public string $unansweredAnswer = '';
+
+    public ?array $retestResult = null;
+
+    public string $archiveReason = '';
+
     public int $embeddingTimeout = 60;
 
     public string $indexerEngine = 'laravel';
@@ -234,6 +279,12 @@ class KnowledgeManagement extends Page
         $this->ragHybrid = (bool) ($bot?->rag_hybrid ?? false);
         $this->ragRerank = (bool) ($bot?->rag_rerank ?? false);
         $this->ragParentContext = (bool) ($bot?->rag_parent_context ?? false);
+        $this->ragMetadataFilter = (bool) ($bot?->rag_metadata_filter ?? false);
+        $this->ragCache = (bool) ($bot?->rag_cache ?? false);
+        $this->ragAnswerHistory = (bool) ($bot?->rag_answer_history ?? false);
+        $this->ragApproxIndex = (bool) ($bot?->rag_approx_index ?? false);
+        $this->abstainThreshold = $bot?->rag_abstain_threshold !== null && $bot?->rag_abstain_threshold !== null
+            ? (string) $bot->rag_abstain_threshold : '';
         $this->reset(['chunksSourceId', 'testResult', 'retrievalResult', 'embeddingTest', 'files', 'textTitle', 'textBody', 'linkUrl']);
         $this->seenStates = $this->botId
             ? $this->sources()->pluck('index_state', 'id')->map(fn ($state) => (string) $state)->all()
@@ -262,18 +313,25 @@ class KnowledgeManagement extends Page
         if (! $this->chunksSourceId || ! $this->sources()->whereKey($this->chunksSourceId)->exists()) {
             return [];
         }
-        $columns = ['excerpt'];
-        if (Schema::hasColumn('knowledge_chunks', 'parent_text')) {
-            $columns[] = 'parent_text';
-            $columns[] = 'chunk_index';
+        $columns = ['id', 'excerpt'];
+        foreach (['parent_text', 'chunk_index', 'heading_path', 'char_start', 'char_end', 'enabled', 'hit_count'] as $column) {
+            if (Schema::hasColumn('knowledge_chunks', $column)) {
+                $columns[] = $column;
+            }
         }
 
         return DB::table('knowledge_chunks')->where('source_id', $this->chunksSourceId)
             ->orderBy('id')->limit(50)->get($columns)
             ->map(fn ($row) => [
+                'id' => $row->id,
                 'text' => $row->excerpt,
                 'parent' => ($row->parent_text ?? null) ?: $row->excerpt,
                 'index' => $row->chunk_index ?? null,
+                'heading_path' => $row->heading_path ?? null,
+                'char_start' => $row->char_start ?? null,
+                'char_end' => $row->char_end ?? null,
+                'enabled' => (bool) ($row->enabled ?? true),
+                'hit_count' => (int) ($row->hit_count ?? 0),
             ])->all();
     }
 
@@ -284,6 +342,12 @@ class KnowledgeManagement extends Page
             'rag_hybrid' => $this->ragHybrid,
             'rag_rerank' => $this->ragRerank,
             'rag_parent_context' => $this->ragParentContext,
+            'rag_metadata_filter' => $this->ragMetadataFilter,
+            'rag_cache' => $this->ragCache,
+            'rag_answer_history' => $this->ragAnswerHistory,
+            'rag_approx_index' => $this->ragApproxIndex,
+            'rag_abstain_threshold' => $this->abstainThreshold === '' ? null
+                : max(0.0, min(1.0, (float) $this->abstainThreshold)),
         ]);
         Notification::make()->title(__('knowledge.rag_settings_saved'))->success()->send();
     }
@@ -314,7 +378,9 @@ class KnowledgeManagement extends Page
             [], ['botId' => __('ui.knowledge_management.s1'), 'retrievalQuestion' => __('knowledge.retrieval_question')]);
         $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
         try {
-            $this->retrievalResult = app(VectorSearch::class)->findDetailed($bot, $this->retrievalQuestion, 10, preview: true);
+            $filters = $this->retrievalFilterKey !== '' && $this->retrievalFilterValue !== ''
+                ? [$this->retrievalFilterKey => $this->retrievalFilterValue] : [];
+            $this->retrievalResult = app(VectorSearch::class)->findDetailed($bot, $this->retrievalQuestion, 10, preview: true, filters: $filters);
         } catch (\Throwable $e) {
             app(ErrorRecorder::class)->record('embedding', $e, $bot->id);
             $this->retrievalResult = ['refs' => [], 'timings' => [], 'error' => __('knowledge.retrieval_failed')];
@@ -742,12 +808,21 @@ class KnowledgeManagement extends Page
             'textTitle' => 'required|string|max:200',
             'textBody' => 'required|string|min:10|max:500000',
         ], [], ['botId' => __('ui.knowledge_management.s1'), 'textTitle' => __('ui.knowledge_management.s5'), 'textBody' => __('ui.knowledge_management.s6')]);
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        $this->indexEstimate = app(IndexEstimator::class)->estimate($bot, $this->textTitle, $this->textBody);
+        if ($this->indexEstimate['over_cap'] && ! $this->confirmOverCap) {
+            Notification::make()->title(__('knowledge.estimate_over_cap'))->warning()->send();
+
+            return;
+        }
         $source = LegalSource::create([
             'bot_id' => $this->botId, 'title' => $this->textTitle, 'url' => '',
             'body' => $this->textBody, 'active' => $this->active, 'source_type' => 'text',
             'content_hash' => hash('sha256', $this->textBody),
+            'index_estimate' => json_encode($this->indexEstimate),
         ]);
         IndexSource::schedule($source);
+        $this->confirmOverCap = false;
         $this->reset(['textTitle', 'textBody']);
         Notification::make()->title(__('ui.knowledge_management.s7'))->success()->send();
     }
@@ -806,6 +881,15 @@ class KnowledgeManagement extends Page
     public function reindex(int $id): void
     {
         $source = $this->sources()->findOrFail($id);
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        $this->indexEstimate = app(IndexEstimator::class)->estimate($bot, $source->title, (string) $source->body);
+        $source->forceFill(['index_estimate' => json_encode($this->indexEstimate)])->save();
+        if ($this->indexEstimate['over_cap'] && ! $this->confirmOverCap) {
+            Notification::make()->title(__('knowledge.estimate_over_cap'))->warning()->send();
+
+            return;
+        }
+        $this->confirmOverCap = false;
         // A failed source resumes from its saved chunks; an explicit
         // re-index of a healthy source starts fresh.
         IndexSource::schedule($source, resume: $source->index_state === 'failed');
@@ -874,6 +958,136 @@ class KnowledgeManagement extends Page
     public function showChunks(int $id): void
     {
         $this->chunksSourceId = $this->chunksSourceId === $id ? null : $id;
+    }
+
+    // ---- Phase 3 panel ----
+
+    public function estimateText(): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        $this->indexEstimate = app(IndexEstimator::class)->estimate($bot, $this->textTitle, $this->textBody);
+    }
+
+    public function getMetadataFields(): array
+    {
+        $bot = $this->botId ? LegalSetting::visibleTo(auth()->user())->find($this->botId) : null;
+
+        return $bot ? app(MetadataFilter::class)->fields($bot) : [];
+    }
+
+    public function defineMetadataField(): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        $this->validate(['metaFieldKey' => 'required|string|max:60', 'metaFieldLabel' => 'required|string|max:120',
+            'metaFieldType' => 'required|in:text,date']);
+        app(MetadataFilter::class)->defineField($bot, $this->metaFieldKey, $this->metaFieldLabel, $this->metaFieldType);
+        $this->reset(['metaFieldKey', 'metaFieldLabel']);
+        Notification::make()->title(__('knowledge.meta_field_saved'))->success()->send();
+    }
+
+    public function setMetadataValue(): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        $this->validate(['metaSourceId' => 'required|integer', 'metaFieldForValue' => 'required|string|max:60',
+            'metaValue' => 'nullable|string|max:200']);
+        $ok = app(MetadataFilter::class)->setSourceValue($bot, (int) $this->metaSourceId, $this->metaFieldForValue, $this->metaValue);
+        Notification::make()->title(__($ok ? 'knowledge.meta_value_saved' : 'knowledge.meta_value_failed'))
+            ->{$ok ? 'success' : 'danger'}()->send();
+    }
+
+    public function getUnanswered()
+    {
+        $bot = $this->botId ? LegalSetting::visibleTo(auth()->user())->find($this->botId) : null;
+
+        return $bot ? app(KnowledgeLoop::class)->unanswered($bot) : collect();
+    }
+
+    public function getMostUsedQa()
+    {
+        $bot = $this->botId ? LegalSetting::visibleTo(auth()->user())->find($this->botId) : null;
+
+        return $bot ? app(KnowledgeLoop::class)->mostUsedQa($bot) : collect();
+    }
+
+    public function getUnansweredWithoutQa()
+    {
+        $bot = $this->botId ? LegalSetting::visibleTo(auth()->user())->find($this->botId) : null;
+
+        return $bot ? app(KnowledgeLoop::class)->unansweredWithoutQa($bot) : collect();
+    }
+
+    public function createQaFromUnanswered(int $id): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        $this->validate(['unansweredAnswer' => 'required|string|max:10000']);
+        $qa = app(KnowledgeLoop::class)->createQaFromUnanswered($bot, $id, $this->unansweredAnswer, auth()->user());
+        $this->unansweredAnswer = '';
+        Notification::make()->title(__($qa ? 'knowledge.unanswered_qa_saved' : 'knowledge.meta_value_failed'))
+            ->{$qa ? 'success' : 'danger'}()->send();
+    }
+
+    public function retestUnanswered(int $id): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        $this->retestResult = app(KnowledgeLoop::class)->retest($bot, $id, auth()->user());
+        Notification::make()->title(__($this->retestResult['resolved']
+            ? 'knowledge.unanswered_retest_ok' : 'knowledge.unanswered_retest_empty'))
+            ->{$this->retestResult['resolved'] ? 'success' : 'warning'}()->send();
+    }
+
+    public function archiveSource(int $id): void
+    {
+        $source = $this->sources()->findOrFail($id);
+        app(KnowledgeLoop::class)->archive($source, $this->archiveReason, auth()->user());
+        $this->archiveReason = '';
+        Notification::make()->title(__('knowledge.source_archived'))->success()->send();
+    }
+
+    public function unarchiveSource(int $id): void
+    {
+        $source = $this->sources()->findOrFail($id);
+        app(KnowledgeLoop::class)->unarchive($source);
+        Notification::make()->title(__('knowledge.source_unarchived'))->success()->send();
+    }
+
+    public function cancelIndex(int $id): void
+    {
+        $source = $this->sources()->findOrFail($id);
+        app(IndexFairQueue::class)->cancel($source);
+        Notification::make()->title(__('knowledge.index_cancelled'))->success()->send();
+    }
+
+    public function toggleChunk(int $chunkId, bool $enabled): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        app(KnowledgeLoop::class)->setChunkEnabled($bot, $chunkId, $enabled);
+    }
+
+    /** Preview abstention threshold on the bot's own questions. */
+    public function previewAbstention(): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        $threshold = $this->abstainThreshold === '' ? 0.45 : max(0.0, min(1.0, (float) $this->abstainThreshold));
+        $questions = array_values(array_filter(array_map('trim', preg_split('/\R/u', $this->abstainQuestions) ?: [])));
+        if (! $questions) {
+            $questions = $this->getUnanswered()->pluck('question')->take(10)->all();
+        }
+        $rows = [];
+        foreach (array_slice($questions, 0, 20) as $question) {
+            $result = app(VectorSearch::class)->findDetailed($bot, $question, 4, preview: true, thresholdOverride: $threshold);
+            $rows[] = ['question' => $question, 'answered' => $result['refs'] !== [],
+                'top' => $result['refs'][0]['title'] ?? null,
+                'score' => $result['refs'][0]['score'] ?? null];
+        }
+        $this->abstainPreview = ['threshold' => $threshold, 'rows' => $rows,
+            'answered' => count(array_filter($rows, fn ($row) => $row['answered'])), 'total' => count($rows)];
+    }
+
+    public function cacheStats(): array
+    {
+        $bot = $this->botId ? LegalSetting::visibleTo(auth()->user())->find($this->botId) : null;
+
+        return $bot ? app(KnowledgeCache::class)->stats($bot) : ['embedding_hits' => 0, 'answer_hits' => 0];
     }
 
     public static function getNavigationGroup(): ?string

@@ -162,7 +162,8 @@ case "$1" in
   queue)
     # Worker timeout must exceed the IndexSource job timeout (3600s default,
     # config/legal.php indexing.timeout) or large PDFs are killed mid-embed.
-    exec php artisan queue:work --sleep=1 --tries=3 --timeout=3660
+    # index-high (higher plans) before index (fair queue) before default.
+    exec php artisan queue:work --queue=index-high,index,default --sleep=1 --tries=3 --timeout=3660
     ;;
   reverb)
     exec php artisan reverb:start --host=0.0.0.0 --port=8087

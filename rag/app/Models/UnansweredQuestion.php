@@ -9,7 +9,7 @@ class UnansweredQuestion extends Model
 {
     protected $guarded = ['id'];
 
-    protected $casts = ['last_asked_at' => 'datetime'];
+    protected $casts = ['last_asked_at' => 'datetime', 'resolved_at' => 'datetime'];
 
     public function bot(): BelongsTo
     {

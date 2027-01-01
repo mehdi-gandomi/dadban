@@ -108,6 +108,8 @@ class ContentManager
                 'related_article_id' => $data['related_article_id'] ?? null,
                 'related_tutorial_id' => $data['related_tutorial_id'] ?? null,
                 'related_url' => $data['related_url'] ?? null,
+                'owner_id' => $data['owner_id'] ?? $qa->owner_id,
+                'valid_until' => $data['valid_until'] ?? $qa->valid_until,
             ])->save();
             $body = implode("\n", array_filter([
                 __('media.qa_question').': '.$qa->question,

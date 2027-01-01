@@ -4,6 +4,9 @@ namespace App\Services;
 
 class PersianText
 {
+    /** Bump when normalize() changes; part of every cache key. */
+    public const VERSION = 'fa-norm-v1';
+
     public static function normalize(string $text): string
     {
         $map = ['ي' => 'ی', 'ك' => 'ک', 'ة' => 'ه', 'ؤ' => 'و', 'إ' => 'ا', 'أ' => 'ا', 'ٱ' => 'ا', "\u{0640}" => '', "\u{200c}" => ' '];

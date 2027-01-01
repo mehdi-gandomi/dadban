@@ -10,11 +10,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class LegalSetting extends Model
 {
-    protected $fillable = ['temperature', 'stream', 'embedding_provider', 'embedding_model', 'provider', 'model', 'dadras', 'name', 'color', 'welcome', 'origins', 'instructions', 'enabled', 'organization_id', 'chat_service_id', 'embedding_service_id', 'show_sources', 'external_search', 'vision_provider', 'vision_model', 'vision_service_id', 'business_name', 'support_phone', 'access_qa', 'access_articles', 'access_tutorials', 'access_knowledge', 'access_categories', 'access_catalog', 'catalog_woo_url', 'catalog_woo_key', 'catalog_woo_secret', 'llm_monthly_cap', 'voice_glossary', 'rag_hybrid', 'rag_rerank', 'rag_parent_context'];
+    protected $fillable = ['temperature', 'stream', 'embedding_provider', 'embedding_model', 'provider', 'model', 'dadras', 'name', 'color', 'welcome', 'origins', 'instructions', 'enabled', 'organization_id', 'chat_service_id', 'embedding_service_id', 'show_sources', 'external_search', 'vision_provider', 'vision_model', 'vision_service_id', 'business_name', 'support_phone', 'access_qa', 'access_articles', 'access_tutorials', 'access_knowledge', 'access_categories', 'access_catalog', 'catalog_woo_url', 'catalog_woo_key', 'catalog_woo_secret', 'llm_monthly_cap', 'voice_glossary', 'rag_hybrid', 'rag_rerank', 'rag_parent_context', 'rag_metadata_filter', 'rag_cache', 'rag_answer_history', 'rag_approx_index', 'rag_abstain_threshold'];
 
-    protected $casts = ['access_catalog' => 'boolean', 'llm_monthly_cap' => 'decimal:2', 'rag_hybrid' => 'boolean', 'rag_rerank' => 'boolean', 'rag_parent_context' => 'boolean'];
+    protected $casts = ['access_catalog' => 'boolean', 'llm_monthly_cap' => 'decimal:2', 'rag_hybrid' => 'boolean', 'rag_rerank' => 'boolean', 'rag_parent_context' => 'boolean', 'rag_metadata_filter' => 'boolean', 'rag_cache' => 'boolean', 'rag_answer_history' => 'boolean', 'rag_approx_index' => 'boolean', 'rag_abstain_threshold' => 'decimal:3', 'knowledge_version' => 'integer'];
 
-    protected $attributes = ['show_sources' => true, 'external_search' => true, 'dadras' => false, 'welcome' => '', 'rag_hybrid' => false, 'rag_rerank' => false, 'rag_parent_context' => false, 'provider' => 'avalai', 'name' => 'دادبان', 'color' => '#18564c'];
+    protected $attributes = ['show_sources' => true, 'external_search' => true, 'dadras' => false, 'welcome' => '', 'rag_hybrid' => false, 'rag_rerank' => false, 'rag_parent_context' => false, 'rag_metadata_filter' => false, 'rag_cache' => false, 'rag_answer_history' => false, 'rag_approx_index' => false, 'provider' => 'avalai', 'name' => 'دادبان', 'color' => '#18564c'];
 
     public function getWelcomeAttribute(?string $value): string
     {

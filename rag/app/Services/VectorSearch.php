@@ -19,6 +19,38 @@ class VectorSearch
     public function embed(LegalSetting $bot, array $texts): array
     {
         $texts = array_values(array_map(fn ($t) => trim((string) $t) !== '' ? (string) $t : ' ', $texts));
+        $cache = app(KnowledgeCache::class);
+        if ($cache->enabled($bot)) {
+            // Duplicate text (in this batch or from earlier indexing)
+            // is never re-sent to the provider.
+            $out = [];
+            $misses = [];
+            foreach ($texts as $i => $text) {
+                $hit = $cache->embedding($bot, $text);
+                if ($hit !== null) {
+                    $out[$i] = $hit;
+                } else {
+                    $misses[$text][] = $i;
+                }
+            }
+            if ($misses) {
+                $bot->rag_cache = false;
+                try {
+                    $fresh = $this->embed($bot, array_keys($misses));
+                } finally {
+                    $bot->rag_cache = true;
+                }
+                foreach (array_keys($misses) as $n => $text) {
+                    $cache->storeEmbedding($bot, $text, $fresh[$n]);
+                    foreach ($misses[$text] as $i) {
+                        $out[$i] = $fresh[$n];
+                    }
+                }
+            }
+            ksort($out);
+
+            return array_values($out);
+        }
         try {
             return $this->embedOnce($bot, $texts);
         } catch (RuntimeException $e) {
@@ -63,7 +95,7 @@ class VectorSearch
             fn ($texts) => array_values(array_map(fn ($t) => trim((string) $t) !== '' ? (string) $t : ' ', $texts)),
             $batches
         ));
-        if (count($batches) <= 1) {
+        if (count($batches) <= 1 || app(KnowledgeCache::class)->enabled($bot)) {
             return array_map(fn ($texts) => $this->embed($bot, $texts), $batches);
         }
         try {
@@ -153,17 +185,46 @@ class VectorSearch
      *
      * @return array{refs: array<int, array>, timings: array<string, int>}
      */
-    public function findDetailed(LegalSetting $bot, string $query, int $limit = 20, bool $preview = false): array
+    public function findDetailed(LegalSetting $bot, string $query, int $limit = 20, bool $preview = false, array $filters = [], ?float $thresholdOverride = null): array
     {
         $started = hrtime(true);
         $timings = ['embedding_ms' => 0, 'retrieval_ms' => 0, 'rerank_ms' => 0, 'total_ms' => 0];
-        $base = fn () => DB::table('knowledge_chunks as k')->join('legal_sources as s', 's.id', '=', 'k.source_id')
-            ->where('s.bot_id', $bot->id)->where('s.active', true)->where('s.index_state', 'ready')
-            ->where('k.profile', $this->profile($bot));
-        if (! $base()->exists()) {
+        $metadata = app(MetadataFilter::class);
+        // Explicit panel filters win; otherwise deterministic
+        // detection from known field values in the question.
+        $appliedFilters = $filters ?: $metadata->detect($bot, $query);
+        $threshold = $thresholdOverride ?? $this->abstainThreshold($bot);
+        $makeBase = function (array $withFilters) use ($bot, $metadata) {
+            $query = DB::table('knowledge_chunks as k')->join('legal_sources as s', 's.id', '=', 'k.source_id')
+                ->where('s.bot_id', $bot->id)->where('s.active', true)->where('s.index_state', 'ready')
+                ->where('k.profile', $this->profile($bot));
+            if (Schema::hasColumn('knowledge_chunks', 'enabled')) {
+                $query->where('k.enabled', true);
+            }
+            if (Schema::hasColumn('legal_sources', 'archived_at')) {
+                $query->whereNull('s.archived_at');
+            }
+            if (Schema::hasColumn('knowledge_qas', 'valid_until')) {
+                // Expired prepared answers never reach the visitor.
+                $query->whereNotExists(function ($exists) {
+                    $exists->select(DB::raw(1))->from('knowledge_qas as qa')
+                        ->whereColumn('qa.id', 'k.qa_id')
+                        ->whereNotNull('qa.valid_until')->where('qa.valid_until', '<', now()->toDateString());
+                });
+            }
+            if ($withFilters || $metadata->enabled($bot)) {
+                $metadata->apply($query, $bot, $withFilters);
+            }
+
+            return $query;
+        };
+        $base = fn () => $makeBase($appliedFilters);
+        if (! $base()->exists() && ! $makeBase([])->exists()) {
             $timings['total_ms'] = $this->elapsedMs($started);
 
-            return ['refs' => [], 'timings' => $timings];
+            return ['refs' => [], 'timings' => $timings,
+                'metadata_filter' => ['applied' => $appliedFilters, 'fallback' => false],
+                'threshold' => $threshold];
         }
         $embedStarted = hrtime(true);
         $vector = $this->embed($bot, [$query])[0];
@@ -174,19 +235,53 @@ class VectorSearch
         // semantic-only path. The panel retrieval test previews the
         // hybrid path without enabling it for visitors.
         $hybrid = $preview || (bool) ($bot->rag_hybrid ?? false);
-        $semantic = $this->semanticCandidates($base, $vector, $hybrid ? max($limit, 20) : $limit, $preview || (bool) ($bot->rag_parent_context ?? false));
-        $text = $hybrid ? $this->textCandidates($base, $query, max($limit, 20), $preview || (bool) ($bot->rag_parent_context ?? false)) : [];
-        $timings['retrieval_ms'] = $this->elapsedMs($retrievalStarted);
+        $run = function (callable $scope) use ($hybrid, $limit, $preview, $bot, $vector, $query, $threshold) {
+            $semantic = $this->semanticCandidates($scope, $vector, $hybrid ? max($limit, 20) : $limit, $preview || (bool) ($bot->rag_parent_context ?? false), $threshold);
+            $text = $hybrid ? $this->textCandidates($scope, $query, max($limit, 20), $preview || (bool) ($bot->rag_parent_context ?? false)) : [];
+            $refs = $this->fuse($semantic, $text, $query);
+            if ($preview || (bool) ($bot->rag_rerank ?? false)) {
+                $refs = app(LawSearch::class)->rerank($refs, $query);
+            }
+            if ($threshold > 0.45) {
+                // A raised per-bot threshold also gates weak text-only
+                // refs; exact identifiers (codes/article numbers) stay.
+                $refs = array_values(array_filter($refs,
+                    fn ($ref) => ! empty($ref['exact_identifier']) || max((float) ($ref['semantic_score'] ?? 0), (float) ($ref['text_score'] ?? 0)) >= $threshold));
+            }
 
-        $rerankStarted = hrtime(true);
-        $refs = $this->fuse($semantic, $text, $query);
-        if ($preview || (bool) ($bot->rag_rerank ?? false)) {
-            $refs = app(LawSearch::class)->rerank($refs, $query);
+            return $refs;
+        };
+        $refs = $run($base);
+        // Empty under a metadata filter: retry unfiltered, but the
+        // fallback is explicit in the result and the panel report —
+        // never a silent unfiltered answer.
+        $fallback = false;
+        if (! $refs && $appliedFilters) {
+            $refs = $run(fn () => $makeBase([]));
+            $fallback = true;
         }
-        $timings['rerank_ms'] = $this->elapsedMs($rerankStarted);
+        $timings['retrieval_ms'] = $this->elapsedMs($retrievalStarted);
+        $timings['rerank_ms'] = 0;
         $timings['total_ms'] = $this->elapsedMs($started);
+        $refs = array_slice($refs, 0, $limit);
+        if (! $preview && $refs) {
+            try {
+                app(KnowledgeLoop::class)->recordHits($refs);
+            } catch (\Throwable) {
+            }
+        }
 
-        return ['refs' => array_slice($refs, 0, $limit), 'timings' => $timings];
+        return ['refs' => $refs, 'timings' => $timings,
+            'metadata_filter' => ['applied' => $appliedFilters, 'fallback' => $fallback],
+            'threshold' => $threshold];
+    }
+
+    /** Per-bot abstention threshold; null keeps the fixed 0.45. */
+    public function abstainThreshold(LegalSetting $bot): float
+    {
+        $value = $bot->rag_abstain_threshold ?? null;
+
+        return $value === null ? 0.45 : max(0.0, min(1.0, (float) $value));
     }
 
     private function elapsedMs(int $started): int
@@ -209,6 +304,11 @@ class VectorSearch
         if (Schema::hasColumn('knowledge_chunks', 'catalog_item_id')) {
             $columns[] = 'k.catalog_item_id';
         }
+        foreach (['heading_path', 'char_start', 'char_end'] as $column) {
+            if (Schema::hasColumn('knowledge_chunks', $column)) {
+                $columns[] = 'k.'.$column;
+            }
+        }
 
         return $columns;
     }
@@ -225,7 +325,7 @@ class VectorSearch
         return $data;
     }
 
-    private function semanticCandidates(callable $base, array $vector, int $limit, bool $parentContext = false): array
+    private function semanticCandidates(callable $base, array $vector, int $limit, bool $parentContext = false, float $threshold = 0.45): array
     {
         $rows = $base();
         if (DB::getDriverName() === 'pgsql') {
@@ -240,7 +340,7 @@ class VectorSearch
 
                     return $row;
                 })
-                ->filter(fn ($row) => $row->semantic_score >= 0.45)
+                ->filter(fn ($row) => $row->semantic_score >= $threshold)
                 ->sortByDesc('semantic_score')->take($limit)
                 ->map(fn ($row) => $this->shape($row, $parentContext))->values()->all();
         } else {
@@ -260,7 +360,7 @@ class VectorSearch
         }
 
         return $rows->addSelect($this->columns())->orderByDesc('semantic_score')->limit($limit)->get()
-            ->filter(fn ($row) => $row->semantic_score >= 0.45)
+            ->filter(fn ($row) => $row->semantic_score >= $threshold)
             ->map(fn ($row) => $this->shape($row, $parentContext))->values()->all();
     }
 

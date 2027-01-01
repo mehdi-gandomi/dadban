@@ -4,8 +4,10 @@ namespace App\Jobs;
 
 use App\Models\LegalSetting;
 use App\Models\LegalSource;
+use App\Services\ApproxVectorIndex;
 use App\Services\ErrorRecorder;
 use App\Services\IndexerEngine;
+use App\Services\IndexFairQueue;
 use App\Services\MediaIndexer;
 use App\Services\ModelGateway;
 use App\Services\PersianText;
@@ -61,7 +63,12 @@ class IndexSource implements ShouldQueue
         $source->index_error = null;
         $source->save();
         if ($ready) {
-            self::dispatch($source->id, $source->revision)->afterCommit();
+            // Fair queue: per-org concurrency cap + higher-plan
+            // priority queue (index-high before index).
+            $fair = app(IndexFairQueue::class);
+            $fair->register($source, $bot);
+            self::dispatch($source->id, $source->revision)
+                ->onQueue($fair->queueName($bot))->afterCommit();
         }
     }
 
@@ -72,6 +79,16 @@ class IndexSource implements ShouldQueue
             return;
         }
         $bot = LegalSetting::findOrFail($source->bot_id);
+        // Per-org concurrency cap: release back to the queue instead
+        // of starving other organizations. Sync/local runs never wait.
+        $fair = app(IndexFairQueue::class);
+        if (! $fair->tryAcquire($source, $bot)) {
+            if (config('queue.default') !== 'sync' && $this->job) {
+                $this->release(20);
+            }
+
+            return;
+        }
         LegalSource::where('revision', $this->revision)->whereKey($this->id)->update(['index_state' => 'chunking']);
         $started = hrtime(true);
         $timings = ['chunking_ms' => 0, 'embedding_ms' => 0, 'storage_ms' => 0, 'total_ms' => 0, 'chunks' => 0];
@@ -114,6 +131,11 @@ class IndexSource implements ShouldQueue
             $batchSize = max(1, (int) config('legal.indexing.batch', 32));
             $concurrency = max(1, min(8, (int) config('legal.indexing.concurrency', 4)));
             foreach (array_chunk(array_chunk($pending, $batchSize), $concurrency) as $group) {
+                if (! LegalSource::where('revision', $this->revision)->whereKey($this->id)->exists()) {
+                    $fair->finish($source, 'cancelled');
+
+                    return; // cancelled or superseded mid-index
+                }
                 $groupTexts = array_map(fn ($batch) => array_map(fn ($index) => $chunks[$index], $batch), $group);
                 $embedStarted = hrtime(true);
                 $embedded = $vectors->embedBatches($bot, array_map(
@@ -137,6 +159,11 @@ class IndexSource implements ShouldQueue
                             $record['search_text'] = PersianText::normalize($source->title.' '.$chunks[$index]);
                             $record['chunk_index'] = $index;
                         }
+                        if (Schema::hasColumn('knowledge_chunks', 'heading_path')) {
+                            $record['heading_path'] = $pairs[$index]['heading_path'] ?? null;
+                            $record['char_start'] = $pairs[$index]['char_start'] ?? null;
+                            $record['char_end'] = $pairs[$index]['char_end'] ?? null;
+                        }
                         $records[] = $record;
                     }
                     $storageStarted = hrtime(true);
@@ -150,6 +177,13 @@ class IndexSource implements ShouldQueue
                 $ready['index_timings'] = json_encode($timings);
             }
             LegalSource::where('revision', $this->revision)->whereKey($this->id)->update($ready);
+            $fair->finish($source);
+            // Large-bot approximate index: guarded no-op unless the
+            // bot enabled it, is above threshold, and runs on pgsql.
+            try {
+                app(ApproxVectorIndex::class)->ensure($bot);
+            } catch (\Throwable) {
+            }
         } catch (\Throwable $e) {
             // Let the queue retry (chunks saved so far stay saved); only the
             // final attempt marks the source failed.
@@ -161,6 +195,7 @@ class IndexSource implements ShouldQueue
             if ($attempts < $this->tries) {
                 throw $e;
             }
+            app(IndexFairQueue::class)->finish($source, 'cancelled');
             $this->failed($e);
         }
     }

@@ -118,6 +118,21 @@ class LegalAnswer
 
             return ['body' => __('ui.legal_answer.s19'), 'refs' => []];
         }
+        // Repeated-question cache (opt-in): keyed by org+bot+
+        // provider+model+question hash+normalization+knowledge
+        // version, so an edited source never returns a stale answer.
+        $cache = app(KnowledgeCache::class);
+        if ($external && $cache->enabled($settings)) {
+            $cached = $cache->answer($settings, $q);
+            if ($cached) {
+                foreach (preg_split('/(?<=\s)/u', $cached['body']) as $word) {
+                    $emit($word);
+                }
+                $timings['cache_hit'] = 1;
+
+                return ['body' => $cached['body'], 'refs' => $cached['refs'], 'cache_hit' => true];
+            }
+        }
         $localStarted = hrtime(true);
         $refs = $this->search->local($q, $settings->id);
         $timings['local_search_ms'] = (int) round((hrtime(true) - $localStarted) / 1_000_000);
@@ -127,6 +142,11 @@ class LegalAnswer
                 $detailed = $this->vectors->findDetailed($settings, $q, 20);
                 $semantic = $detailed['refs'];
                 $timings += $detailed['timings'];
+                if (! empty($detailed['metadata_filter']['fallback'])) {
+                    // Explicit, never silent: recorded in timings/meta
+                    // and returned for the panel report.
+                    $timings['metadata_filter_fallback'] = 1;
+                }
                 $refs = collect([$refs[0] ?? null, ...$semantic, ...array_slice($refs, 1)])->filter()
                     ->unique(fn ($ref) => ($ref['source_id'] ?? '').'|'.($ref['child_text'] ?? $ref['text'] ?? ''))
                     ->values()->all();
@@ -163,9 +183,7 @@ class LegalAnswer
             $refs[3] = $mediaRef;
         }
         if (! $refs) {
-            if ($catalog->enabled($settings)) {
-                $catalog->recordUnanswered($settings, $q);
-            }
+            app(KnowledgeLoop::class)->recordUnanswered($settings, $q);
 
             return ['body' => $warning.__('ui.legal_answer.s23'), 'refs' => []];
         }
@@ -202,7 +220,12 @@ class LegalAnswer
                     $refs = $this->enrichContentRefs($refs);
                     $body = $this->withInlineImage($this->cleanHumanAnswer($answer), $refs);
 
-                    return ['body' => $this->appendCatalog($warning.$body, $q, $settings), 'refs' => $refs];
+                    $final = ['body' => $this->appendCatalog($warning.$body, $q, $settings), 'refs' => $refs];
+                    if ($cache->enabled($settings)) {
+                        $cache->storeAnswer($settings, $q, $final['body'], $refs);
+                    }
+
+                    return $final;
                 }
             } catch (Throwable $e) {
                 app(ErrorRecorder::class)->record('llm', $e, $settings->id);
@@ -216,7 +239,12 @@ class LegalAnswer
             $emit($word);
         }
 
-        return ['body' => $this->appendCatalog($body, $q, $settings), 'refs' => $refs];
+        $final = ['body' => $this->appendCatalog($body, $q, $settings), 'refs' => $refs];
+        if ($external && $cache->enabled($settings)) {
+            $cache->storeAnswer($settings, $q, $final['body'], $refs);
+        }
+
+        return $final;
     }
 
     private function filterContentAccess(array $refs, LegalSetting $settings): array
@@ -250,7 +278,7 @@ class LegalAnswer
     private function qaAnswer(string $q, LegalSetting $settings, array $ref, callable $emit): ?array
     {
         $qa = KnowledgeQa::where('bot_id', $settings->id)->where('active', true)->find($ref['qa_id']);
-        if (! $qa || ! $settings->canAccessContent('qa', $qa->category)) {
+        if (! $qa || $qa->isExpired() || ! $settings->canAccessContent('qa', $qa->category)) {
             return null;
         }
         $normalize = fn ($text) => trim(preg_replace('/\s+/u', ' ', preg_replace('/[^\p{L}\p{N} ]+/u', ' ', PersianText::normalize($text))));
@@ -277,6 +305,7 @@ class LegalAnswer
             return null;
         }
         $body = $qa->answer;
+        app(KnowledgeLoop::class)->recordQaHit($settings, $qa, (float) ($ref['score'] ?? $ref['semantic_score'] ?? 0), $q);
         foreach (preg_split('/(?<=\s)/u', $body) as $word) {
             $emit($word);
         }

@@ -44,6 +44,14 @@ return [
         'engine' => env('INDEXER_ENGINE', 'laravel'),
         'indexer_url' => env('INDEXER_URL', 'http://indexer:8091'),
         'indexer_fallback' => filter_var(env('INDEXER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
+        // Fair queue: max simultaneous indexing jobs per organization
+        // (plan limit index_concurrency overrides). Higher plans use
+        // the index-high queue; workers should listen to both.
+        'org_concurrency' => (int) env('INDEX_ORG_CONCURRENCY', 2),
+        // Seconds per embedding batch, for the pre-index estimate.
+        'batch_seconds' => (int) env('INDEX_BATCH_SECONDS', 2),
+        // Approximate (HNSW) index only above this many chunks per bot.
+        'approx_threshold' => (int) env('INDEX_APPROX_THRESHOLD', 50000),
     ],
     // MCP bearer tokens, server-side only; panel shows configured/not only.
     'mcp' => [

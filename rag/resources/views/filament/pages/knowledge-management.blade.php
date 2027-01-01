@@ -378,6 +378,16 @@
                                 <button type="button" wire:click="reindex({{ $source->id }})">{{ __('ui.knowledge_management.s82') }}</button>
                             @endif
                             <button type="button" wire:click="toggleActive({{ $source->id }})">{{ $source->active ? __('ui.knowledge_management.s42') : __('ui.knowledge_management.s43') }}</button>
+                            @if ($source->archived_at)
+                                <button type="button" wire:click="unarchiveSource({{ $source->id }})">{{ __('knowledge.source_unarchive') }}</button>
+                                <small>{{ $source->archive_reason }} · {{ $source->archived_at }}</small>
+                            @else
+                                <button type="button" wire:click="archiveSource({{ $source->id }})">{{ __('knowledge.source_archive') }}</button>
+                            @endif
+                            @if (in_array($source->index_state, ['pending','chunking','embedding'], true))
+                                <button type="button" wire:click="cancelIndex({{ $source->id }})">{{ __('knowledge.index_cancel') }}</button>
+                            @endif
+                            <small>{{ __('knowledge.chunk_hits') }}: {{ number_format($source->hit_count ?? 0) }}</small>
                             <button type="button" class="km-danger" wire:click="deleteSource({{ $source->id }})" wire:confirm="{{ __('ui.knowledge_management.confirm_delete') }}">{{ __('ui.knowledge_management.s83') }}</button>
                         </div>
                         @if ($editingMediaId === $source->id)
@@ -397,6 +407,14 @@
                                         @if (is_array($chunk) && ($chunk['parent'] ?? '') !== $chunk['text'])
                                             <strong>{{ __('knowledge.chunk_parent') }}</strong>
                                             <p style="white-space:pre-wrap">{{ $chunk['parent'] }}</p>
+                                        @endif
+                                        @if (is_array($chunk))
+                                            <p class="km-hint">
+                                                @if (! empty($chunk['heading_path'])) {{ __('knowledge.heading_path') }}: {{ $chunk['heading_path'] }} · @endif
+                                                @if (isset($chunk['char_start'])) {{ __('knowledge.char_span') }}: {{ number_format($chunk['char_start']) }}–{{ number_format($chunk['char_end'] ?? 0) }} · @endif
+                                                {{ __('knowledge.chunk_hits') }}: {{ number_format($chunk['hit_count'] ?? 0) }}
+                                            </p>
+                                            <button type="button" wire:click="toggleChunk({{ $chunk['id'] }}, {{ ($chunk['enabled'] ?? true) ? 'false' : 'true' }})">{{ ($chunk['enabled'] ?? true) ? __('knowledge.chunk_disable') : __('knowledge.chunk_enable') }}</button>
                                         @endif
                                     </div>
                                 @empty
@@ -471,7 +489,87 @@
             <p class="km-hint">{{ __('knowledge.rag_rerank_hint') }}</p>
             <label><input type="checkbox" wire:model="ragParentContext"> {{ __('knowledge.rag_parent') }}</label>
             <p class="km-hint">{{ __('knowledge.rag_parent_hint') }}</p>
+            <label><input type="checkbox" wire:model="ragMetadataFilter"> {{ __('knowledge.rag_metadata_filter') }}</label>
+            <p class="km-hint">{{ __('knowledge.rag_metadata_filter_hint') }}</p>
+            <label><input type="checkbox" wire:model="ragCache"> {{ __('knowledge.rag_cache') }}</label>
+            <p class="km-hint">{{ __('knowledge.rag_cache_hint') }} · {{ __('knowledge.cache_hits') }}: {{ number_format($this->cacheStats()['embedding_hits']) }} / {{ number_format($this->cacheStats()['answer_hits']) }}</p>
+            <label><input type="checkbox" wire:model="ragAnswerHistory"> {{ __('knowledge.rag_answer_history') }}</label>
+            <p class="km-hint">{{ __('knowledge.rag_answer_history_hint') }}</p>
+            <label><input type="checkbox" wire:model="ragApproxIndex"> {{ __('knowledge.rag_approx_index') }}</label>
+            <p class="km-hint">{{ __('knowledge.rag_approx_index_hint') }}</p>
+            <label>{{ __('knowledge.abstain_threshold') }}
+                <input type="text" inputmode="decimal" wire:model="abstainThreshold" class="dadban-input" placeholder="0.45">
+            </label>
+            <label>{{ __('knowledge.abstain_questions') }}
+                <textarea wire:model="abstainQuestions" class="dadban-input" rows="3"></textarea>
+            </label>
+            <button type="button" class="dadban-btn" wire:click="previewAbstention" wire:loading.attr="disabled">{{ __('knowledge.abstain_preview') }}</button>
+            @if ($abstainPreview)
+                <p class="km-hint">{{ number_format($abstainPreview['answered']) }} / {{ number_format($abstainPreview['total']) }} · {{ $abstainPreview['threshold'] }}</p>
+                @foreach ($abstainPreview['rows'] as $row)
+                    <p class="km-hint">{{ $row['question'] }} — {{ $row['answered'] ? __('knowledge.abstain_answered') : __('knowledge.abstain_abstains') }}@if ($row['top']) · {{ $row['top'] }}@endif</p>
+                @endforeach
+            @endif
             <button type="button" class="dadban-btn km-submit" wire:click="saveRagSettings" wire:loading.attr="disabled">{{ __('knowledge.rag_save') }}</button>
+        </section>
+        <section class="km-panel space-y-4">
+            <div class="km-panel-head"><h3>{{ __('knowledge.meta_title') }}</h3></div>
+            @foreach ($this->getMetadataFields() as $field)
+                <p class="km-hint">{{ $field['label'] }} · <code>{{ $field['key'] }}</code> · {{ $field['field_type'] === 'date' ? __('knowledge.meta_type_date') : __('knowledge.meta_type_text') }}</p>
+            @endforeach
+            <label>{{ __('knowledge.meta_key') }}<input type="text" wire:model="metaFieldKey" class="dadban-input"></label>
+            <label>{{ __('knowledge.meta_label') }}<input type="text" wire:model="metaFieldLabel" class="dadban-input"></label>
+            <label><select wire:model="metaFieldType" class="dadban-input">
+                <option value="text">{{ __('knowledge.meta_type_text') }}</option>
+                <option value="date">{{ __('knowledge.meta_type_date') }}</option>
+            </select></label>
+            <button type="button" class="dadban-btn" wire:click="defineMetadataField">{{ __('knowledge.meta_define') }}</button>
+            <label>{{ __('knowledge.meta_source') }}<input type="number" wire:model="metaSourceId" class="dadban-input"></label>
+            <label>{{ __('knowledge.meta_key') }}<input type="text" wire:model="metaFieldForValue" class="dadban-input"></label>
+            <label>{{ __('knowledge.meta_value') }}<input type="text" wire:model="metaValue" class="dadban-input"></label>
+            <button type="button" class="dadban-btn" wire:click="setMetadataValue">{{ __('knowledge.meta_set_value') }}</button>
+            <label>{{ __('knowledge.archive_reason') }}<input type="text" wire:model="archiveReason" class="dadban-input"></label>
+        </section>
+        <section class="km-panel space-y-4">
+            <div class="km-panel-head"><h3>{{ __('knowledge.estimate_title') }}</h3></div>
+            <button type="button" class="dadban-btn" wire:click="estimateText">{{ __('knowledge.estimate_run') }}</button>
+            @if ($indexEstimate)
+                <p class="km-hint">
+                    {{ number_format($indexEstimate['chunks']) }} {{ __('knowledge.estimate_chunks') }} ·
+                    {{ number_format($indexEstimate['tokens']) }} {{ __('knowledge.estimate_tokens') }} ·
+                    {{ __('knowledge.estimate_cost') }}: {{ $indexEstimate['cost'] }} ·
+                    {{ __('knowledge.estimate_seconds') }}: {{ number_format($indexEstimate['seconds']) }}
+                    @if ($indexEstimate['cap'] !== null) · {{ __('knowledge.estimate_cap') }}: {{ $indexEstimate['cap'] }} @endif
+                </p>
+                @if ($indexEstimate['over_cap'])
+                    <p class="dadban-error">{{ __('knowledge.estimate_over_cap') }}</p>
+                    <label><input type="checkbox" wire:model="confirmOverCap"> {{ __('knowledge.estimate_confirm') }}</label>
+                @endif
+            @endif
+        </section>
+        <section class="km-panel space-y-4">
+            <div class="km-panel-head"><h3>{{ __('knowledge.unanswered_title') }}</h3></div>
+            <label>{{ __('knowledge.unanswered_answer') }}
+                <textarea wire:model="unansweredAnswer" class="dadban-input" rows="2"></textarea>
+            </label>
+            @forelse ($this->getUnanswered() as $row)
+                <div class="dadban-chunk">
+                    <strong>{{ $row->question }}</strong>
+                    <p class="km-hint">{{ __('knowledge.unanswered_topic') }}: {{ $row->topic ?? '' }} · {{ __('knowledge.unanswered_hits') }}: {{ number_format($row->hits) }} · {{ __('knowledge.unanswered_last') }}: {{ $row->last_asked_at }}</p>
+                    <button type="button" class="dadban-btn" wire:click="createQaFromUnanswered({{ $row->id }})">{{ __('knowledge.unanswered_add_qa') }}</button>
+                    <button type="button" class="dadban-btn" wire:click="retestUnanswered({{ $row->id }})">{{ __('knowledge.unanswered_retest') }}</button>
+                </div>
+            @empty
+                <p class="km-hint">—</p>
+            @endforelse
+            <h4>{{ __('knowledge.most_used_qa') }}</h4>
+            @foreach ($this->getMostUsedQa() as $qa)
+                <p class="km-hint">{{ $qa->question }} · {{ number_format($qa->hit_count) }}</p>
+            @endforeach
+            <h4>{{ __('knowledge.unanswered_without_qa') }}</h4>
+            @foreach ($this->getUnansweredWithoutQa() as $row)
+                <p class="km-hint">{{ $row->question }} · {{ number_format($row->hits) }}</p>
+            @endforeach
         </section>
         <form wire:submit="testRetrieval" class="km-panel space-y-4">
             <div class="km-panel-head"><h3>{{ __('knowledge.retrieval_title') }}</h3></div>
@@ -479,11 +577,23 @@
             <label>{{ __('knowledge.retrieval_question') }}
                 <input type="text" wire:model="retrievalQuestion" class="dadban-input">
             </label>
+            <label>{{ __('knowledge.retrieval_filter_key') }}
+                <input type="text" wire:model="retrievalFilterKey" class="dadban-input">
+            </label>
+            <label>{{ __('knowledge.retrieval_filter_value') }}
+                <input type="text" wire:model="retrievalFilterValue" class="dadban-input">
+            </label>
             @error('retrievalQuestion') <p class="dadban-error">{{ $message }}</p> @enderror
             <button type="submit" class="dadban-btn km-submit" wire:loading.attr="disabled">{{ __('knowledge.retrieval_run') }}</button>
             @if ($retrievalResult)
                 @if (! empty($retrievalResult['error']))
                     <p class="dadban-error">{{ $retrievalResult['error'] }}</p>
+                @endif
+                @if (! empty($retrievalResult['metadata_filter']['applied']))
+                    <p class="km-hint">{{ __('knowledge.metadata_applied') }}: {{ json_encode($retrievalResult['metadata_filter']['applied'], JSON_UNESCAPED_UNICODE) }}</p>
+                @endif
+                @if (! empty($retrievalResult['metadata_filter']['fallback']))
+                    <p class="dadban-error">{{ __('knowledge.metadata_fallback') }}</p>
                 @endif
                 @if (! empty($retrievalResult['timings']))
                     <p class="km-hint">
@@ -501,6 +611,8 @@
                                 {{ __('knowledge.score_semantic') }}: {{ number_format((float) ($ref['semantic_score'] ?? 0), 3) }} ·
                                 {{ __('knowledge.score_text') }}: {{ number_format((float) ($ref['text_score'] ?? 0), 3) }} ·
                                 {{ __('knowledge.score_final') }}: {{ number_format((float) ($ref['rerank_score'] ?? 0), 3) }}
+                                @if (! empty($ref['heading_path'])) · {{ __('knowledge.heading_path') }}: {{ $ref['heading_path'] }} @endif
+                                @if (isset($ref['char_start'])) · {{ __('knowledge.char_span') }}: {{ number_format($ref['char_start']) }}–{{ number_format($ref['char_end'] ?? 0) }} @endif
                             </p>
                             <strong>{{ __('knowledge.chunk_child') }}</strong>
                             <p style="white-space:pre-wrap">{{ $ref['child_text'] ?? $ref['text'] ?? '' }}</p>
