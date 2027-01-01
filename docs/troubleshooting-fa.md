@@ -60,7 +60,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```
-- **اصلاح:** یک بار بیلد ایمیج لازم است تا نسخهٔ پشتیبان بیلد داخل ایمیج بیاید و entrypoint در نبود manifest آن را برگرداند. بعد از آن در dev تغییر استایل با HMR سرویس `vite` لحظه‌ای اعمال می‌شود و بیلد نهایی با `.\build-front.ps1` گرفته می‌شود؛ بیلد مجدد ایمیج برای تغییر استایل لازم نیست. صفحه را با Ctrl+F5 تازه کن.
+- **اصلاح:** یک بار بیلد ایمیج لازم است تا نسخهٔ پشتیبان بیلد داخل ایمیج بیاید و entrypoint در نبود manifest آن را برگرداند. بعد از آن در dev تغییر استایل با HMR سرویس `vite` لحظه‌ای اعمال می‌شود و بیلد آماده هنگام بالا آمدن سرویس `vite` خودکار تازه می‌شود و دستور دستی لازم نیست؛ `.\build-front.ps1` فقط گزینهٔ اختیاری برای بیلد دستی است و بیلد مجدد ایمیج برای تغییر استایل لازم نیست. صفحه را با Ctrl+F5 تازه کن.
 
 ## ۲) npm: executable file not found
 

@@ -152,3 +152,21 @@ test('web server runs parallel workers and inbox poll is not aggressive', functi
         ->toContain('inbox-load-error')
         ->not->toContain('wire:poll.5s');
 });
+
+
+test('front build refreshes automatically on vite startup after a pull', function () {
+    $viteDev = file_get_contents(base_path('docker/vite-dev.sh'));
+    $devCompose = file_get_contents(base_path('../docker-compose.dev.yml'));
+
+    // After a pull the host public/build is stale and the widget socket
+    // script comes from that ready build, so vite rebuilds it on startup
+    // whenever front sources changed (hash marker), app waits for vite
+    // healthy, and build-front.ps1 is only an optional manual rebuild.
+    expect($viteDev)->toContain('building ready assets automatically')
+        ->toContain('.dadban-front-hash')
+        ->toContain('npm run build')
+        ->and(strpos($viteDev, 'npm run build'))->toBeLessThan(strpos($viteDev, 'npm run dev'))
+        ->and($devCompose)->toContain('vite:')
+        ->toContain('condition: service_healthy')
+        ->and(file_get_contents(base_path('../build-front.ps1')))->toContain('Optional manual');
+});

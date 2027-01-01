@@ -12,7 +12,8 @@
 # the volume, so `migrate` said "Nothing to migrate" and tables such as
 # ai_services were missing.) The SQLite backup volume from the base file
 # mounts only on database/sqlite-data, a data-only subdirectory.
-# Styles/JS: the `vite` service below runs Vite dev with HMR on the
+# Styles/JS: the `vite` service below first auto-builds public/build
+# when front sources changed (after a pull), then runs Vite dev with HMR on the
 # bind-mounted source (polling watch), so CSS/JS changes apply instantly
 # with no image rebuild and no npm on Windows. Vite port: 5173
 # (override with VITE_FORWARD_PORT). If vite is stopped, public/hot is
@@ -74,13 +75,22 @@ services:
       timeout: 5s
       start_period: 120s
       retries: 12
-    # Vite is often named alone with app/queue; pull Reverb up with it
-    # so the widget socket is not left reconnecting to a stopped service.
-    depends_on:
-      - app
-      - reverb
+    # No depends_on app/reverb: app waits for this service instead (see
+    # below), so the automatic front build finishes before pages serve.
   app:
     <<: *dadban-dev
+    # Wait for vite healthy: its startup auto-build refreshes
+    # public/build after a pull, so widget/panel serve the latest assets
+    # with no manual build-front.ps1 run.
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      tinyasr:
+        condition: service_healthy
+      vite:
+        condition: service_healthy
   queue:
     <<: *dadban-dev
   reverb:

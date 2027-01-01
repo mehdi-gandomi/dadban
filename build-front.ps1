@@ -1,4 +1,6 @@
-# Build the frontend (Vite manifest) with one command, no image rebuild.
+# Optional manual frontend rebuild (Vite manifest), no image rebuild.
+# Normally unnecessary: the vite service rebuilds automatically on
+# startup after a pull when front sources changed.
 # Usage from the repo root on Windows:  .\build-front.ps1
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
