@@ -176,3 +176,35 @@ test('whatsapp qr servers can be added probed and chosen per account', function 
         ->and($core->config($bot)['token'])->toBe('server-secret')
         ->and($core->config($bot)['wsid'])->toBe($server->id);
 });
+
+test('whatsapp qr groups contacts proxy tunnel group media inbound', function () {
+    config(['legal.channels.whatsapp_qr' => [
+        'token' => 'core-secret', 'gateway_url' => 'http://127.0.0.1:9999',
+        'system_token' => 'sys-token', 'webhook_secret' => 'hook', 'unique' => 'bot1-test',
+        'proxy' => 'socks5://127.0.0.1:1080', 'tunnel_url' => 'https://tunnel.example.com',
+    ]]);
+    Http::fake([
+        '*/accounts/create/*' => Http::response(['status' => 200, 'data' => ['qr' => 'qr-string']]),
+        '*/groups/*' => Http::response(['status' => 200, 'data' => ['groups' => [['id' => '123@g.us', 'name' => 'گروه فروش', 'participants' => 5]]]]),
+        '*/contacts/*' => Http::response(['status' => 200, 'data' => ['contacts' => [['id' => '98912@s.whatsapp.net', 'phone' => '98912', 'name' => 'مشتری']]]]),
+        '*/files/download/*' => Http::response('fake-image-bytes', 200),
+        '*/chats/send/*' => Http::response(['status' => 200]),
+    ]);
+    $bot = LegalSetting::find(1);
+    $core = app(\App\Services\WhatsAppQrGateway::class);
+    expect($core->createQr($bot))->toBe('qr-string')
+        ->and($core->groups($bot)[0]['name'])->toBe('گروه فروش')
+        ->and($core->contacts($bot)[0]['phone'])->toBe('98912');
+    Http::assertSent(fn ($r) => str_contains($r->url(), '/accounts/create/')
+        && $r['proxy'] === 'socks5://127.0.0.1:1080' && $r['tunnel_url'] === 'https://tunnel.example.com');
+    \Illuminate\Support\Facades\Storage::fake('public');
+    $this->post('/api/whatsapp/received', ['system_token' => 'sys-token', 'uid' => 1, 'phone' => '989121111111',
+        'sender_name' => 'علی', 'message' => 'عکس رسید', 'timestamp' => 456, 'is_group' => 'true',
+        'chat_id' => '123@g.us', 'file' => 'msg1.jpg', 'file_type' => 'image'])->assertOk();
+    $message = DB::table('legal_messages')->where('role', 'user')->latest('id')->first();
+    $refs = json_decode($message->refs, true);
+    expect($refs['is_group'])->toBeTrue()
+        ->and($refs['media']['type'])->toBe('image')
+        ->and($refs['sender_name'])->toBe('علی');
+    \Illuminate\Support\Facades\Storage::disk('public')->assertExists('whatsapp-inbound/1/msg1.jpg');
+});

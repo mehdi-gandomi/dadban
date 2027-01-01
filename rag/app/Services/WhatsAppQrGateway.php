@@ -27,6 +27,8 @@ class WhatsAppQrGateway
             $config['gateway_url'] = $server->baseUrl();
             $config['token'] = $server->secret;
             $config['wsid'] = $server->id;
+            $config['proxy'] = $server->proxy ?: ($config['proxy'] ?? null);
+            $config['tunnel_url'] = $server->tunnel_url ?: ($config['tunnel_url'] ?? null);
         }
 
         return $config;
@@ -111,6 +113,8 @@ class WhatsAppQrGateway
                 'uid' => $bot->id,
                 'hash' => hash('sha256', (string) $bot->organization_id),
                 'os' => config('app.name'),
+                'proxy' => $config['proxy'] ?? '',
+                'tunnel_url' => $config['tunnel_url'] ?? '',
             ])->throw();
         $qr = $response->json('data.qr');
         if ((int) $response->json('status') !== 200 || ! is_string($qr) || $qr === '') {
@@ -157,6 +161,41 @@ class WhatsAppQrGateway
         if ((int) $response->json('status') !== 200) {
             throw new RuntimeException('WhatsApp QR core rejected the message');
         }
+    }
+
+    /** Groups the linked number has joined, from the Go core. */
+    public function groups(LegalSetting $bot): array
+    {
+        return $this->coreList($bot, 'groups');
+    }
+
+    /** Contacts known to the linked number, from the Go core. */
+    public function contacts(LegalSetting $bot): array
+    {
+        return $this->coreList($bot, 'contacts');
+    }
+
+    private function coreList(LegalSetting $bot, string $kind): array
+    {
+        $config = $this->config($bot);
+        $this->assertConfigured($config);
+        $response = Http::withoutRedirecting()->timeout(30)->get(
+            $this->base($bot).'/'.$kind.'/'.$this->siteUnique().'/'.$this->unique($bot).'/'.$config['token'])->throw();
+
+        return (array) ($response->json('data.'.$kind) ?? []);
+    }
+
+    /** Download an incoming media file from the core; returns raw bytes. */
+    public function downloadMedia(LegalSetting $bot, string $file): ?string
+    {
+        $config = $this->config($bot);
+        if (empty($config['gateway_url']) || empty($config['token']) || $file === '') {
+            return null;
+        }
+        $response = Http::withoutRedirecting()->timeout(60)->get(
+            $this->base($bot).'/files/download/'.$this->siteUnique().'/'.$this->unique($bot).'/'.$config['token'].'/'.basename($file));
+
+        return $response->successful() ? $response->body() : null;
     }
 
     /** Render a QR string as inline SVG (Simple QrCode if installed, else Filament's QR library). */

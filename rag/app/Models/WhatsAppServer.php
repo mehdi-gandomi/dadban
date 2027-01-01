@@ -9,11 +9,11 @@ class WhatsAppServer extends Model
 {
     protected $table = 'whatsapp_servers';
 
-    protected $fillable = ['name', 'url', 'port', 'secret', 'capacity', 'active'];
+    protected $fillable = ['name', 'url', 'port', 'secret', 'capacity', 'active', 'proxy', 'tunnel_url'];
 
-    protected $casts = ['secret' => 'encrypted', 'active' => 'boolean', 'port' => 'integer', 'capacity' => 'integer'];
+    protected $casts = ['secret' => 'encrypted', 'proxy' => 'encrypted', 'active' => 'boolean', 'port' => 'integer', 'capacity' => 'integer'];
 
-    protected $hidden = ['secret'];
+    protected $hidden = ['secret', 'proxy'];
 
     public function baseUrl(): string
     {

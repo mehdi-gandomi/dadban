@@ -1033,6 +1033,11 @@ return [
         'channel_qr_disconnected' => 'Number disconnected.',
         'channel_qr_scan' => 'Scan the code with the phone in WhatsApp linked devices.',
         'channel_qr_statuses' => ['connected' => 'Number is connected', 'waiting_scan' => 'Waiting for QR scan', 'disconnected' => 'Number is not connected'],
+        'channel_qr_groups' => 'Number groups', 'channel_qr_contacts' => 'Number contacts',
+        'channel_qr_proxy' => 'Server or account proxy', 'channel_qr_tunnel' => 'Local site tunnel URL',
+        'channel_qr_save_network' => 'Save proxy and tunnel', 'channel_qr_network_saved' => 'Proxy and tunnel saved; recreate the QR code to apply.',
+        'channel_qr_tunnel_hint' => 'If the site is local and the WhatsApp server is external, put the public tunnel URL so inbound messages can return.',
+        'channel_qr_members' => ':count members',
         'channel_warnings' => [
             'eitaa' => 'Eitaa has no reply bot; this connection only sends to a channel or group and user messages are not received.',
             'whatsapp_qr' => 'Warning: this is not the official Meta path and the number can be limited or banned, especially with bulk or promotional sending. Do not use the main business number without a spare.',

@@ -18,4 +18,6 @@ return [
     'open' => 'باز',
     'pending' => 'در انتظار پیگیری',
     'resolved' => 'حل‌شده',
+        'group_message' => 'پیام گروهی واتساپ',
+        'media_message' => 'رسانه واتساپ',
 ];

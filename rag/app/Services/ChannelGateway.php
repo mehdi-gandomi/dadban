@@ -41,7 +41,10 @@ class ChannelGateway
             'eitaa' => null,
             'whatsapp' => $this->whatsappMessage($payload),
             'whatsapp_qr' => isset($payload['from'], $payload['text'])
-                ? ['external_id' => (string) $payload['from'], 'text' => $payload['text'], 'name' => $payload['name'] ?? null]
+                ? ['external_id' => ! empty($payload['is_group']) && ! empty($payload['chat_id']) ? (string) $payload['chat_id'] : (string) $payload['from'],
+                    'text' => $payload['text'], 'name' => $payload['name'] ?? null,
+                    'is_group' => ! empty($payload['is_group']), 'chat_id' => $payload['chat_id'] ?? null,
+                    'media' => $payload['media'] ?? null]
                 : null,
             'instagram' => $this->instagramMessage($payload),
             'email' => isset($payload['from'], $payload['text'])
@@ -133,7 +136,9 @@ class ChannelGateway
                     ->where('created_at', '>=', now()->startOfMonth())->count() > $bot->organization->monthly_conversation_quota;
             $chat->channel_identity_id = $identity->id;
             $chat->status = 'open';
-            $message = $chat->messages()->create(['role' => 'user', 'body' => $normalized['text']]);
+            $refs = array_filter(['is_group' => $normalized['is_group'] ?? null, 'chat_id' => $normalized['chat_id'] ?? null,
+                'media' => $normalized['media'] ?? null, 'sender_name' => $normalized['name'] ?? null]);
+            $message = $chat->messages()->create(['role' => 'user', 'body' => $normalized['text'], 'refs' => $refs ?: null]);
             $reason = $overQuota ? 'سهمیهٔ ماهانه' : app(HandoffRules::class)->reason($normalized['text'], 1, true);
             if ($reason && $chat->state === 'bot') {
                 $chat->state = 'waiting';

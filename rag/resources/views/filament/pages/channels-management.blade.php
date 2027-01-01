@@ -100,7 +100,15 @@
                         <button type="button" wire:click="connectWhatsappQr">{{ __('ui.muchat.channel_qr_connect') }}</button>
                         <button type="button" wire:click="refreshWhatsappQr">{{ __('ui.muchat.channel_qr_refresh') }}</button>
                         <button type="button" wire:click="disconnectWhatsappQr">{{ __('ui.muchat.channel_qr_disconnect') }}</button>
+                        <button type="button" wire:click="loadWhatsappGroups">{{ __('ui.muchat.channel_qr_groups') }}</button>
+                        <button type="button" wire:click="loadWhatsappContacts">{{ __('ui.muchat.channel_qr_contacts') }}</button>
                     </div>
+                    @if($qrGroups)<div class="dn-hint">@foreach($qrGroups as $g)<div>{{ $g['name'] ?? $g['id'] }} · {{ __('ui.muchat.channel_qr_members', ['count' => $g['participants'] ?? 0]) }}</div>@endforeach</div>@endif
+                    @if($qrContacts)<div class="dn-hint">@foreach(array_slice($qrContacts, 0, 50) as $c)<div>{{ $c['name'] ?: $c['phone'] }} <span dir="ltr">+{{ $c['phone'] }}</span></div>@endforeach</div>@endif
+                    <label class="dn-bot">{{ __('ui.muchat.channel_qr_proxy') }}<input dir="ltr" wire:model="qrProxy" placeholder="socks5://user:pass@host:1080"></label>
+                    <label class="dn-bot">{{ __('ui.muchat.channel_qr_tunnel') }}<input dir="ltr" wire:model="qrTunnelUrl" placeholder="https://example.trycloudflare.com"></label>
+                    <div class="dn-hint">{{ __('ui.muchat.channel_qr_tunnel_hint') }}</div>
+                    <div class="dn-actions"><button type="button" wire:click="saveWhatsappNetwork">{{ __('ui.muchat.channel_qr_save_network') }}</button></div>
                     @if($qrWid)
                         <div class="dn-hint" dir="ltr">+{{ $qrWid }}</div>
                     @endif

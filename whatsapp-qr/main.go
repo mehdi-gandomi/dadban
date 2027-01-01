@@ -10,11 +10,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math/rand"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
-	"math/rand"
 	"strconv"
 	"strings"
 	"sync"
@@ -39,18 +39,20 @@ type accountMeta struct {
 	Unique      string `json:"unique"`
 	UID         string `json:"uid"`
 	Hash        string `json:"hash"`
+	Proxy       string `json:"proxy,omitempty"`
+	TunnelURL   string `json:"tunnel_url,omitempty"`
 }
 
 type account struct {
-	meta        accountMeta
-	client      *whatsmeow.Client
-	qr          string
-	lastError   string
+	meta         accountMeta
+	client       *whatsmeow.Client
+	qr           string
+	lastError    string
 	receiveChats bool
-	randomSend  bool
-	randomMin   int
-	randomMax   int
-	queue       chan sendJob
+	randomSend   bool
+	randomMin    int
+	randomMax    int
+	queue        chan sendJob
 }
 
 type sendJob struct {
@@ -164,6 +166,19 @@ func (s *server) route(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, filepath.Join(s.dataDir, "received", parts[3], filepath.Base(parts[5])))
 		return
 	}
+	// /groups|contacts/{site}/{unique}/{secret}
+	if len(parts) == 4 && (parts[0] == "groups" || parts[0] == "contacts") {
+		if !s.authorized(parts[3]) {
+			writeJSON(w, 403, nil)
+			return
+		}
+		if parts[0] == "groups" {
+			s.groups(w, parts[2])
+		} else {
+			s.contacts(w, parts[2])
+		}
+		return
+	}
 	// /chats/send/{site}/{unique}/{secret}
 	if len(parts) == 5 && parts[0] == "chats" && parts[1] == "send" && r.Method == http.MethodPost {
 		if !s.authorized(parts[4]) {
@@ -214,6 +229,11 @@ func (s *server) connect(meta accountMeta) (*account, error) {
 		return nil, err
 	}
 	client := whatsmeow.NewClient(device, waLog.Noop)
+	if meta.Proxy != "" {
+		if err := client.SetProxyAddress(meta.Proxy); err != nil {
+			return nil, err
+		}
+	}
 	acc := &account{meta: meta, client: client, receiveChats: true, randomMin: 1, randomMax: 5, queue: make(chan sendJob, 100)}
 	go s.worker(acc)
 	client.AddEventHandler(func(evt any) { s.onEvent(acc, evt) })
@@ -264,6 +284,8 @@ func (s *server) create(w http.ResponseWriter, r *http.Request) {
 		Unique:      r.FormValue("unique"),
 		UID:         r.FormValue("uid"),
 		Hash:        r.FormValue("hash"),
+		Proxy:       r.FormValue("proxy"),
+		TunnelURL:   strings.TrimRight(r.FormValue("tunnel_url"), "/"),
 	}
 	if meta.Unique == "" || strings.ContainsAny(meta.Unique, "/\\") {
 		writeJSON(w, 422, nil)
@@ -296,8 +318,8 @@ func (s *server) status(w http.ResponseWriter, unique string) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{
-		"connected": acc.client.IsConnected() && acc.client.Store.ID != nil,
-		"wid":       widOf(acc.client),
+		"connected":  acc.client.IsConnected() && acc.client.Store.ID != nil,
+		"wid":        widOf(acc.client),
 		"last_error": acc.lastError,
 	})
 }
@@ -366,7 +388,10 @@ func (s *server) onEvent(acc *account, evt any) {
 		if !acc.receiveChats {
 			return
 		}
-		fileName := s.downloadMedia(acc, e)
+		fileName, fileType, caption := s.downloadMedia(acc, e)
+		if text == "" {
+			text = caption
+		}
 		if text == "" && fileName == "" {
 			return
 		}
@@ -374,10 +399,14 @@ func (s *server) onEvent(acc *account, evt any) {
 			text = "[media]"
 		}
 		form := url.Values{
-			"phone":     {e.Info.Sender.User},
-			"message":   {text},
-			"timestamp": {strconv.FormatInt(e.Info.Timestamp.Unix(), 10)},
-			"file":      {fileName},
+			"phone":       {e.Info.Sender.User},
+			"sender_name": {e.Info.PushName},
+			"message":     {text},
+			"timestamp":   {strconv.FormatInt(e.Info.Timestamp.Unix(), 10)},
+			"file":        {fileName},
+			"file_type":   {fileType},
+			"is_group":    {strconv.FormatBool(e.Info.IsGroup)},
+			"chat_id":     {e.Info.Chat.String()},
 		}
 		s.postCallback(acc, "received", form)
 	case *events.LoggedOut:
@@ -391,6 +420,13 @@ func (s *server) onEvent(acc *account, evt any) {
 			}
 		}()
 	}
+}
+
+func (acc *account) callbackBase() string {
+	if acc.meta.TunnelURL != "" {
+		return strings.TrimRight(acc.meta.TunnelURL, "/") + "/api"
+	}
+	return acc.meta.SiteURL
 }
 
 func (s *server) callbackValues(acc *account, extra url.Values) url.Values {
@@ -409,7 +445,7 @@ func (s *server) callbackValues(acc *account, extra url.Values) url.Values {
 }
 
 func (s *server) callback(acc *account, path string, extra url.Values) {
-	target := fmt.Sprintf("%s/whatsapp/%s?%s", acc.meta.SiteURL, path, s.callbackValues(acc, extra).Encode())
+	target := fmt.Sprintf("%s/whatsapp/%s?%s", acc.callbackBase(), path, s.callbackValues(acc, extra).Encode())
 	resp, err := http.Get(target)
 	if err != nil {
 		log.Printf("callback %s: %v", path, err)
@@ -422,7 +458,7 @@ func (s *server) postCallback(acc *account, path string, form url.Values) {
 	for key, vals := range s.callbackValues(acc, nil) {
 		form[key] = vals
 	}
-	resp, err := http.PostForm(acc.meta.SiteURL+"/whatsapp/"+path, form)
+	resp, err := http.PostForm(acc.callbackBase()+"/whatsapp/"+path, form)
 	if err != nil {
 		log.Printf("callback %s: %v", path, err)
 		return
@@ -445,6 +481,11 @@ func (s *server) worker(acc *account) {
 
 func (s *server) deliver(acc *account, job sendJob) error {
 	jid := types.NewJID(job.recipient, types.DefaultUserServer)
+	if strings.Contains(job.recipient, "@") {
+		if parsed, err := types.ParseJID(job.recipient); err == nil {
+			jid = parsed
+		}
+	}
 	ctx := context.Background()
 	if job.fileURL == "" {
 		_, err := acc.client.SendMessage(ctx, jid, &waE2E.Message{Conversation: proto.String(job.message)})
@@ -534,6 +575,20 @@ func (s *server) update(w http.ResponseWriter, r *http.Request, unique string) {
 	if v := r.FormValue("receive_chats"); v != "" {
 		acc.receiveChats = v != "0" && v != "1"
 	}
+	if v := r.FormValue("proxy"); v != "" && v != acc.meta.Proxy {
+		if err := acc.client.SetProxyAddress(v); err != nil {
+			writeJSON(w, 422, map[string]any{"error": err.Error()})
+			return
+		}
+		acc.meta.Proxy = v
+		raw, _ := json.Marshal(acc.meta)
+		_ = os.WriteFile(s.metaPath(unique), raw, 0o600)
+		acc.client.Disconnect()
+		_ = acc.client.Connect()
+	}
+	if v := r.FormValue("tunnel_url"); v != "" {
+		acc.meta.TunnelURL = strings.TrimRight(v, "/")
+	}
 	acc.randomSend = r.FormValue("random_send") == "1" || r.FormValue("random_send") == "2"
 	if v, err := strconv.Atoi(r.FormValue("random_min")); err == nil && v >= 0 {
 		acc.randomMin = v
@@ -544,35 +599,82 @@ func (s *server) update(w http.ResponseWriter, r *http.Request, unique string) {
 	writeJSON(w, 200, nil)
 }
 
+func (s *server) accountByUnique(unique string) (*account, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	acc, ok := s.accounts[unique]
+	return acc, ok
+}
+
+func (s *server) groups(w http.ResponseWriter, unique string) {
+	acc, ok := s.accountByUnique(unique)
+	if !ok || acc.client.Store.ID == nil {
+		writeJSON(w, 409, nil)
+		return
+	}
+	joined, err := acc.client.GetJoinedGroups(context.Background())
+	if err != nil {
+		writeJSON(w, 500, map[string]any{"error": err.Error()})
+		return
+	}
+	out := []map[string]any{}
+	for _, g := range joined {
+		out = append(out, map[string]any{"id": g.JID.String(), "name": g.Name, "participants": len(g.Participants)})
+	}
+	writeJSON(w, 200, map[string]any{"groups": out})
+}
+
+func (s *server) contacts(w http.ResponseWriter, unique string) {
+	acc, ok := s.accountByUnique(unique)
+	if !ok || acc.client.Store.ID == nil {
+		writeJSON(w, 409, nil)
+		return
+	}
+	all, err := acc.client.Store.Contacts.GetAllContacts(context.Background())
+	if err != nil {
+		writeJSON(w, 500, map[string]any{"error": err.Error()})
+		return
+	}
+	out := []map[string]any{}
+	for jid, c := range all {
+		name := c.FullName
+		if name == "" {
+			name = c.PushName
+		}
+		out = append(out, map[string]any{"id": jid.String(), "phone": jid.User, "name": name})
+	}
+	writeJSON(w, 200, map[string]any{"contacts": out})
+}
+
 // downloadMedia stores incoming image/video/audio/document and returns its
 // file name for the Laravel callback (served via /files/download/...).
-func (s *server) downloadMedia(acc *account, e *events.Message) string {
+func (s *server) downloadMedia(acc *account, e *events.Message) (string, string, string) {
 	var downloadable whatsmeow.DownloadableMessage
-	ext := "bin"
+	ext, fileType, caption := "bin", "", ""
 	switch {
 	case e.Message.GetImageMessage() != nil:
-		downloadable, ext = e.Message.GetImageMessage(), "jpg"
+		downloadable, ext, fileType, caption = e.Message.GetImageMessage(), "jpg", "image", e.Message.GetImageMessage().GetCaption()
 	case e.Message.GetVideoMessage() != nil:
-		downloadable, ext = e.Message.GetVideoMessage(), "mp4"
+		downloadable, ext, fileType, caption = e.Message.GetVideoMessage(), "mp4", "video", e.Message.GetVideoMessage().GetCaption()
 	case e.Message.GetAudioMessage() != nil:
-		downloadable, ext = e.Message.GetAudioMessage(), "ogg"
+		downloadable, ext, fileType = e.Message.GetAudioMessage(), "ogg", "audio"
 	case e.Message.GetDocumentMessage() != nil:
-		downloadable, ext = e.Message.GetDocumentMessage(), "bin"
+		downloadable, ext, fileType, caption = e.Message.GetDocumentMessage(), "bin", "document", e.Message.GetDocumentMessage().GetCaption()
 	default:
-		return ""
+		return "", "", ""
 	}
 	data, err := acc.client.Download(context.Background(), downloadable)
 	if err != nil {
 		acc.lastError = err.Error()
-		return ""
+		return "", "", ""
 	}
 	dir := filepath.Join(s.dataDir, "received", acc.meta.Unique)
 	if os.MkdirAll(dir, 0o700) != nil {
-		return ""
+		return "", "", ""
 	}
 	name := e.Info.ID + "." + ext
 	if os.WriteFile(filepath.Join(dir, name), data, 0o600) != nil {
-		return ""
+		return "", "", ""
 	}
-	return name
+	return name, fileType, caption
 }

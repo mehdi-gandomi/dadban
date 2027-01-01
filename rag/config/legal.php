@@ -15,7 +15,7 @@ return [
         'rubika' => ['token' => env('RUBIKA_BOT_TOKEN'), 'webhook_secret' => env('RUBIKA_WEBHOOK_SECRET')],
         'whatsapp' => ['token' => env('WHATSAPP_TOKEN'), 'phone_id' => env('WHATSAPP_PHONE_ID'), 'app_secret' => env('META_APP_SECRET'), 'verify_token' => env('WHATSAPP_VERIFY_TOKEN'), 'webhook_secret' => env('WHATSAPP_WEBHOOK_SECRET')],
         // QR-linked WhatsApp via the separate Go core (not Meta official).
-        'whatsapp_qr' => ['token' => env('WHATSAPP_QR_SECRET'), 'gateway_url' => env('WHATSAPP_QR_GATEWAY_URL'), 'system_token' => env('WHATSAPP_QR_SYSTEM_TOKEN'), 'wsid' => env('WHATSAPP_QR_WSID', 1), 'unique' => env('WHATSAPP_QR_UNIQUE'), 'webhook_secret' => env('WHATSAPP_QR_WEBHOOK_SECRET')],
+        'whatsapp_qr' => ['token' => env('WHATSAPP_QR_SECRET'), 'gateway_url' => env('WHATSAPP_QR_GATEWAY_URL'), 'system_token' => env('WHATSAPP_QR_SYSTEM_TOKEN'), 'wsid' => env('WHATSAPP_QR_WSID', 1), 'unique' => env('WHATSAPP_QR_UNIQUE'), 'proxy' => env('WHATSAPP_QR_PROXY'), 'tunnel_url' => env('WHATSAPP_QR_TUNNEL_URL'), 'webhook_secret' => env('WHATSAPP_QR_WEBHOOK_SECRET')],
         'instagram' => ['token' => env('INSTAGRAM_TOKEN'), 'app_secret' => env('META_APP_SECRET'), 'verify_token' => env('INSTAGRAM_VERIFY_TOKEN'), 'webhook_secret' => env('INSTAGRAM_WEBHOOK_SECRET')],
         'email' => ['token' => env('SUPPORT_EMAIL_TOKEN'), 'webhook_secret' => env('EMAIL_WEBHOOK_SECRET')],
     ],

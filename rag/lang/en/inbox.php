@@ -18,4 +18,6 @@ return [
     'open' => 'Open',
     'pending' => 'Pending',
     'resolved' => 'Resolved',
+        'group_message' => 'WhatsApp group message',
+        'media_message' => 'WhatsApp media',
 ];

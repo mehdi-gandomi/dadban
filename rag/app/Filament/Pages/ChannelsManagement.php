@@ -35,6 +35,14 @@ class ChannelsManagement extends Page
 
     public ?string $qrWid = null;
 
+    public array $qrGroups = [];
+
+    public array $qrContacts = [];
+
+    public string $qrProxy = '';
+
+    public string $qrTunnelUrl = '';
+
     public function mount(): void
     {
         $this->botId = LegalSetting::visibleTo(auth()->user())->orderBy('id')->value('id');
@@ -143,6 +151,36 @@ class ChannelsManagement extends Page
         } catch (\Throwable $e) {
             Notification::make()->title(__('ui.muchat.channel_test_failed'))->body($e->getMessage())->danger()->send();
         }
+    }
+
+    public function loadWhatsappGroups(): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        try {
+            $this->qrGroups = app(WhatsAppQrGateway::class)->groups($bot);
+        } catch (\Throwable $e) {
+            Notification::make()->title(__('ui.muchat.channel_test_failed'))->body($e->getMessage())->danger()->send();
+        }
+    }
+
+    public function loadWhatsappContacts(): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        try {
+            $this->qrContacts = app(WhatsAppQrGateway::class)->contacts($bot);
+        } catch (\Throwable $e) {
+            Notification::make()->title(__('ui.muchat.channel_test_failed'))->body($e->getMessage())->danger()->send();
+        }
+    }
+
+    public function saveWhatsappNetwork(): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        $server = app(WhatsAppQrGateway::class)->selectedServer($bot);
+        if ($server) {
+            $server->forceFill(['proxy' => $this->qrProxy ?: null, 'tunnel_url' => $this->qrTunnelUrl ?: null])->save();
+        }
+        Notification::make()->title(__('ui.muchat.channel_qr_network_saved'))->success()->send();
     }
 
     public function syncWordPress(): void
