@@ -21,13 +21,16 @@
                 @foreach (['basic','standard','advanced'] as $tier)
                     {{ $tier }}={{ ($health['mineru']['model_ready'][$tier] ?? false) ? __('engines.model_ready') : __('engines.model_missing') }}
                 @endforeach
-                · {{ __('engines.mineru_cache') }}: {{ number_format(($health['mineru']['cache_bytes'] ?? 0) / 1048576, 1) }} MB
                 @if (($health['mineru']['download_state'] ?? '') === 'downloading')
                     · {{ __('engines.mineru_downloading') }} {{ $health['mineru']['download_tier'] ?? '' }}
                     @isset($health['mineru']['download_progress']) ({{ $health['mineru']['download_progress'] }}٪) @endisset
                 @elseif (($health['mineru']['download_state'] ?? '') === 'error')
                     · <span style="color:#dc2626">{{ $health['mineru']['download_error'] ?? '' }}</span>
                 @endif
+            </div>
+            <div style="margin-top:6px" data-testid="mineru-cache-size">
+                {{ __('engines.mineru_cache') }}:
+                <strong>{{ number_format($health['mineru']['cache_mb'] ?? (($health['mineru']['cache_bytes'] ?? 0) / 1048576), 1) }} MB</strong>
             </div>
             <div style="margin-top:8px">
                 <button type="button" wire:click="downloadMineru('basic')" wire:loading.attr="disabled">{{ __('engines.mineru_download_basic') }}</button>

@@ -32,8 +32,9 @@ test('widget socket falls back to polling instead of reconnecting forever', func
     $socket = file_get_contents(resource_path('js/socket.js'));
 
     expect($socket)->toContain('if (!key || !host)')
-        ->toContain('status(config.strings.unavailable)')
+        ->toContain("status('unavailable')")
         ->toContain('setInterval(() => { if (!subscribed) sync(); }, 5000)')
         ->toContain("subscription.bind('pusher:subscription_succeeded'")
-        ->toContain('status(config.strings.connected)');
+        ->toContain("status('connected')")
+        ->toContain("current === 'connected'");
 });

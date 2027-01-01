@@ -45,8 +45,16 @@ async function connect(config, handlers) {
         }, 8000);
     };
     armUnavailable();
+    status('connecting');
     client.connection.bind('state_change', ({current})=>{
-        if (current !== 'connected' && !subscribed) {
+        if (current === 'connected') {
+            // The websocket itself is up: show the solid green dot now.
+            // Channel subscription may still be in flight; polling above
+            // keeps messages flowing until it succeeds, but the indicator
+            // must not stay yellow on a live connection.
+            clearTimeout(unavailableTimer);
+            status('connected');
+        } else if (!subscribed) {
             status('connecting');
             armUnavailable();
         }
@@ -59,7 +67,11 @@ async function connect(config, handlers) {
         status('connected');
         sync();
     });
-    subscription.bind('pusher:subscription_error',()=>status('error'));
+    subscription.bind('pusher:subscription_error',()=>{
+        // A channel-auth hiccup on a live websocket is not a disconnect:
+        // polling fallback is already running, keep the green dot.
+        if (client.connection.state !== 'connected') status('error');
+    });
     subscription.bind('chat.updated',update);
     if (handlers.delta) subscription.bind('chat.delta',handlers.delta);
     const restore = e => { if (e.persisted) sync(); };

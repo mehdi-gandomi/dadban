@@ -43,6 +43,7 @@ class EngineTest(unittest.TestCase):
         st = mineru_status()
         self.assertEqual(st["default_tier"], "basic")
         self.assertIn("cache_bytes", st); self.assertIn("model_ready", st)
+        self.assertEqual(st["cache_mb"], round(st["cache_bytes"] / 1048576, 1))
         self.assertIn("download_state", st)
         # Heavier tiers never auto-download: without the panel download
         # they raise a precise Persian error (unless already cached).

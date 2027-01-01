@@ -36,6 +36,7 @@ MINERU_EXTS = {"pdf", "docx", "pptx", "xlsx", "doc", "ppt", "xls", "odt",
 # advanced) download ONLY when the admin presses download in the panel.
 MINERU_BASIC_MODEL_BYTES = 414 * 1024 * 1024
 _download_state = {"state": "idle", "tier": None, "error": None, "started_at": None}
+_version_cache = {"exe": None, "version": None}
 
 def _mineru_home() -> str:
     return os.environ.get("MINERU_HOME") or os.path.expanduser("~/.mineru")
@@ -62,14 +63,20 @@ def _model_ready(tier: str) -> bool:
 
 def mineru_status() -> dict:
     exe = shutil.which("mineru-kit")
-    version = None
-    if exe:
-        try:
-            out = subprocess.run([exe, "--version"], capture_output=True,
-                                 text=True, timeout=10)
-            version = (out.stdout or out.stderr).strip().splitlines()[0][:80] or None
-        except Exception:
-            version = None
+    # Health is polled by the panel with a short timeout: probing the CLI
+    # version on every call (up to 10s) could time the whole health out and
+    # the panel then showed no MinerU cache size at all. Cache it per exe.
+    if _version_cache["exe"] != exe:
+        version = None
+        if exe:
+            try:
+                out = subprocess.run([exe, "--version"], capture_output=True,
+                                     text=True, timeout=2)
+                version = (out.stdout or out.stderr).strip().splitlines()[0][:80] or None
+            except Exception:
+                version = None
+        _version_cache.update(exe=exe, version=version)
+    version = _version_cache["version"]
     cache_bytes = _dir_bytes(_mineru_home())
     downloading = _download_state["state"] == "downloading"
     progress = None
@@ -82,6 +89,7 @@ def mineru_status() -> dict:
             "tiers": list(MINERU_TIERS),
             "model_ready": {t: _model_ready(t) for t in MINERU_TIERS},
             "cache_bytes": cache_bytes,
+            "cache_mb": round(cache_bytes / 1048576, 1),
             "cache_dir": _mineru_home(),
             "download_state": _download_state["state"],
             "download_tier": _download_state["tier"],
