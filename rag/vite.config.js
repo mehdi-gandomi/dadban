@@ -1,6 +1,23 @@
 import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
+import { existsSync, utimesSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+// Heartbeat for public/hot: while this dev server is alive, keep the hot
+// file fresh. The app deletes a hot file older than 45s (AppServiceProvider),
+// so a vite service that was killed, or a PC that was switched off, can no
+// longer leave every @vite page pointing at a dead dev server (the widget
+// then sat on "connecting" because socket.js never loaded).
+const hotHeartbeat = {
+    name: 'dadban-hot-heartbeat',
+    configureServer() {
+        const hot = resolve(process.cwd(), 'public/hot');
+        const beat = () => { try { if (existsSync(hot)) { const now = new Date(); utimesSync(hot, now, now); } } catch {} };
+        const timer = setInterval(beat, 10000);
+        timer.unref?.();
+    },
+};
 
 // Dev service (docker-compose.dev.yml `vite`): HMR without rebuilding the
 // image. The bind-mounted source is watched with polling because file
@@ -15,6 +32,7 @@ export default defineConfig({
             refresh: true,
         }),
         tailwindcss(),
+        hotHeartbeat,
     ],
     server: {
         host: process.env.VITE_HOST || 'localhost',

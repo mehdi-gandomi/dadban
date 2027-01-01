@@ -134,6 +134,15 @@ if [ "$1" != "app" ]; then
 fi
 case "$1" in
   app)
+    # Dev bind mount hides the image's public/build behind the host tree.
+    # Restore the copy kept outside the bind mount (see Dockerfile) when
+    # the manifest is absent, so @vite falls back to the built assets
+    # whenever the vite dev service is not running instead of pointing
+    # at a dead dev server or 500ing with "Vite manifest not found".
+    if [ ! -f public/build/manifest.json ] && [ -d /opt/dadban-public-build ]; then
+      mkdir -p public/build
+      cp -a /opt/dadban-public-build/. public/build/ 2>/dev/null || true
+    fi
     php artisan migrate --force
     # --no-reload is load-bearing, not cosmetic: with .env watching on,
     # Laravel 13's ServeCommand strips the compose `environment:` variables

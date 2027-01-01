@@ -19,6 +19,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Stale Vite hot file guard: public/hot only exists while the Vite
+        // dev server runs, and vite.config.js touches it every 10s as a
+        // heartbeat. If it is older than 45s the dev server is gone (service
+        // stopped, container killed, PC switched off) but @vite would still
+        // point every page at the dead dev server, so socket.js never loads
+        // and the widget stays on "connecting". Drop it and let the built
+        // manifest in public/build serve the assets instead.
+        $staleHot = public_path('hot');
+        if (is_file($staleHot) && filemtime($staleHot) < time() - 45) {
+            @unlink($staleHot);
+        }
+
         $this->app->make(\Illuminate\Contracts\Debug\ExceptionHandler::class)
             ->reportable(fn (\Throwable $e) => app(\App\Services\ErrorRecorder::class)->record('app', $e));
         $record = function (string $status, $event) {
