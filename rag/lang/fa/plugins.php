@@ -1,0 +1,21 @@
+<?php
+return [
+ 'title'=>'افزونه‌ها','health'=>['ok'=>'سالم'],
+ 'errors'=>['unknown'=>'افزونه شناخته نشد.','cross_tenant'=>'این ربات متعلق به سازمان دیگری است.',
+  'dependency'=>'اول افزونه وابسته را روشن کنید: :plugin','plan'=>'این افزونه در پلن فعلی فعال نیست.',
+  'disabled'=>'این افزونه خاموش است.','consent'=>'بدون رضایت کاربر ثبت نمی‌شود.',
+  'cap'=>'سقف پیام پیگیری پر شده است.','fallback'=>'افزونه خطا داد و مسیر اصلی ادامه پیدا کرد.'],
+ 'guided_buying'=>['name'=>'راهنمای خرید','description'=>'پیشنهاد چند محصول با دلیل و قیمت و موجودی','reason'=>'متناسب با نیاز و بودجه اعلام‌شده'],
+ 'store_deep'=>['name'=>'اتصال عمیق فروشگاه','description'=>'موجودی و سفارش و شعبه با تازگی داده','fresh'=>'داده فروشگاه تازه است.','stale'=>'داده فروشگاه کهنه است؛ قیمت و موجودی قطعی اعلام نمی‌شود.'],
+ 'telegram_bale'=>['name'=>'کانال تلگرام و بله','description'=>''],
+ 'whatsapp_instagram'=>['name'=>'کانال واتساپ و اینستاگرام','description'=>''],
+ 'lead_profile'=>['name'=>'سرنخ و پروفایل مشتری','description'=>''],
+ 'image_diagnosis'=>['name'=>'تشخیص اولیه از عکس','description'=>''],
+ 'blog_content'=>['name'=>'تولید محتوای وبلاگ','description'=>''],
+ 'crm_followup'=>['name'=>'پیگیری و CRM سبک','description'=>''],
+ 'phone_support'=>['name'=>'پشتیبانی تلفنی','description'=>''],
+ 'voice_reply'=>['name'=>'پاسخ صوتی','description'=>''],
+ 'operator_copilot'=>['name'=>'کوپایلوت اپراتور','description'=>''],
+ 'inchat_order'=>['name'=>'سفارش و پرداخت داخل چت','description'=>''],
+ 'custom_plugin'=>['name'=>'افزونه اختصاصی مشتری','description'=>''],
+];
