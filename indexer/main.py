@@ -1,7 +1,9 @@
-"""Optional Python knowledge worker (contract v3, internal only).
+"""Python knowledge worker (contract v4, internal only).
 
-Laravel owns data/tenant/plans; worker is stateless. Chunking keeps
-contract v2 shape; extract/embed/rerank/graph are v3 additions.
+Laravel owns data/tenant/plans/panel; worker is stateless. Spec:
+docs/engine-spec-fa.md. Every call carries organization_id, bot_id,
+cost_cap and deadline_ms; failures return a precise Persian message so
+Laravel can fall back to its own path.
 """
 import time
 from fastapi import FastAPI
@@ -9,7 +11,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from chunker import CONTRACT as CHUNK_CONTRACT, _hazm, chunks
-from worker_core import CONTRACT, WorkerError, embed, extract, graph_extract, rerank
+from engine import extract_document, mineru_status, search
+from worker_core import CONTRACT, WorkerError, embed, graph_extract, rerank
 
 app = FastAPI(title="danagoo-indexer")
 
@@ -24,11 +27,22 @@ class ChunkRequest(Envelope):
 class ExtractRequest(Envelope):
     filename: str
     content_b64: str
+    engine: str = "auto"
+    mineru_tier: str = "flash"
+    mineru_enabled: bool = True
 class EmbedRequest(Envelope):
     texts: list[str]
 class RerankRequest(Envelope):
     query: str
     candidates: list[str]
+class SearchRequest(Envelope):
+    query: str
+    candidates: list[dict]
+    query_embedding: list[float] | None = None
+    limit: int = 8
+    threshold: float = 0.45
+    hybrid: bool = True
+    rerank: bool = True
 class GraphRequest(Envelope):
     chunks: list[str]
     profile: str = "generic"
@@ -47,32 +61,52 @@ async def worker_error(_, exc: WorkerError):
 
 @app.get("/health")
 def health():
+    mineru = mineru_status()
     return {"ok": True, "engine": "python", "contract": CONTRACT,
             "chunk_contract": CHUNK_CONTRACT, "hazm": _hazm is not None,
-            "capabilities": ["chunk", "extract", "embed-local",
-                             "rerank-local", "graph-extract"]}
+            "mineru": mineru,
+            "capabilities": ["chunk", "extract", "embed-local", "rerank-local",
+                             "search-hybrid", "graph-extract"]
+                            + (["mineru"] if mineru["installed"] else [])}
 
 @app.post("/chunk")
 def chunk(req: ChunkRequest):
-    return {"engine": "python", "contract": CHUNK_CONTRACT,
-            "hazm": _hazm is not None, "chunks": chunks(req.text)}
+    if req.organization_id or req.bot_id:
+        _guard(req, time.time())
+    return {"ok": True, "engine": "python", "contract": CONTRACT,
+            "chunk_contract": CHUNK_CONTRACT, "hazm": _hazm is not None,
+            "chunks": chunks(req.text)}
 
 @app.post("/extract")
 def extract_ep(req: ExtractRequest):
-    _guard(req, time.time())
-    return {"ok": True, "contract": CONTRACT, **extract(req.filename, req.content_b64)}
+    started = time.time(); _guard(req, started)
+    result = extract_document(req.filename, req.content_b64, req.engine,
+                              req.mineru_tier, req.deadline_ms, req.mineru_enabled)
+    _guard(req, started)
+    return {"ok": True, "contract": CONTRACT, "estimated_cost": 0, **result}
 
 @app.post("/embed")
 def embed_ep(req: EmbedRequest):
-    _guard(req, time.time())
-    return {"ok": True, "contract": CONTRACT, **embed(req.texts)}
+    started = time.time(); _guard(req, started)
+    result = embed(req.texts); _guard(req, started)
+    return {"ok": True, "contract": CONTRACT, "estimated_cost": 0, **result}
 
 @app.post("/rerank")
 def rerank_ep(req: RerankRequest):
-    _guard(req, time.time())
-    return {"ok": True, "contract": CONTRACT, **rerank(req.query, req.candidates)}
+    started = time.time(); _guard(req, started)
+    result = rerank(req.query, req.candidates); _guard(req, started)
+    return {"ok": True, "contract": CONTRACT, "estimated_cost": 0, **result}
+
+@app.post("/search")
+def search_ep(req: SearchRequest):
+    started = time.time(); _guard(req, started)
+    result = search(req.query, req.candidates, req.query_embedding,
+                    req.limit, req.threshold, req.hybrid, req.rerank)
+    _guard(req, started)
+    return {"ok": True, "contract": CONTRACT, "estimated_cost": 0, **result}
 
 @app.post("/graph/extract")
 def graph_ep(req: GraphRequest):
-    _guard(req, time.time())
-    return {"ok": True, "contract": CONTRACT, **graph_extract(req.chunks, req.profile)}
+    started = time.time(); _guard(req, started)
+    result = graph_extract(req.chunks, req.profile); _guard(req, started)
+    return {"ok": True, "contract": CONTRACT, "estimated_cost": 0, **result}

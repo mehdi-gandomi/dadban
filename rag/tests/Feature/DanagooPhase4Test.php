@@ -28,7 +28,7 @@ test('phase4 toggles default off and graph off means no expansion', function () 
 
 test('graph build sync delete and cross-tenant isolation', function () {
     Http::fake(['*/graph/extract' => Http::response([
-        'contract' => 'rag-contract-v3',
+        'contract' => 'rag-contract-v4',
         'entities' => [['name' => 'مهلت اعتراض', 'type' => 'term', 'chunks' => [0]]],
         'relations' => [['from' => 'مهلت اعتراض', 'to' => 'ماده ۵', 'relation' => 'co_occurs', 'chunk_index' => 0]],
     ])]);

@@ -6,10 +6,10 @@ the worker stores nothing. Capabilities: extract, embed (local),
 rerank (local), graph-extract. All optional, toggled per bot in Laravel,
 with automatic fallback to Laravel on any failure.
 """
-import base64, csv, hashlib, html, io, json, math, re, time, zipfile
+import base64, csv, hashlib, html, io, json, math, os, re, shutil, subprocess, tempfile, time, zipfile
 from chunker import clean
 
-CONTRACT = "rag-contract-v3"
+CONTRACT = "rag-contract-v4"
 
 class WorkerError(Exception):
     def __init__(self, code, message_fa):
@@ -70,6 +70,21 @@ def extract(filename: str, content_b64: str) -> dict:
         if len(text.strip()) < 20:
             raise WorkerError("pdf_scan_ocr_needed",
                 "این PDF اسکن است و متن ندارد؛ OCR لازم است یا نسخهٔ متنی بدهید.")
+    elif ext in ("xlsx", "pptx"):
+        try:
+            z = zipfile.ZipFile(io.BytesIO(raw))
+            names = [n for n in z.namelist()
+                     if (ext == "xlsx" and (n.startswith("xl/worksheets/sheet") or n == "xl/sharedStrings.xml"))
+                     or (ext == "pptx" and n.startswith("ppt/slides/slide"))]
+            parts = []
+            for n in sorted(names):
+                xml = z.read(n).decode("utf-8", "replace")
+                xml = re.sub(r"</(?:row|a:p)>", "\n", xml)
+                xml = re.sub(r"</(?:c|a:tc)>", " | ", xml)
+                parts.append(html.unescape(re.sub(r"<[^>]+>", " ", xml)))
+            text = "\n".join(parts)
+        except Exception:
+            raise WorkerError("bad_office", "فایل آفیس خراب است؛ نسخهٔ سالم را بارگذاری کنید.")
     elif ext in ("png", "jpg", "jpeg", "tiff", "webp"):
         try:
             import pytesseract
@@ -79,7 +94,7 @@ def extract(filename: str, content_b64: str) -> dict:
             raise WorkerError("ocr_tool_missing",
                 "OCR در کارگر فعال نیست؛ متن تصویر را دستی وارد کنید یا OCR را نصب کنید.")
     else:
-        raise WorkerError("unsupported", "این قالب پشتیبانی نمی‌شود؛ txt یا md یا csv یا docx یا pdf بدهید.")
+        raise WorkerError("unsupported", "این قالب پشتیبانی نمی‌شود؛ txt یا md یا csv یا docx یا xlsx یا pptx یا pdf بدهید.")
     text = clean(text)
     if not text:
         raise WorkerError("no_text", "متنی از فایل درنیامد؛ فایل را بررسی کنید.")

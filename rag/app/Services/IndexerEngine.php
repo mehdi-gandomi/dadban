@@ -16,6 +16,12 @@ class IndexerEngine
 {
     public static function engine(): string
     {
+        // Engine panel (docs/engine-spec-fa.md) wins; legacy panel key and
+        // env remain as fallbacks so existing installs keep their choice.
+        $processing = EngineSettings::processing();
+        if ($processing !== 'laravel') {
+            return 'python';
+        }
         $panel = AppSetting::get('indexer_engine');
         $engine = $panel ?: (string) config('legal.indexing.engine', 'laravel');
 
@@ -58,7 +64,7 @@ class IndexerEngine
 
             return $pairs;
         } catch (\Throwable $e) {
-            if (config('legal.indexing.indexer_fallback', true)) {
+            if (EngineSettings::fallback()) {
                 // Never silent: record, then chunk natively so indexing
                 // still completes; panel error log shows the worker issue.
                 app(ErrorRecorder::class)->record('indexer', $e);

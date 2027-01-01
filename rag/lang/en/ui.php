@@ -10,6 +10,7 @@ return [
         'llm' => 'مدیریت LLM',
         'mcp' => 'سرورهای MCP',
         'usage' => 'گزارش مصرف',
+        'engines' => 'Processing engines',
         'voice' => 'مدیریت ویس',
         'services' => 'سرویس‌ها',
         'error_log' => 'لاگ خطاها',

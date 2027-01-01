@@ -44,6 +44,15 @@ return [
         'engine' => env('INDEXER_ENGINE', 'laravel'),
         'indexer_url' => env('INDEXER_URL', 'http://indexer:8091'),
         'indexer_fallback' => filter_var(env('INDEXER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
+        // Engine defaults (docs/engine-spec-fa.md); panel overrides per
+        // organization and per bot, effective on the next request.
+        'engines' => [
+            'processing' => env('ENGINE_PROCESSING', 'laravel'),
+            'embedding' => env('ENGINE_EMBEDDING', 'provider'),
+            'search' => env('ENGINE_SEARCH', 'laravel'),
+            'mineru_enabled' => filter_var(env('MINERU_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+            'mineru_tier' => env('MINERU_TIER', 'flash'),
+        ],
         // Fair queue: max simultaneous indexing jobs per organization
         // (plan limit index_concurrency overrides). Higher plans use
         // the index-high queue; workers should listen to both.

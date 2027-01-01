@@ -308,22 +308,25 @@ services:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
 
-  # Optional Python indexer worker (Persian normalization + article-aware
-  # chunking). NOT started by plain `docker compose up`; Laravel native
-  # chunking is the default. To use it:
-  #   docker compose --profile indexer up -d indexer
-  # then switch the engine in the panel (منابع دانش -> موتور قطعه‌بندی)
-  # or set INDEXER_ENGINE=python. If the worker is down, indexing falls
-  # back to Laravel and logs the error (INDEXER_FALLBACK=false to fail).
+  # Python knowledge worker (contract v4, docs/engine-spec-fa.md):
+  # processing/embedding/search engines, MinerU document extraction.
+  # Starts with every other service; engine choice lives in the panel
+  # (موتورهای پردازش) and switching needs no restart. MinerU itself is
+  # opt-in at build time because it is large:
+  #   INSTALL_MINERU=1 docker compose up -d --build indexer
+  # If the worker is down, Laravel fallback keeps the product up.
   indexer:
-    profiles: ["indexer"]
     build:
       context: ./indexer
       args:
         INSTALL_HAZM: ${INSTALL_HAZM:-0}
+        INSTALL_MINERU: ${INSTALL_MINERU:-0}
     image: dadban-indexer:latest
+    environment:
+      MINERU_ENABLED: ${MINERU_ENABLED:-1}
+      MINERU_TIER: ${MINERU_TIER:-flash}
     ports:
-      - "127.0.0.1:8091:8091"
+      - "127.0.0.1:${INDEXER_PORT:-8091}:8091"
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/health')"]
@@ -331,8 +334,6 @@ services:
       timeout: 5s
       start_period: 10s
       retries: 3
-
-
 
 volumes:
   dadban-db:

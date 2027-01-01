@@ -83,10 +83,10 @@ class DeskController extends Controller
         $this->authorizeBot($r, $bot);
         $source ??= new LegalSource;
         abort_if($source->exists && $source->bot_id != $bot->id, 404);
-        $data = $r->validate(['title' => 'required|string|max:200', 'url' => 'required|url:http,https|max:2000', 'body' => 'nullable|required_without:file|string|max:500000', 'file' => 'nullable|file|mimes:txt,md,csv,pdf,docx,xlsx|max:10240', 'auto_sync' => 'sometimes|boolean']);
+        $data = $r->validate(['title' => 'required|string|max:200', 'url' => 'required|url:http,https|max:2000', 'body' => 'nullable|required_without:file|string|max:500000', 'file' => 'nullable|file|mimes:txt,md,csv,pdf,docx,xlsx,pptx|max:10240', 'auto_sync' => 'sometimes|boolean']);
         if ($r->hasFile('file')) {
             try {
-                $extracted = app(DocumentExtractor::class)->extract($r->file('file'));
+                $extracted = app(DocumentExtractor::class)->extractForBot($r->file('file'), $bot);
             } catch (\Throwable $e) {
                 throw ValidationException::withMessages(['file' => $e->getMessage()]);
             }

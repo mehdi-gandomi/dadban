@@ -393,13 +393,13 @@ class KnowledgeManagement extends Page
         $this->validate([
             'botId' => 'required|exists:legal_settings,id',
             'files' => 'required|array|min:1|max:20',
-            'files.*' => 'file|mimes:txt,md,csv,pdf,docx,xlsx|max:10240',
+            'files.*' => 'file|mimes:txt,md,csv,pdf,docx,xlsx,pptx|max:10240',
         ], [], ['botId' => __('ui.knowledge_management.s1'), 'files' => __('ui.knowledge_management.s2')]);
         $ok = 0;
         $failed = [];
         foreach ($this->files as $file) {
             try {
-                $extracted = app(DocumentExtractor::class)->extract($file);
+                $extracted = app(DocumentExtractor::class)->extractForBot($file, LegalSetting::find($this->botId));
                 $source = LegalSource::create([
                     'bot_id' => $this->botId,
                     'title' => pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME),

@@ -2,11 +2,45 @@
 
 namespace App\Services;
 
+use App\Models\LegalSetting;
 use Illuminate\Http\UploadedFile;
 use RuntimeException;
 
 class DocumentExtractor
 {
+    /**
+     * Extract with the bot's chosen engine (docs/engine-spec-fa.md):
+     * python/mineru go to the worker, any failure falls back to the
+     * Laravel extractor and is recorded — upload never breaks on engine.
+     */
+    public function extractForBot(UploadedFile $file, ?LegalSetting $bot): array
+    {
+        $engine = EngineSettings::processing($bot);
+        if ($bot && $engine !== 'laravel') {
+            try {
+                $result = app(PythonWorker::class)->extract(
+                    $bot, $file->getClientOriginalName(), (string) file_get_contents($file->getRealPath()));
+                $body = PersianText::clean((string) ($result['text'] ?? ''));
+                if ($body === '') {
+                    throw new RuntimeException(__('knowledge.extract_no_text'));
+                }
+
+                return ['type' => strtolower($file->getClientOriginalExtension()),
+                    'body' => $body, 'engine_used' => $result['engine_used'] ?? $engine,
+                    'fallback_reason_fa' => $result['fallback_reason_fa'] ?? null];
+            } catch (\Throwable $e) {
+                app(ErrorRecorder::class)->record('engine-extract', $e, $bot->id);
+                if (! EngineSettings::fallback($bot)) {
+                    throw $e;
+                }
+            }
+        }
+        $result = $this->extract($file);
+        $result['engine_used'] = 'laravel';
+
+        return $result;
+    }
+
     /** Extract plain text from txt/md/csv/docx/xlsx/pdf uploads. */
     public function extract(UploadedFile $file): array
     {
@@ -16,6 +50,7 @@ class DocumentExtractor
             'txt', 'md', 'csv' => (string) file_get_contents($path),
             'docx' => $this->zipXml($path, 'word/document.xml'),
             'xlsx' => $this->xlsx($path),
+            'pptx' => $this->pptx($path),
             'pdf' => $this->pdf($path),
             default => throw new RuntimeException(__('knowledge.extract_unsupported')),
         };
@@ -99,6 +134,24 @@ class DocumentExtractor
         }
 
         return implode("\n", $lines);
+    }
+
+    private function pptx(string $path): string
+    {
+        $entries = $this->zipEntries($path);
+        $slides = array_filter(array_keys($entries),
+            fn ($n) => preg_match('#^ppt/slides/slide\d+\.xml$#', $n));
+        sort($slides, SORT_NATURAL);
+        if (! $slides) {
+            throw new RuntimeException(__('knowledge.extract_invalid_office'));
+        }
+        $out = [];
+        foreach ($slides as $name) {
+            $xml = preg_replace('/<\/a:p>/', "\n", $entries[$name]);
+            $out[] = html_entity_decode(strip_tags($xml), ENT_QUOTES, 'UTF-8');
+        }
+
+        return implode("\n\n", $out);
     }
 
     /**

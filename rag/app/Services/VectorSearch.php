@@ -117,7 +117,7 @@ class VectorSearch
 
     private function embedOnce(LegalSetting $bot, array $texts): array
     {
-        if ($bot->rag_local_embedding) {
+        if (EngineSettings::embedding($bot) === 'python-local') {
             try {
                 return app(PythonWorker::class)->embed($bot, $texts);
             } catch (\Throwable $e) {
@@ -237,6 +237,44 @@ class VectorSearch
         $vector = $this->embed($bot, [$query])[0];
         $timings['embedding_ms'] = $this->elapsedMs($embedStarted);
 
+        // Python search engine (docs/engine-spec-fa.md): Laravel reads
+        // tenant-filtered candidates, Python does hybrid fusion, rerank
+        // and abstention. Any worker failure falls back to Laravel below.
+        if (EngineSettings::search($bot) === 'python') {
+            try {
+                $rows = $base()->addSelect([...$this->columns(), 'k.embedding'])
+                    ->when(Schema::hasColumn('knowledge_chunks', 'search_text'),
+                        fn ($q) => $q->addSelect('k.search_text'))
+                    ->limit((int) config('legal.indexing.python_search_candidates', 2000))->get()
+                    ->map(function ($row) {
+                        $data = $this->shape($row, true);
+                        $data['embedding'] = is_string($row->embedding)
+                            ? json_decode($row->embedding, true) : $row->embedding;
+                        $data['search_text'] = $row->search_text ?? null;
+                        unset($data['media_meta']);
+
+                        return $data;
+                    })->all();
+                $result = app(PythonWorker::class)->search($bot, $query, $rows, $vector,
+                    $limit, $threshold, $preview || (bool) ($bot->rag_hybrid ?? true),
+                    $preview || (bool) ($bot->rag_rerank ?? true));
+                $refs = array_map(fn ($ref) => self::withMedia($ref), $result['refs'] ?? []);
+                $timings['retrieval_ms'] = $this->elapsedMs($retrievalStarted ?? $started);
+                $timings['total_ms'] = $this->elapsedMs($started);
+                if (! $preview && $refs) {
+                    try { app(KnowledgeLoop::class)->recordHits($refs); } catch (\Throwable) {}
+                }
+
+                return ['refs' => $refs, 'timings' => $timings,
+                    'metadata_filter' => ['applied' => $appliedFilters, 'fallback' => false],
+                    'threshold' => $threshold, 'engine_used' => 'python'];
+            } catch (\Throwable $e) {
+                app(ErrorRecorder::class)->record('engine-search', $e, $bot->id);
+                if (! EngineSettings::fallback($bot)) {
+                    throw $e;
+                }
+            }
+        }
         $retrievalStarted = hrtime(true);
         // Opt-in per bot (panel toggle): off = the exact old
         // semantic-only path. The panel retrieval test previews the
