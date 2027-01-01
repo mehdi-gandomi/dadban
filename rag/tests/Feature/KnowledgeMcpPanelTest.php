@@ -159,7 +159,7 @@ test('welcome message is per-bot configurable with dadban default', function () 
     expect($bot->fresh()->welcome)->toBe('سلام، من پاسخگوی فروشگاه هستم.');
 });
 
-test('knowledge answer is chatty with clean citation and streams words', function () {
+test('knowledge answer is a direct human explanation, sources separate, and streams words', function () {
     $bot = LegalSetting::create(['name' => 'دادبان']);
     LegalSource::create(['bot_id' => $bot->id, 'title' => 'قانون فسخ', 'url' => 'https://example.test/law', 'active' => true,
         'body' => 'شرایط فسخ قرارداد شامل خیار شرط است و باید در مهلت مقرر اعمال شود.']);
@@ -168,7 +168,9 @@ test('knowledge answer is chatty with clean citation and streams words', functio
         function ($delta) use (&$deltas) {
             $deltas[] = $delta;
         });
-    expect($result['body'])->toContain('بر اساس منبع «قانون فسخ» [1]')
+    expect($result['body'])->toContain('فسخ')
+        ->and($result['body'])->not->toContain('بر اساس منبع')
+        ->and($result['body'])->not->toContain('[1]')
         ->and($result['body'])->not->toContain('نزدیک‌ترین نتیجهٔ جست‌وجو')
         ->and($result['refs'][0]['title'])->toBe('قانون فسخ')
         ->and($result['refs'][0]['url'])->toBe('https://example.test/law')

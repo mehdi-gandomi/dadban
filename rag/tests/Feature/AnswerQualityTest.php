@@ -54,15 +54,17 @@ test('model answer without bracket citations is kept, not replaced by raw chunk'
         ->and($result['refs'])->not->toBeEmpty();
 });
 
-test('model failure falls back to clean quoted excerpt without diagnostics or literal newline', function () {
+test('model failure falls back to a direct human answer without raw citations or diagnostics', function () {
     config(['legal.providers.avalai.key' => 'test']);
     Http::fake(['*' => Http::response(['error' => ['message' => 'down']], 500)]);
     $bot = LegalSetting::create(['name' => 'دادبان', 'provider' => 'avalai', 'model' => 'chat-x', 'dadras' => true]);
     LegalSource::create(['bot_id' => $bot->id, 'title' => 'قانون', 'url' => '', 'active' => true,
         'body' => 'ماده ۱۵۰ اگر متهم قبل از صدور حکم مبتلا به جنون شود تعقیب متوقف می‌شود. ماده ۲۳۹ قرار بازداشت موقت باید مستدل باشد.']);
     $result = app(LegalAnswer::class)->answer('اگه متهم قبل از صدور حکم مبتلا به جنون بشه چی میشه؟', true, $bot);
-    expect($result['body'])->toContain('> ')
-        ->and($result['body'])->toContain('جنون')
+    expect($result['body'])->toContain('جنون')
+        ->and($result['body'])->not->toContain('> ')
+        ->and($result['body'])->not->toContain('بر اساس منبع')
+        ->and($result['body'])->not->toContain('[1]')
         ->and($result['body'])->not->toContain('\\n')
         ->and($result['body'])->not->toContain('دادرس')
         ->and($result['body'])->not->toContain('پاسخ مستند مدل دریافت نشد');

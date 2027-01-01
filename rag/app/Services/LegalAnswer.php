@@ -148,17 +148,9 @@ class LegalAnswer
                 return $qaAnswer;
             }
         }
-        if (! empty($refs[0]['article_id'])) {
-            $article = KnowledgeArticle::where('bot_id', $settings->id)->where('status', 'published')->find($refs[0]['article_id']);
-            if ($article) {
-                $body = trim(($article->summary ? $article->summary."\n\n" : '').$this->excerptAnswer($q, $refs[0]));
-                foreach (preg_split('/(?<=\s)/u', $body) as $word) {
-                    $emit($word);
-                }
-
-                return ['body' => $body, 'refs' => $this->enrichContentRefs(array_slice($refs, 0, 4))];
-            }
-        }
+        // Article/tutorial refs are suggestions below the answer;
+        // the answer itself is written directly for the question,
+        // never the article summary plus a quoted chunk.
         if (! empty($refs[0]['tutorial_id'])) {
             $tutorial = KnowledgeTutorial::where('bot_id', $settings->id)->where('active', true)->find($refs[0]['tutorial_id']);
             if ($tutorial) {
@@ -174,9 +166,10 @@ class LegalAnswer
                     // model reply without [n] markers is still usable;
                     // discarding it used to dump the raw chunk instead.
                     // Only out-of-range markers are removed.
-                    $answer = preg_replace_callback('/\[(\d+)\]/', fn ($m) => (int) $m[1] >= 1 && (int) $m[1] <= count($refs) ? $m[0] : '', $answer);
+                    $refs = $this->enrichContentRefs($refs);
+                    $body = $this->withInlineImage($this->cleanHumanAnswer($answer), $refs);
 
-                    return ['body' => $this->appendCatalog($warning.trim($answer), $q, $settings), 'refs' => $this->enrichContentRefs($refs)];
+                    return ['body' => $this->appendCatalog($warning.$body, $q, $settings), 'refs' => $refs];
                 }
             } catch (Throwable $e) {
                 app(ErrorRecorder::class)->record('llm', $e, $settings->id);
@@ -184,12 +177,13 @@ class LegalAnswer
             // Model unavailable: fall through to the clean excerpt below.
         }
 
-        $body = $warning.$this->excerptAnswer($q, $refs[0]);
+        $refs = $this->enrichContentRefs($refs);
+        $body = $warning.$this->withInlineImage($this->directAnswer($q, $refs[0]), $refs);
         foreach (preg_split('/(?<=\s)/u', $body) as $word) {
             $emit($word);
         }
 
-        return ['body' => $this->appendCatalog($body, $q, $settings), 'refs' => $this->enrichContentRefs($refs)];
+        return ['body' => $this->appendCatalog($body, $q, $settings), 'refs' => $refs];
     }
 
     private function filterContentAccess(array $refs, LegalSetting $settings): array
@@ -355,6 +349,8 @@ class LegalAnswer
                 if ($article) {
                     $ref += ['link_type' => 'article', 'link_url' => $article->publicUrl(), 'link_label' => __('media.read_article')];
                     $ref['url'] = $article->publicUrl();
+                    $ref['suggestion'] = true;
+                    $ref['text'] = mb_strimwidth(trim((string) ($article->summary ?: '')), 0, 220, '…');
                     if (empty($ref['media'])) {
                         $ref['media'] = $this->articleMedia($article);
                     }
@@ -364,6 +360,8 @@ class LegalAnswer
                 if ($tutorial?->slug) {
                     $ref += ['link_type' => 'tutorial', 'link_url' => $tutorial->publicUrl(), 'link_label' => __('media.view_tutorial')];
                     $ref['url'] = $tutorial->publicUrl();
+                    $ref['suggestion'] = true;
+                    $ref['text'] = mb_strimwidth(trim((string) ($tutorial->description ?: '')), 0, 220, '…');
                 }
                 if ($tutorial && empty($ref['media']) && empty($ref['step_position'])) {
                     $ref['media'] = $this->tutorialMedia($tutorial);
@@ -539,26 +537,73 @@ class LegalAnswer
         return $body."\n\n".implode("\n", $lines);
     }
 
-    /** Clean fallback when the model cannot answer: the most relevant
-     *  sentences of the best source, quoted — never a raw chunk dump. */
-    private function excerptAnswer(string $q, array $ref): string
+    /** Direct human answer when the model cannot answer: only the
+     *  sentences that answer the question, as plain prose. Never a
+     *  quoted chunk, never "based on source ... [1]"; the article or
+     *  tutorial card below the answer is the read-more suggestion and
+     *  the compact source list stays under it. */
+    private function directAnswer(string $q, array $ref): string
     {
         $text = PersianText::clean($ref['text']);
-        $stop = explode(' ', 'و یا از به را در با برای یک چیست چه چیه است قانون ماده درباره شرایط طبق آیا هست که اگه اگر بشه شود میشه');
+        $text = preg_replace('/^#{1,6}\s+/mu', '', $text);
+        $text = preg_replace('/\[([^\]]+)\]\([^)]+\)/u', '$1', $text);
+        $stop = explode(' ', 'و یا از به را در با برای یک چیست چه چیه است قانون ماده درباره شرایط طبق آیا هست که اگه اگر بشه شود میشه چطور چگونه');
         $words = array_values(array_diff(array_unique(PersianText::tokens($q)), $stop));
         $sentences = preg_split('/(?<=[.؟!؛])\s+|\n+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [$text];
         $scored = [];
         foreach ($sentences as $i => $sentence) {
+            $sentence = trim(preg_replace('/^(مقاله|آموزش)\s*[:：]\s*/u', '', trim($sentence)));
+            if (mb_strlen($sentence) < 12) {
+                continue;
+            }
             $tokens = array_unique(PersianText::tokens($sentence));
-            $scored[] = ['i' => $i, 's' => trim($sentence), 'n' => count(array_intersect($words, $tokens))];
+            $scored[] = ['i' => $i, 's' => $sentence, 'n' => count(array_intersect($words, $tokens))];
         }
         $picked = collect($scored)->filter(fn ($x) => $x['n'] > 0)->sortByDesc('n')->take(3)->sortBy('i');
         if ($picked->isEmpty()) {
             $picked = collect($scored)->take(2);
         }
-        $quote = $picked->map(fn ($x) => $x['s'])->implode(' ');
-        $quote = mb_strimwidth($quote, 0, 700, '…');
+        $body = $picked->map(fn ($x) => $x['s'])->implode(' ');
 
-        return __('ui.legal_answer.s25').$ref['title'].'» [1]:'."\n\n> ".$quote;
+        return $this->cleanHumanAnswer(mb_strimwidth($body, 0, 700, '…'));
+    }
+
+    /** Strip raw citation machinery from a model answer: sources are
+     *  shown compactly under the answer, so the text itself reads like
+     *  a person explaining, with no [n] markers and no source preamble. */
+    private function cleanHumanAnswer(string $answer): string
+    {
+        $answer = preg_replace('/\[\d+\]/u', '', $answer);
+        $answer = preg_replace('/^\s*(بر اساس منبع|براساس منبع|طبق منبع)\s*«[^»]*»\s*[:：]?\s*/mu', '', $answer);
+        $answer = preg_replace('/^>\s*/mu', '', $answer);
+        $answer = preg_replace('/[ \t]{2,}/u', ' ', $answer);
+        $answer = preg_replace('/\s+([.،؛؟!])/u', '$1', $answer);
+
+        return trim($answer);
+    }
+
+    /** Put the topic image inside the answer text, right after the
+     *  first paragraph, like a person showing a picture while
+     *  explaining. The card below keeps title, summary and link; the
+     *  image is removed from the card so it never appears twice.
+     *  Video stays in its card under the text, playable in place. */
+    private function withInlineImage(string $body, array &$refs): string
+    {
+        foreach ($refs as &$ref) {
+            $media = $ref['media'] ?? null;
+            $url = ($media['type'] ?? null) === 'image' ? ($media['image_url'] ?? '') : '';
+            if (! $url || ! preg_match('#^(https?://|/(?!/))#', $url)) {
+                continue;
+            }
+            $alt = trim(str_replace(['[', ']', '(', ')'], '', (string) ($media['title'] ?? $ref['title'] ?? '')));
+            $image = '!['.$alt.']('.$url.')';
+            $parts = preg_split('/\n{2,}/u', $body, 2);
+            $body = count($parts) > 1 ? $parts[0]."\n\n".$image."\n\n".$parts[1] : $body."\n\n".$image;
+            $ref['media'] = null;
+            break;
+        }
+        unset($ref);
+
+        return $body;
     }
 }

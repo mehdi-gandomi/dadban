@@ -157,6 +157,7 @@ class ModelGateway
         }
         if (collect($refs)->contains(fn ($ref) => ! empty($ref['media']))) {
             $system .= "\n".__('media.safety');
+            $system .= "\n".__('media.answer_style');
         }
         $messages = [['role' => 'system', 'content' => $system]];
         if ($refs) {

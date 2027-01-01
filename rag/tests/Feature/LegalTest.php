@@ -69,6 +69,6 @@ test('optional avalai only uses cited material', function () {
     $url = '/api/widget/1';
     $this->withToken(str_repeat('d', 64));
     $r = $this->postJson($url, ['text' => 'بند نمونه', 'external' => true])->json();
-    $this->getJson($url)->assertJsonPath('messages.1.body', 'طبق متن [1]');
+    $this->getJson($url)->assertJsonPath('messages.1.body', 'طبق متن');
     Http::assertSentCount(2);
 });

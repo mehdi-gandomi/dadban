@@ -49,8 +49,15 @@ test('article cover and tutorial main video are sent as inline media refs', func
         'body' => 'آموزش تنظیم تسمه چرخ خیاطی سفت‌کردن تسمه شل', 'active' => true, 'source_type' => 'tutorial', 'tutorial_id' => $tutorial->id]);
 
     $articleAnswer = app(LegalAnswer::class)->answer('نگهداری چرخ و روغن‌کاری', true, $bot->fresh());
-    expect(collect($articleAnswer['refs'])->contains(fn ($ref) => ($ref['media']['type'] ?? null) === 'image'
-        && str_contains($ref['media']['image_url'] ?? '', '/knowledge-media/')))->toBeTrue();
+    // The topic image sits inside the answer text itself; the article
+    // card below is only the read-more suggestion, without the image
+    // repeated and without the article text dumped into it.
+    expect($articleAnswer['body'])->toContain('![')
+        ->and($articleAnswer['body'])->toContain('/knowledge-media/')
+        ->and($articleAnswer['body'])->not->toContain('بر اساس منبع')
+        ->and($articleAnswer['body'])->not->toContain('[1]')
+        ->and(collect($articleAnswer['refs'])->contains(fn ($ref) => ($ref['link_type'] ?? null) === 'article'
+            && ($ref['suggestion'] ?? false) === true))->toBeTrue();
 
     $tutorialAnswer = app(LegalAnswer::class)->answer('تنظیم تسمه چرخ خیاطی', true, $bot->fresh());
     expect(collect($tutorialAnswer['refs'])->contains(fn ($ref) => ($ref['media']['type'] ?? null) === 'video'

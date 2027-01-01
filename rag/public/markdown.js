@@ -8,6 +8,7 @@ window.dadbanMarkdown = function (source) {
     .replace(/`([^`]+)`/g, '<code dir="ltr">$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+    .replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+|\/[^\s)]+)\)/g, '<img class="dadban-img" src="$2" alt="$1" loading="lazy" style="max-width:100%;border-radius:12px;display:block;margin:8px 0">')
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
   const lines = String(source ?? '').replace(/\r\n?/g, '\n').split('\n');
   let html = '', list = null, code = null, table = null;

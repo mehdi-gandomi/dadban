@@ -131,6 +131,7 @@ return [
     'content_deleted' => 'حذف شد و فایل‌هایش پاک شد.',
     'content_edit' => 'ویرایش',
     'content_active' => 'فعال',
+    'answer_style' => 'Explain like a person sitting across from the user: answer the question directly first, in simple language with clear steps. Do not copy the source or article text and do not paste the article summary. Never write raw citations like [1] or a based-on-source preamble; sources are shown separately under the answer. Use only the given excerpts and say plainly when the answer is not in them.',
     'read_article' => 'خواندن مقاله',
     'view_tutorial' => 'مشاهدهٔ آموزش',
     'read_more' => 'مشاهدهٔ مطلب مرتبط',
