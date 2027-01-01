@@ -50,7 +50,7 @@ return [
         // Engine defaults (docs/engine-spec-fa.md); panel overrides per
         // organization and per bot, effective on the next request.
         'engines' => [
-            'processing' => env('ENGINE_PROCESSING', 'python'),
+            'processing' => env('ENGINE_PROCESSING', 'auto'),
             'embedding' => env('ENGINE_EMBEDDING', 'python-provider'),
             'search' => env('ENGINE_SEARCH', 'python'),
             'mineru_enabled' => filter_var(env('MINERU_ENABLED', true), FILTER_VALIDATE_BOOLEAN),

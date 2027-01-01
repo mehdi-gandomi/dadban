@@ -140,9 +140,9 @@ class PythonWorker
     }
 
     /** Document extraction via Python/MinerU; throws on failure. */
-    public function extract(LegalSetting $bot, string $filename, string $bytes): array
+    public function extract(LegalSetting $bot, string $filename, string $bytes, ?string $engineOverride = null): array
     {
-        $engine = EngineSettings::processing($bot);
+        $engine = $engineOverride ?: EngineSettings::processing($bot);
 
         return $this->call($bot, '/extract', [
             'filename' => $filename,

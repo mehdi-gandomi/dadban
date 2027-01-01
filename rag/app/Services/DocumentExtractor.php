@@ -9,36 +9,152 @@ use RuntimeException;
 class DocumentExtractor
 {
     /**
-     * Extract with the bot's chosen engine (docs/engine-spec-fa.md):
-     * python/mineru go to the worker, any failure falls back to the
-     * Laravel extractor and is recorded — upload never breaks on engine.
+     * Extract with the bot's chosen mode (docs/engine-spec-fa.md):
+     * auto (default) probes the document and picks the better engine,
+     * laravel/mineru force one engine. Any MinerU/worker failure falls
+     * back to the Laravel extractor and is recorded — upload never
+     * breaks on engine. The choice and its Persian reason travel with
+     * the result into the index report (legal_sources.extraction_*).
      */
     public function extractForBot(UploadedFile $file, ?LegalSetting $bot): array
     {
-        $engine = EngineSettings::processing($bot);
-        if ($bot && $engine !== 'laravel') {
+        $mode = EngineSettings::processing($bot);
+        $ext = strtolower($file->getClientOriginalExtension());
+        if (! $bot || $mode === 'laravel') {
+            return $this->withReport($this->extract($file), 'laravel', $mode,
+                __('engines.reason_manual_laravel'));
+        }
+        if ($mode === 'mineru' || $mode === 'python') {
             try {
-                $result = app(PythonWorker::class)->extract(
-                    $bot, $file->getClientOriginalName(), (string) file_get_contents($file->getRealPath()));
-                $body = PersianText::clean((string) ($result['text'] ?? ''));
-                if ($body === '') {
-                    throw new RuntimeException(__('knowledge.extract_no_text'));
-                }
-
-                return ['type' => strtolower($file->getClientOriginalExtension()),
-                    'body' => $body, 'engine_used' => $result['engine_used'] ?? $engine,
-                    'fallback_reason_fa' => $result['fallback_reason_fa'] ?? null];
+                return $this->viaWorker($file, $bot, $mode, $mode,
+                    __($mode === 'mineru' ? 'engines.reason_manual_mineru' : 'engines.reason_manual_python'));
             } catch (\Throwable $e) {
-                app(ErrorRecorder::class)->record('engine-extract', $e, $bot->id);
-                if (! EngineSettings::fallback($bot)) {
-                    throw $e;
-                }
+                return $this->fallback($file, $bot, $mode, $e);
             }
         }
-        $result = $this->extract($file);
-        $result['engine_used'] = 'laravel';
+
+        // auto: probe first, MinerU only where it actually wins.
+        $probe = $this->probe($file, $ext);
+        if ($probe['decision'] === 'laravel') {
+            return $this->withReport($this->extract($file), 'laravel', 'auto', $probe['reason']);
+        }
+        if (! EngineSettings::mineruEnabled($bot)) {
+            return $this->withReport($this->extract($file), 'laravel', 'auto',
+                __('engines.reason_mineru_off').' '.$probe['reason']);
+        }
+        try {
+            $mineru = $this->viaWorker($file, $bot, 'mineru', 'auto', $probe['reason']);
+        } catch (\Throwable $e) {
+            return $this->fallback($file, $bot, 'auto', $e, $probe['reason']);
+        }
+        if ($probe['decision'] !== 'compare') {
+            return $mineru;
+        }
+        // Office/complex: both ran, keep the better text; ties keep the
+        // current extractor (faster, page markers intact).
+        try {
+            $current = $this->extract($file);
+        } catch (\Throwable) {
+            return $mineru;
+        }
+        $mineruScore = $this->quality($mineru['body']);
+        $currentScore = $this->quality($current['body']);
+        if ($mineruScore > $currentScore * 1.05) {
+            $mineru['extraction_reason'] = __('engines.reason_compare_mineru', [
+                'mineru' => $mineruScore, 'current' => $currentScore]);
+
+            return $mineru;
+        }
+
+        return $this->withReport($current, 'laravel', 'auto',
+            __('engines.reason_compare_current', ['mineru' => $mineruScore, 'current' => $currentScore]));
+    }
+
+    private function viaWorker(UploadedFile $file, LegalSetting $bot, string $engine, string $mode, string $reason): array
+    {
+        $result = app(PythonWorker::class)->extract(
+            $bot, $file->getClientOriginalName(), (string) file_get_contents($file->getRealPath()), $engine);
+        $body = PersianText::clean((string) ($result['text'] ?? ''));
+        if ($body === '') {
+            throw new RuntimeException(__('knowledge.extract_no_text'));
+        }
+
+        return ['type' => strtolower($file->getClientOriginalExtension()),
+            'body' => $body, 'engine_used' => $result['engine_used'] ?? $engine,
+            'engine_mode' => $mode, 'extraction_reason' => $reason,
+            'fallback_reason_fa' => $result['fallback_reason_fa'] ?? null];
+    }
+
+    private function fallback(UploadedFile $file, LegalSetting $bot, string $mode, \Throwable $e, ?string $probeReason = null): array
+    {
+        app(ErrorRecorder::class)->record('engine-extract', $e, $bot->id);
+        if (! EngineSettings::fallback($bot)) {
+            throw $e;
+        }
+
+        return $this->withReport($this->extract($file), 'laravel', $mode,
+            trim(($probeReason ? $probeReason.' ' : '').__('engines.reason_fallback', ['error' => $e->getMessage()])));
+    }
+
+    private function withReport(array $result, string $engineUsed, string $mode, string $reason): array
+    {
+        $result['engine_used'] = $engineUsed;
+        $result['engine_mode'] = $mode;
+        $result['extraction_reason'] = $reason;
 
         return $result;
+    }
+
+    /**
+     * Auto probe: healthy text layer -> current extractor; scan, image,
+     * thin/garbled text -> MinerU; office/complex structure -> compare
+     * both and keep the better text.
+     *
+     * @return array{decision: string, reason: string}
+     */
+    private function probe(UploadedFile $file, string $ext): array
+    {
+        if (in_array($ext, ['txt', 'md', 'csv'], true)) {
+            return ['decision' => 'laravel', 'reason' => __('engines.reason_plain_text')];
+        }
+        if (in_array($ext, ['png', 'jpg', 'jpeg', 'tiff', 'webp', 'bmp'], true)) {
+            return ['decision' => 'mineru', 'reason' => __('engines.reason_image_scan')];
+        }
+        if ($ext === 'pdf') {
+            $path = $file->getRealPath();
+            $text = $this->runTool(['pdftotext', '-layout', '-enc', 'UTF-8', $path, '-'], 60) ?? '';
+            $naive = $this->pdfNaive($path);
+            if (mb_strlen($naive) > mb_strlen($text)) {
+                $text = $naive;
+            }
+            $letters = mb_strlen(preg_replace('/[^\p{L}\p{N}]+/u', '', $text) ?? '');
+            $pages = max(1, substr_count($text, "\f"));
+            $garbage = mb_strlen($text) > 0
+                ? substr_count($text, "\u{FFFD}") / max(1, mb_strlen($text)) : 1.0;
+            if ($letters / $pages >= 100 && $garbage < 0.02) {
+                return ['decision' => 'laravel', 'reason' => __('engines.reason_healthy_text_layer', [
+                    'pages' => $pages, 'letters' => $letters])];
+            }
+
+            return ['decision' => 'mineru', 'reason' => __('engines.reason_scan_or_thin_text', [
+                'pages' => $pages, 'letters' => $letters])];
+        }
+        if (in_array($ext, ['docx', 'xlsx', 'pptx', 'doc', 'xls', 'ppt', 'odt', 'ods', 'odp', 'epub', 'html', 'htm', 'rtf'], true)) {
+            return ['decision' => 'compare', 'reason' => __('engines.reason_office_compare')];
+        }
+
+        return ['decision' => 'laravel', 'reason' => __('engines.reason_plain_text')];
+    }
+
+    /** Comparable text quality: letters + table/heading structure - garbage. */
+    private function quality(string $text): int
+    {
+        $letters = mb_strlen(preg_replace('/[^\p{L}\p{N}]+/u', '', $text) ?? '');
+        $tableRows = preg_match_all('/^\|.+\|$/m', $text);
+        $headings = preg_match_all('/^#{1,6}\s/m', $text);
+        $garbage = substr_count($text, "\u{FFFD}");
+
+        return $letters + $tableRows * 40 + $headings * 20 - $garbage * 10;
     }
 
     /** Extract plain text from txt/md/csv/docx/xlsx/pdf uploads. */
@@ -95,7 +211,7 @@ class DocumentExtractor
         if (! isset($entries[$entry])) {
             throw new RuntimeException(__('knowledge.extract_invalid_office'));
         }
-        $xml = preg_replace('/<w:p[ >]/', "\n<w:p ", $entries[$entry]);
+        $xml = preg_replace('/<w:p(?=[ >])/', "\n<w:p", $entries[$entry]);
 
         return html_entity_decode(strip_tags($xml), ENT_QUOTES, 'UTF-8');
     }

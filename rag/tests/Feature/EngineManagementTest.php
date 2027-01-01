@@ -21,9 +21,9 @@ function engineBot(array $attrs = []): LegalSetting
     ], $attrs));
 }
 
-test('engine defaults are python and org default then bot override wins', function () {
+test('engine defaults are auto and org default then bot override wins', function () {
     $bot = engineBot();
-    expect(EngineSettings::effective($bot)['processing'])->toBe('python')
+    expect(EngineSettings::effective($bot)['processing'])->toBe('auto')
         ->and(EngineSettings::effective($bot)['embedding'])->toBe('python-provider')
         ->and(EngineSettings::effective($bot)['search'])->toBe('python');
     EngineSettings::setOrgDefault('processing', 'mineru');
@@ -122,4 +122,73 @@ test('instant switch applies next request and same-provider vectors stay valid',
     $profile = app(VectorSearch::class)->profile($bot);
     EngineSettings::setOrgDefault('embedding', 'provider');
     expect(app(VectorSearch::class)->profile($bot->fresh()))->toBe($profile);
+});
+
+test('auto is the default processing mode', function () {
+    $bot = engineBot();
+    expect(EngineSettings::processing($bot))->toBe('auto');
+});
+
+test('auto keeps plain text and healthy pdf on the current extractor', function () {
+    $bot = engineBot();
+    Http::fake(['*' => Http::response('should not be called', 500)]);
+    $txt = UploadedFile::fake()->createWithContent('note.txt', 'متن ساده درباره روغن‌کاری چرخ خیاطی و ماسوره');
+    $result = app(DocumentExtractor::class)->extractForBot($txt, $bot);
+    expect($result['engine_used'])->toBe('laravel')
+        ->and($result['engine_mode'])->toBe('auto')
+        ->and($result['extraction_reason'])->toContain('خودکار');
+    Http::assertNothingSent();
+
+    $line = str_repeat('Article text about sewing machine maintenance. ', 8);
+    $pdf = "%PDF-1.4\n1 0 obj<</Length 400>>stream\nBT ($line) Tj ET\nendstream\nendobj\n%%EOF";
+    $file = UploadedFile::fake()->createWithContent('law.pdf', $pdf);
+    $result = app(DocumentExtractor::class)->extractForBot($file, $bot);
+    expect($result['engine_used'])->toBe('laravel')
+        ->and($result['extraction_reason'])->toContain('لایهٔ متن');
+    Http::assertNothingSent();
+});
+
+test('auto sends scan-like pdf and document image to mineru', function () {
+    $bot = engineBot();
+    Http::fake(['*/extract' => Http::response([
+        'ok' => true, 'contract' => 'rag-contract-v4', 'engine_used' => 'mineru',
+        'text' => 'متن اسکن‌شده درباره تنظیم تسمه و ماسوره چرخ خیاطی',
+    ])]);
+    $scan = UploadedFile::fake()->createWithContent('scan.pdf', "%PDF-1.4\n%%EOF");
+    $result = app(DocumentExtractor::class)->extractForBot($scan, $bot);
+    expect($result['engine_used'])->toBe('mineru')
+        ->and($result['extraction_reason'])->toContain('MinerU');
+    Http::assertSent(fn ($request) => $request['engine'] === 'mineru');
+
+    $image = UploadedFile::fake()->createWithContent('page.png', 'fake-png-bytes');
+    $result = app(DocumentExtractor::class)->extractForBot($image, $bot);
+    expect($result['engine_used'])->toBe('mineru');
+});
+
+test('auto compares office extraction quality and keeps the better text', function () {
+    $bot = engineBot();
+    // Minimal stored-zip docx the built-in extractor can read.
+    $xml = '<w:document><w:p><w:r><w:t>جدول روغن‌کاری ماسوره</w:t></w:r></w:p></w:document>';
+    $name = 'word/document.xml';
+    $crc = crc32($xml);
+    $zip = "PK\x03\x04".pack('vvvvvVVVvv', 20, 0, 0, 0, 0, $crc, strlen($xml), strlen($xml), strlen($name), 0)
+        .$name.$xml;
+    $file = UploadedFile::fake()->createWithContent('manual.docx', $zip);
+    Http::fake(['*/extract' => Http::response([
+        'ok' => true, 'contract' => 'rag-contract-v4', 'engine_used' => 'mineru',
+        'text' => "# جدول روغن‌کاری\n| قطعه | روغن | دوره |\n|---|---|---|\n| ماسوره | سفید | هفتگی |\n| تسمه | ندارد | ماهانه |\n".str_repeat('توضیح کامل نگهداری چرخ خیاطی و تنظیم تسمه. ', 6),
+    ])]);
+    $result = app(DocumentExtractor::class)->extractForBot($file, $bot);
+    expect($result['engine_used'])->toBe('mineru')
+        ->and($result['extraction_reason'])->toContain('مقایسهٔ کیفیت');
+});
+
+test('manual mineru and laravel choices are respected in auto era', function () {
+    $bot = engineBot(['engine_processing' => 'laravel']);
+    Http::fake(['*' => Http::response('down', 500)]);
+    $file = UploadedFile::fake()->createWithContent('scan.pdf', "%PDF-1.4\nstream\nBT (".str_repeat('Sewing machine belt adjustment text. ', 8).") Tj ET\nendstream\n%%EOF");
+    $result = app(DocumentExtractor::class)->extractForBot($file, $bot);
+    expect($result['engine_used'])->toBe('laravel')
+        ->and($result['extraction_reason'])->toContain('دستی');
+    Http::assertNothingSent();
 });

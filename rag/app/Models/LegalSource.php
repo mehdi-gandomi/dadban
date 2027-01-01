@@ -15,7 +15,7 @@ class LegalSource extends Model
 
     public const CHUNK_STEP = 700;
 
-    protected $fillable = ['bot_id', 'title', 'url', 'body', 'active', 'source_type', 'content_hash', 'auto_sync', 'synced_at', 'index_state', 'index_error', 'media_path', 'media_mime', 'media_size', 'media_duration', 'media_meta', 'manual_tags', 'manual_description', 'tutorial_id', 'tutorial_step_id', 'step_position', 'article_id', 'qa_id', 'archived_at', 'archive_reason', 'archived_by', 'index_estimate'];
+    protected $fillable = ['bot_id', 'title', 'url', 'body', 'active', 'source_type', 'content_hash', 'auto_sync', 'synced_at', 'index_state', 'index_error', 'media_path', 'media_mime', 'media_size', 'media_duration', 'media_meta', 'manual_tags', 'manual_description', 'tutorial_id', 'tutorial_step_id', 'step_position', 'article_id', 'qa_id', 'archived_at', 'archive_reason', 'archived_by', 'index_estimate', 'extraction_engine', 'extraction_reason'];
 
     public function indexProgress(?int $readyChunks = null): int
     {

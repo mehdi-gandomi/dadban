@@ -37,10 +37,11 @@
                 <div style="display:grid;gap:12px;margin-top:12px">
                     <label>{{ __('engines.processing') }}
                         <select wire:model="orgProcessing">
+                            <option value="auto">{{ __('engines.engine_auto') }}</option>
                             <option value="laravel">{{ __('engines.engine_laravel') }}</option>
-                            <option value="python">{{ __('engines.engine_python') }}</option>
                             <option value="mineru">{{ __('engines.engine_mineru') }}</option>
                         </select></label>
+                    <small>{{ __('engines.auto_hint') }}</small>
                     <label>{{ __('engines.embedding') }}
                         <select wire:model="orgEmbedding">
                             <option value="provider">{{ __('engines.engine_provider') }}</option>
@@ -93,8 +94,8 @@
                             <label>{{ __('engines.processing') }}
                                 <select wire:model="bots.{{ $id }}.processing">
                                     <option value="">{{ __('engines.inherit') }}</option>
+                                    <option value="auto">{{ __('engines.engine_auto') }}</option>
                                     <option value="laravel">{{ __('engines.engine_laravel') }}</option>
-                                    <option value="python">{{ __('engines.engine_python') }}</option>
                                     <option value="mineru">{{ __('engines.engine_mineru') }}</option>
                                 </select></label>
                             <label>{{ __('engines.embedding') }}

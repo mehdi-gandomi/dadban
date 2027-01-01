@@ -40,7 +40,7 @@ class EngineManagement extends Page
 
     protected string $view = 'filament.pages.engine-management';
 
-    public string $orgProcessing = 'python';
+    public string $orgProcessing = 'auto';
 
     public string $orgEmbedding = 'python-provider';
 

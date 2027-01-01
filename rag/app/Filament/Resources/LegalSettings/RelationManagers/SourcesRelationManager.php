@@ -41,6 +41,7 @@ class SourcesRelationManager extends RelationManager {
                     return '<div style="min-width:140px"><div style="background:#e5e7eb;border-radius:999px;height:8px"><div style="background:'.$color.';border-radius:999px;height:8px;width:'.$progress.'%"></div></div>'
                         .'<small>'.$progress.__('ui.knowledge_management.s76').' '.number_format($readyChunks).' '.__('ui.knowledge_management.s77').' '.number_format($record->totalChunkEstimate($readyChunks)).' '.__('ui.knowledge_management.s91').'</small></div>';
                 }),
+            TextColumn::make('extraction_reason')->label(__('engines.extraction_report'))->wrap()->placeholder('—')->toggleable(),
             TextColumn::make('index_error')->label(__('ui.legal_settings_relation_managers_sources_relation_manager.s12'))->wrap()->placeholder('—')->toggleable(),
             IconColumn::make('active')->label(__('ui.legal_settings_relation_managers_sources_relation_manager.s4'))->boolean(),
             TextColumn::make('updated_at')->label(__('ui.legal_settings_relation_managers_sources_relation_manager.s13'))->dateTime(),

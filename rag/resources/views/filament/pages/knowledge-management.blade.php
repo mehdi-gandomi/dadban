@@ -365,6 +365,7 @@
                         <small>{{ $source->progress }}{{ __('ui.knowledge_management.s76') }} {{ number_format($source->chunk_count) }} {{ __('ui.knowledge_management.s77') }} {{ number_format($source->total_chunks) }} {{ __('ui.knowledge_management.s91') }}
                             @if ($source->synced_at) · {{ __('ui.knowledge_management.s79') }} {{ $source->synced_at }} @endif
                         </small>
+                        @if (!empty($source->extraction_reason))<small>{{ __('engines.extraction_report') }}: {{ $source->extraction_reason }}</small>@endif
                         @if ($source->index_state === 'failed' && $source->index_error)
                             <p class="dadban-error">{{ $source->index_error }}</p>
                         @endif

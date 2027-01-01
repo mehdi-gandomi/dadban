@@ -92,6 +92,8 @@ class DeskController extends Controller
             }
             $data['body'] = $extracted['body'];
             $data['source_type'] = $extracted['type'];
+            $data['extraction_engine'] = $extracted['engine_used'] ?? null;
+            $data['extraction_reason'] = $extracted['extraction_reason'] ?? null;
         }
         unset($data['file']);
         $source->bot_id = $bot->id;
