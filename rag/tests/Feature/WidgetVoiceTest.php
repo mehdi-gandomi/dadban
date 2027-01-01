@@ -41,7 +41,7 @@ test('widget voice lives inside the composer with a live waveform and no separat
     expect($widget)->toContain('createAnalyser')
         ->and($widget)->toContain('getByteFrequencyData')
         ->and($widget)->toContain("voiceUi('transcribing')")
-        // Dictation only: transcript goes to the editable box, never auto-sent.
+        // Stop lands the transcript in the editable box; send transcribes and sends.
         ->and($widget)->toContain('field.value=(field.value.trim()')
         ->and($widget)->not->toContain('voiceSend');
 });
@@ -172,4 +172,38 @@ test('widget voice tinyasr http error returns the precise persian cause', functi
         ->assertJsonPath('message', __('ui.speech_to_text.s12', ['status' => 500]));
 
     expect(LegalMessage::count())->toBe(0);
+});
+
+test('widget voice error keeps the recording and retry resends the same file', function () {
+    $widget = file_get_contents(resource_path('views/widget.blade.php'));
+    // Retry in the error state resends the kept recording; it never discards it.
+    expect($widget)->toContain('id="voiceRetry"')
+        ->and($widget)->toContain('id="voiceRerecord"')
+        ->and($widget)->toContain("voiceRetry.onclick=()=>{if(voiceBlob)transcribeVoice(sendAfterVoice)}")
+        ->and($widget)->not->toContain("voiceRetry.onclick=()=>{resetVoice()")
+        // The encoded WAV is cached, so the retry sends the identical file.
+        ->and($widget)->toContain('if(!voiceWav)voiceWav=await encodeWav16k(voiceBlob)')
+        // Re-recording is a separate explicit action.
+        ->and($widget)->toContain("voiceRerecord.onclick=()=>{resetVoice();startRecording()}")
+        ->and($widget)->toContain("voiceRetry.hidden=mode!=='error'")
+        ->and($widget)->toContain("voiceRerecord.hidden=!(mode==='ready'||mode==='error')");
+    expect(__('ui.widget.voice_retry_send'))->toBe('تلاش مجدد ارسال همین ویس')
+        ->and(__('ui.widget.voice_rerecord'))->toBe('ضبط دوباره');
+    app()->setLocale('en');
+    expect(__('ui.widget.voice_retry_send'))->toBe('Retry sending this recording')
+        ->and(__('ui.widget.voice_rerecord'))->toBe('Record again');
+});
+
+test('widget voice stop transcribes to editable text and send transcribes and sends', function () {
+    $widget = file_get_contents(resource_path('views/widget.blade.php'));
+    expect($widget)->toContain("voiceStop.onclick=()=>{if(recorder?.state==='recording'){stopMode='transcribe';recorder.stop()}}")
+        ->and($widget)->toContain("stopMode='send';recorder.stop()")
+        ->and($widget)->toContain("transcribeVoice(stopMode==='send')")
+        ->and($widget)->toContain('if(sendAfter){submit(false);return}')
+        ->and($widget)->not->toContain("stopMode='ready'");
+    expect(__('ui.widget.voice_stop_transcribe'))->toBe('توقف و تبدیل به متن')
+        ->and(__('ui.widget.voice_send_transcribe'))->toBe('تبدیل و ارسال پیام');
+    app()->setLocale('en');
+    expect(__('ui.widget.voice_stop_transcribe'))->toBe('Stop and transcribe')
+        ->and(__('ui.widget.voice_send_transcribe'))->toBe('Transcribe and send');
 });

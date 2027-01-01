@@ -56,7 +56,7 @@ dialog.media-dialog img,dialog.media-dialog video{width:100%;max-height:80dvh;ob
         @endforeach
     </div>
 </section><p id="status" role="status"></p>
-<form><div id="voiceInline" hidden role="status"><button type="button" id="voiceCancel" class="voice-act" aria-label="{{ __('ui.widget.s40') }}" title="{{ __('ui.widget.s40') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button><span class="rec-dot" id="recDot" aria-hidden="true"></span><span class="spinner" id="voiceSpinner" hidden aria-hidden="true"></span><span class="wave" id="voiceWave" aria-hidden="true"></span><span id="voiceLabel" hidden></span><span id="voiceTime" aria-live="off">{{ __('ui.widget.s36') }}</span><button type="button" id="voiceRetry" class="voice-act" hidden aria-label="{{ __('ui.widget.s39') }}" title="{{ __('ui.widget.s39') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button><button type="button" id="voiceStop" class="voice-act" aria-label="{{ __('ui.widget.s37') }}" title="{{ __('ui.widget.s37') }}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button><button type="button" id="voiceConfirm" class="voice-act" aria-label="{{ __('ui.widget.s45') }}" title="{{ __('ui.widget.s45') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button></div><textarea rows="1" aria-label="{{ __('ui.widget.s28') }}" placeholder="{{ __('ui.widget.s29') }}" required minlength="2" maxlength="1000" autocomplete="off"></textarea><button id="send" class="icon-btn" aria-label="{{ __('ui.widget.s30') }}" title="{{ __('ui.widget.s31') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:scaleX(-1)"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg></button><button type="button" id="mic" class="icon-btn" aria-label="{{ __('ui.widget.s32') }}" title="{{ __('ui.widget.s33') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg></button></form>
+<form><div id="voiceInline" hidden role="status"><button type="button" id="voiceCancel" class="voice-act" aria-label="{{ __('ui.widget.s40') }}" title="{{ __('ui.widget.s40') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button><span class="rec-dot" id="recDot" aria-hidden="true"></span><span class="spinner" id="voiceSpinner" hidden aria-hidden="true"></span><span class="wave" id="voiceWave" aria-hidden="true"></span><span id="voiceLabel" hidden></span><span id="voiceTime" aria-live="off">{{ __('ui.widget.s36') }}</span><button type="button" id="voiceRetry" class="voice-act" hidden aria-label="{{ __('ui.widget.voice_retry_send') }}" title="{{ __('ui.widget.voice_retry_send') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button><button type="button" id="voiceRerecord" class="voice-act" hidden aria-label="{{ __('ui.widget.voice_rerecord') }}" title="{{ __('ui.widget.voice_rerecord') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg></button><button type="button" id="voiceStop" class="voice-act" aria-label="{{ __('ui.widget.voice_stop_transcribe') }}" title="{{ __('ui.widget.voice_stop_transcribe') }}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button><button type="button" id="voiceConfirm" class="voice-act" aria-label="{{ __('ui.widget.voice_send_transcribe') }}" title="{{ __('ui.widget.voice_send_transcribe') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button></div><textarea rows="1" aria-label="{{ __('ui.widget.s28') }}" placeholder="{{ __('ui.widget.s29') }}" required minlength="2" maxlength="1000" autocomplete="off"></textarea><button id="send" class="icon-btn" aria-label="{{ __('ui.widget.s30') }}" title="{{ __('ui.widget.s31') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:scaleX(-1)"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg></button><button type="button" id="mic" class="icon-btn" aria-label="{{ __('ui.widget.s32') }}" title="{{ __('ui.widget.s33') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg></button></form>
 <footer>{{ __('ui.widget.s42') }} @if($bot->dadras){{ __('ui.widget.legal_advice') }}@endif</footer>
 <script src="/markdown.js"></script>
 <script>
@@ -241,9 +241,9 @@ finally{if(v===version){pending=false;sendBtn.disabled=false;human.disabled=mode
 // (editable, auto-grown) and is NOT sent until the user presses send.
 // The recording is decoded to mono 16kHz PCM16 WAV in the browser; the
 // server only transcribes it (audio is not stored, no message is created).
-const micBtn=el('mic'),voiceInline=el('voiceInline'),voiceTime=el('voiceTime'),voiceWave=el('voiceWave'),voiceLabel=el('voiceLabel'),recDot=el('recDot'),voiceSpinner=el('voiceSpinner'),voiceStop=el('voiceStop'),voiceConfirm=el('voiceConfirm'),voiceRetry=el('voiceRetry'),voiceCancel=el('voiceCancel');
+const micBtn=el('mic'),voiceInline=el('voiceInline'),voiceTime=el('voiceTime'),voiceWave=el('voiceWave'),voiceLabel=el('voiceLabel'),recDot=el('recDot'),voiceSpinner=el('voiceSpinner'),voiceStop=el('voiceStop'),voiceConfirm=el('voiceConfirm'),voiceRetry=el('voiceRetry'),voiceRerecord=el('voiceRerecord'),voiceCancel=el('voiceCancel');
 for(let i=0;i<22;i++){const bar=document.createElement('i');bar.style.animationDelay=(i*0.055)+'s';voiceWave.append(bar)}
-let recorder=null,micStream=null,voiceChunks=[],voiceBlob=null,voiceDiscard=false,voiceBusy=false,recStarted=0,recTimer=0,stopMode='transcribe';
+let recorder=null,micStream=null,voiceChunks=[],voiceBlob=null,voiceWav=null,voiceDiscard=false,voiceBusy=false,sendAfterVoice=false,recStarted=0,recTimer=0,stopMode='transcribe';
 let analyserCtx=null,analyser=null,waveRaf=0;
 function startWave(){
  // Live mic-level waveform (WebAudio analyser); CSS bars are the fallback.
@@ -279,17 +279,18 @@ function voiceUi(mode){
  voiceInline.hidden=!active;field.hidden=active;sendBtn.hidden=active;micBtn.hidden=active;
  recDot.hidden=mode!=='recording';
  voiceWave.hidden=!(mode==='recording'||mode==='ready');
- voiceTime.hidden=!(mode==='recording'||mode==='ready');
+ voiceTime.hidden=!(mode==='recording'||mode==='ready'||mode==='error');
  voiceSpinner.hidden=mode!=='transcribing';
  voiceLabel.hidden=!(mode==='transcribing'||mode==='error');
  voiceStop.hidden=mode!=='recording';
  voiceConfirm.hidden=!(mode==='recording'||mode==='ready');
- voiceRetry.hidden=!(mode==='ready'||mode==='error');
+ voiceRetry.hidden=mode!=='error';
+ voiceRerecord.hidden=!(mode==='ready'||mode==='error');
  voiceCancel.hidden=!active;
  if(mode==='transcribing')voiceLabel.textContent=@json(__('ui.widget.s23'));
 }
 function resetVoice(){
-clearInterval(recTimer);recTimer=0;stopWave(false);stopMicTracks();recorder=null;voiceChunks=[];voiceBlob=null;voiceDiscard=false;voiceBusy=false;
+clearInterval(recTimer);recTimer=0;stopWave(false);stopMicTracks();recorder=null;voiceChunks=[];voiceBlob=null;voiceWav=null;voiceDiscard=false;voiceBusy=false;sendAfterVoice=false;
 voiceTime.textContent=fmtTime(0);voiceUi('idle');
 }
 async function startRecording(){
@@ -298,7 +299,7 @@ if(!window.isSecureContext){state.textContent=@json(__('ui.widget.s17'));return}
 if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){state.textContent=@json(__('ui.widget.s18'));return}
 try{micStream=await navigator.mediaDevices.getUserMedia({audio:true})}
 catch{state.textContent=@json(__('ui.widget.s19'));return}
-voiceChunks=[];voiceBlob=null;voiceDiscard=false;stopMode='transcribe';state.textContent='';
+voiceChunks=[];voiceBlob=null;voiceWav=null;voiceDiscard=false;sendAfterVoice=false;stopMode='transcribe';state.textContent='';
 recorder=new MediaRecorder(micStream);
 recorder.ondataavailable=e=>{if(e.data.size)voiceChunks.push(e.data)};
 recorder.onstop=()=>{
@@ -307,8 +308,7 @@ const blob=new Blob(voiceChunks,{type:recorder.mimeType||'audio/webm'});recorder
 if(voiceDiscard){resetVoice();state.textContent='';field.focus();return}
 if(!blob.size){resetVoice();state.textContent=@json(__('ui.widget.s20'));return}
 voiceBlob=blob;
-if(stopMode==='ready'){stopWave(true);voiceUi('ready');return}
-transcribeVoice();
+transcribeVoice(stopMode==='send');
 };
 voiceUi('recording');voiceTime.textContent=fmtTime(0);startWave();
 recStarted=Date.now();recorder.start(250);
@@ -345,11 +345,12 @@ view.setInt16(44+i*2,clamped<0?clamped*32768:clamped*32767,true);
 return new Blob([buffer],{type:'audio/wav'});
 }finally{ctx.close().catch(()=>{})}
 }
-async function transcribeVoice(){
+async function transcribeVoice(sendAfter=false){
 if(!voiceBlob||voiceBusy)return;
-voiceBusy=true;voiceUi('transcribing');state.textContent='';
+sendAfterVoice=sendAfter;voiceBusy=true;voiceUi('transcribing');state.textContent='';
 try{
-const wav=await encodeWav16k(voiceBlob);
+if(!voiceWav)voiceWav=await encodeWav16k(voiceBlob);
+const wav=voiceWav;
 const form=new FormData();
 form.append('audio',wav,'voice.wav');
 const res=await fetch(endpoint+'/voice',{method:'POST',headers:{Authorization:'Bearer '+key,Accept:'application/json'},body:form});
@@ -358,9 +359,11 @@ if(!res.ok)throw Error(data.message||(res.status===429?@json(__('ui.widget.s8'))
 const transcript=(data.transcript||'').trim();
 if(!transcript)throw Error(@json(__('ui.widget.s24')));
 resetVoice();
-// Dictation only: put the transcript in the box for editing, never auto-send.
+// Stop: transcript lands in the box for editing. Send: transcribe and send together.
 field.value=(field.value.trim()?field.value.trim()+' ':'')+transcript;
-field.value=field.value.slice(0,1000);grow();field.focus();
+field.value=field.value.slice(0,1000);grow();
+if(sendAfter){submit(false);return}
+field.focus();
 field.setSelectionRange(field.value.length,field.value.length);
 state.textContent=@json(__('ui.widget.s44'));
 }catch(e){
@@ -368,13 +371,14 @@ voiceBusy=false;voiceUi('error');voiceLabel.textContent=e.message;state.textCont
 }
 }
 micBtn.onclick=startRecording;
-voiceStop.onclick=()=>{if(recorder?.state==='recording'){stopMode='ready';recorder.stop()}};
+voiceStop.onclick=()=>{if(recorder?.state==='recording'){stopMode='transcribe';recorder.stop()}};
 voiceConfirm.onclick=()=>{
- if(recorder?.state==='recording'){stopMode='transcribe';recorder.stop();return}
- if(voiceBlob)transcribeVoice();
+ if(recorder?.state==='recording'){stopMode='send';recorder.stop();return}
+ if(voiceBlob)transcribeVoice(true);
 };
 voiceCancel.onclick=cancelVoice;
-voiceRetry.onclick=()=>{resetVoice();startRecording()};
+voiceRetry.onclick=()=>{if(voiceBlob)transcribeVoice(sendAfterVoice)};
+voiceRerecord.onclick=()=>{resetVoice();startRecording()};
 function change(id){retryRequest=null;cancelVoice();current=null;rating.hidden=true;version++;fresh=!id;chat=id;last='';pending=false;mode='bot';human.disabled=false;human.textContent=@json(__('ui.widget.s4'));sendBtn.disabled=false;state.textContent='';menu.value=id;greet();if(id)refresh().catch(e=>state.textContent=e.message);field.focus()}
 menu.onchange=()=>change(menu.value);el('fresh').onclick=()=>change('');human.onclick=()=>submit(true);
 function grow(){field.style.height='auto';field.style.height=Math.min(field.scrollHeight,132)+'px';field.style.overflowY=field.scrollHeight>132?'auto':'hidden'}
