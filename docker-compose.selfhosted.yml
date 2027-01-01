@@ -1,0 +1,17 @@
+# Customer-server install override. Same image/code as cloud; only
+# deployment, domain, data, keys and support level differ.
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.selfhosted.yml up -d --build
+# Guide (Persian): docs/self-hosted-fa.md
+x-selfhosted-env: &selfhosted-env
+  DANAGOO_DEPLOYMENT_MODE: self_hosted
+  DANAGOO_SIGNUP_ENABLED: "false"
+  DANAGOO_ENFORCE_SUBSCRIPTION: "false"
+services:
+  app:
+    environment: *selfhosted-env
+  queue:
+    environment: *selfhosted-env
+  reverb:
+    environment: *selfhosted-env
+  scheduler:
+    environment: *selfhosted-env

@@ -106,7 +106,7 @@ class User extends Authenticatable implements FilamentUser
             return false;
         }
 
-        return $this->legal_admin && $this->ensureOrganization()->slug === 'dadban' && $this->hasWorkspaceRole('owner');
+        return $this->hasWorkspaceRole('owner') && ($this->ensureOrganization()->slug === 'dadban' || config('danagoo.deployment_mode') === 'self_hosted');
     }
 
     public function canAccessPanel(Panel $panel): bool
