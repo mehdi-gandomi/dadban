@@ -1,5 +1,7 @@
 # عیب‌یابی و دیباگ — دادبان (dadban)
 
+> همهٔ سرویس‌های اصلی با یک دستور بالا می‌آیند و نام سرویس نباید نوشته شود تا هیچ‌کدام جا نماند: `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build` (app، queue، reverb، scheduler، vite، tinyasr، db و redis). سلامت tinyasr: `Invoke-RestMethod http://127.0.0.1:9093/health`.
+
 این سند برای وقتی است که برنامه بالا نمی‌آید، پنل یا ویجت خطا می‌دهد، یا یک بخش (چت زنده، صف، ایندکس، نوتیف) کار نمی‌کند. هر مورد با همین قالب نوشته شده: **نشانه، علت، چک سریع، دستور ویندوز، دستور لینوکس/سرور، اصلاح**. اول چک سریع را بزن، بعد اصلاح را؛ حدس نزن و ولوم یا دیتابیس را برای «درست شدن» پاک نکن.
 
 سندهای مرتبط: [دیپلوی روی سرور](deployment-fa.md) و [README](../README.md).
@@ -51,7 +53,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml exec app php art
 ```powershell
 cd E:\projects\rag-ai
 git pull
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build app queue reverb scheduler vite
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 .\build-front.ps1
 ```
 - **لینوکس/سرور:** در تولید بیلد فرانت داخل ایمیج ساخته می‌شود؛ کافی است ایمیج را دوباره بسازی:
@@ -84,7 +86,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml run --rm --no-dep
 - **ویندوز:**
 ```powershell
 cd E:\projects\rag-ai
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build app queue reverb scheduler vite
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 docker compose -f docker-compose.yml -f docker-compose.dev.yml exec app composer install
 docker compose -f docker-compose.yml -f docker-compose.dev.yml exec app php artisan migrate --force
 ```
@@ -115,7 +117,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml exec db psql -U p
 ```powershell
 cd E:\projects\rag-ai
 git pull
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d app queue reverb scheduler vite
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 docker compose -f docker-compose.yml -f docker-compose.dev.yml exec app php artisan migrate --force
 ```
 - **لینوکس/سرور:** همین با `docker-compose.prod.yml`.
@@ -129,7 +131,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml exec app php arti
 - **ویندوز (اصلاح):**
 ```powershell
 cd E:\projects\rag-ai
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build app queue reverb scheduler vite
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 ```
 - **لینوکس/سرور:** در `.env` ریشهٔ سرور `APP_DOMAIN=دامنهٔ-واقعی` را بگذار (بدون `https://`)، DNS دامنه به IP سرور اشاره کند و پورت 80/443 باز باشد، بعد:
 ```bash
@@ -147,7 +149,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```powershell
 cd E:\projects\rag-ai
 git pull
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --force-recreate app queue reverb scheduler vite
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 docker compose -f docker-compose.yml -f docker-compose.dev.yml ps
 Test-NetConnection 127.0.0.1 -Port 8087
 docker compose -f docker-compose.yml -f docker-compose.dev.yml logs reverb --tail 30
@@ -167,7 +169,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml logs reverb --tai
 - **چک سریع:** مقدار `APP_NAME` در `rag/.env` و compose.
 - **ویندوز و لینوکس:** بعد از pull کانتینرها را recreate کن تا مقدار ثابت compose اعمال شود:
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --force-recreate app queue reverb scheduler vite
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 ```
 - **اصلاح:** `APP_NAME` در compose ثابت «دادبان» است و پیش‌فرض `config/app.php` هم همین است. نام‌های فنی داخلی (دیتابیس، ولوم، ایمیج) عمداً عوض نشده‌اند تا داده و امبدینگ نشکند؛ آن‌ها در رابط کاربری دیده نمی‌شوند.
 
@@ -241,7 +243,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml exec app php arti
 ```
 - **ویندوز:**
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --force-recreate app queue reverb scheduler vite
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 docker compose -f docker-compose.yml -f docker-compose.dev.yml exec app php artisan queue:retry all
 ```
 - **لینوکس/سرور:** همین با compose تولید؛ روی سرور queue و scheduler باید دائمی بالا باشند (در compose تولید هستند).
@@ -293,7 +295,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml exec app php arti
 ```powershell
 cd E:\projects\rag-ai
 git pull
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build app queue reverb scheduler vite
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 docker compose -f docker-compose.yml -f docker-compose.dev.yml exec app php artisan migrate --force
 docker compose -f docker-compose.yml -f docker-compose.dev.yml exec app php artisan optimize:clear
 ```
@@ -307,7 +309,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml exec app php arti
 - **چک سریع:** Ctrl+F5 و بودن `vite` در `ps`.
 - **ویندوز:**
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d app queue reverb scheduler vite
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 .\build-front.ps1
 ```
 - **لینوکس:** در dev همین؛ روی سرور تغییر با git و بیلد ایمیج اعمال می‌شود، فایل سرور را دستی ویرایش نکن.
@@ -330,7 +332,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml exec app tail -n 
 ```powershell
 cd E:\projects\rag-ai
 git pull
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build app queue reverb scheduler vite
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 docker compose -f docker-compose.yml -f docker-compose.dev.yml exec app php artisan migrate --force
 ```
 

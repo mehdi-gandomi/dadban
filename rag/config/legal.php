@@ -56,6 +56,8 @@ return [
     'stt' => [
         'provider' => env('STT_PROVIDER', 'tinyasr'),
         'tinyasr_url' => env('TINYASR_URL', 'http://127.0.0.1:9093/transcribe'),
+        'tinyasr_dir' => env('TINYASR_DIR', '/voice/tinyasr'),
+        'tinyasr_model' => env('TINYASR_MODEL', 'en-fa'),
         'vajlabs_key' => env('VAJLABS_API_KEY'),
         'vajlabs_mode' => env('VAJLABS_MODE', 'sync'),
         'vajlabs_model' => env('VAJLABS_MODEL'),

@@ -8,7 +8,9 @@ cd /var/www/html
 # makes the fix apply on a plain dev `up` (bind-mounted entrypoint),
 # without waiting for an image rebuild.
 mkdir -p /usr/local/etc/php/conf.d 2>/dev/null || true
-printf 'upload_max_filesize=210M\npost_max_size=460M\nmemory_limit=512M\nopcache.enable_cli=1\nopcache.validate_timestamps=1\nopcache.revalidate_freq=2\n' \
+opcache_validate=0
+[ "${DADBAN_DEV:-0}" = "1" ] && opcache_validate=1
+printf 'upload_max_filesize=210M\npost_max_size=460M\nmemory_limit=512M\nopcache.enable_cli=1\nopcache.memory_consumption=256\nopcache.interned_strings_buffer=32\nopcache.max_accelerated_files=20000\nopcache.validate_timestamps=%s\nopcache.revalidate_freq=2\nrealpath_cache_size=4096K\nrealpath_cache_ttl=600\n' "$opcache_validate" \
   > /usr/local/etc/php/conf.d/dadban-uploads.ini 2>/dev/null || true
 # Stale package-discovery cache from the host (bind mount / copied tree) can
 # reference dev-only providers such as Laravel Boost, which is absent from

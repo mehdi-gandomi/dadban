@@ -2,6 +2,25 @@
     <div dir="rtl" class="dadban-rtl space-y-6">
         <p>{{ __('ui.voice_management.s10') }} <code>rag/.env</code> {{ __('ui.voice_management.s11') }} <code>STT_PROVIDER</code> {{ __('ui.voice_management.s12') }}</p>
 
+        @php($model = $this->getTinyAsrModel())
+        <div class="dadban-table" style="padding:16px">
+            <strong>{{ __('ui.voice_management.model_title') }}</strong>
+            <div style="margin-top:8px">
+                {{ $model['downloaded'] ? __('ui.voice_management.model_downloaded') : __('ui.voice_management.model_missing') }}
+                · {{ $model['ready'] ? __('ui.voice_management.model_ready') : __('ui.voice_management.model_not_ready') }}
+                · {{ __('ui.voice_management.model_size') }}: {{ number_format($model['size'] / 1048576, 1) }} MB
+                @if ($model['updated_at']) · {{ __('ui.voice_management.model_updated') }}: {{ $model['updated_at'] }} @endif
+            </div>
+            @if ($model['missing'])
+                <div dir="ltr" style="margin-top:6px;color:#dc2626">{{ implode(', ', $model['missing']) }}</div>
+            @endif
+            <button type="button" wire:click="downloadTinyAsrModel" wire:loading.attr="disabled" style="margin-top:10px">
+                <x-filament::icon icon="heroicon-o-arrow-down-tray" class="h-4 w-4" />
+                {{ $model['downloaded'] ? __('ui.voice_management.model_retry') : __('ui.voice_management.model_download') }}
+            </button>
+            <span wire:loading wire:target="downloadTinyAsrModel">{{ __('ui.voice_management.model_downloading') }}</span>
+        </div>
+
         <table class="dadban-table">
             <thead><tr><th>{{ __('ui.voice_management.s13') }}</th><th>{{ __('ui.voice_management.s14') }}</th><th>{{ __('ui.voice_management.s15') }}</th><th>{{ __('ui.voice_management.s16') }}</th><th>{{ __('ui.voice_management.s17') }}</th><th>{{ __('ui.voice_management.actions') }}</th></tr></thead>
             <tbody>

@@ -77,3 +77,23 @@ test('voice usage is grouped by provider', function () {
         ->and($rows[0]['provider'])->toBe('vajlabs')
         ->and((int) $rows[0]['calls'])->toBe(1);
 });
+
+test('tinyasr model status and panel download retry', function () {
+    $dir = sys_get_temp_dir().'/tinyasr-model-'.uniqid();
+    config(['legal.stt.tinyasr_dir' => $dir, 'legal.stt.tinyasr_model' => 'en-fa',
+        'legal.stt.tinyasr_url' => 'http://tinyasr:9093/transcribe']);
+    Http::fake([
+        'tinyasr:9093/health' => Http::response(['ok' => true]),
+        '*' => Http::response('model-bytes'),
+    ]);
+    $service = app(VoiceAdminService::class);
+    expect($service->tinyAsrModelStatus()['downloaded'])->toBeFalse()
+        ->and($service->tinyAsrModelStatus()['missing'])->toHaveCount(3);
+
+    $result = $service->downloadTinyAsrModel();
+    expect($result['ok'])->toBeTrue()
+        ->and($service->tinyAsrModelStatus()['downloaded'])->toBeTrue()
+        ->and($service->tinyAsrModelStatus()['ready'])->toBeTrue()
+        ->and($service->tinyAsrModelStatus()['size'])->toBeGreaterThan(0)
+        ->and($service->tinyAsrModelStatus()['updated_at'])->not->toBeNull();
+});

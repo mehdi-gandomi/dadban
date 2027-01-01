@@ -112,7 +112,7 @@ test('widget voice with vajlabs selected but no key fails without creating a mes
 
     $this->withToken(str_repeat('c', 64))
         ->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload(widgetVoiceWavBytes())])
-        ->assertStatus(503)->assertJsonPath('message', __('ui.speech_to_text.s4'));
+        ->assertStatus(503)->assertJsonPath('message', __('ui.speech_to_text.s6'));
 
     expect(LegalMessage::count())->toBe(0)
         ->and(Consultation::count())->toBe(0);
@@ -145,6 +145,31 @@ test('widget voice requires the visitor token', function () {
 
     $this->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload(widgetVoiceWavBytes())])
         ->assertUnauthorized();
+
+    expect(LegalMessage::count())->toBe(0);
+});
+
+
+test('widget voice tinyasr unreachable returns the precise persian cause', function () {
+    config(['legal.stt.provider' => 'tinyasr', 'legal.stt.tinyasr_url' => 'http://tinyasr:9093/transcribe']);
+    Http::fake(['tinyasr:9093/*' => Http::failedConnection('cURL error 7: Failed to connect')]);
+
+    $this->withToken(str_repeat('1', 64))
+        ->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload(widgetVoiceWavBytes())])
+        ->assertStatus(503)
+        ->assertJsonPath('message', __('ui.speech_to_text.s10'));
+
+    expect(LegalMessage::count())->toBe(0);
+});
+
+test('widget voice tinyasr http error returns the precise persian cause', function () {
+    config(['legal.stt.provider' => 'tinyasr', 'legal.stt.tinyasr_url' => 'http://tinyasr:9093/transcribe']);
+    Http::fake(['tinyasr:9093/*' => Http::response(['error' => 'model not ready'], 500)]);
+
+    $this->withToken(str_repeat('2', 64))
+        ->post('/api/widget/1/voice', ['audio' => widgetVoiceUpload(widgetVoiceWavBytes())])
+        ->assertStatus(503)
+        ->assertJsonPath('message', __('ui.speech_to_text.s12', ['status' => 500]));
 
     expect(LegalMessage::count())->toBe(0);
 });

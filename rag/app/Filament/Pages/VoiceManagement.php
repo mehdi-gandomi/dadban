@@ -58,6 +58,20 @@ class VoiceManagement extends Page
             ->send();
     }
 
+    public function getTinyAsrModel(): array
+    {
+        return app(VoiceAdminService::class)->tinyAsrModelStatus();
+    }
+
+    public function downloadTinyAsrModel(): void
+    {
+        $result = app(VoiceAdminService::class)->downloadTinyAsrModel();
+        Notification::make()
+            ->title($result['message'])
+            ->{$result['ok'] ? 'success' : 'danger'}()
+            ->send();
+    }
+
     public function getUsage(): array
     {
         return app(VoiceAdminService::class)->usageByProvider();

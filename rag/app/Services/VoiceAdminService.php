@@ -119,6 +119,76 @@ class VoiceAdminService
         }
     }
 
+    /** TinyASR runtime/model files the local service needs. */
+    private function tinyAsrFiles(): array
+    {
+        $model = (string) config('legal.stt.tinyasr_model', 'en-fa');
+        $modelFile = $model === 'shenava-rizeh'
+            ? ['models/shenava-rizeh.tzf', 'https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6/resolve/main/shenava-rizeh-v1.6.tzf']
+            : ["models/{$model}.tzf.gz", "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/{$model}.tzf.gz"];
+
+        return [
+            ['tinyasr.wasm', 'https://raw.githubusercontent.com/dkaraush/tinyasr/main/web/tinyasr.wasm'],
+            ['models/silero_vad.onnx.gz', 'https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/silero_vad.onnx.gz'],
+            $modelFile,
+        ];
+    }
+
+    /** @return array{downloaded:bool,ready:bool,size:int,updated_at:?string,missing:array<int,string>} */
+    public function tinyAsrModelStatus(): array
+    {
+        $dir = rtrim((string) config('legal.stt.tinyasr_dir', '/voice/tinyasr'), '/');
+        $size = 0;
+        $updated = null;
+        $missing = [];
+        foreach ($this->tinyAsrFiles() as [$name]) {
+            $path = $dir.'/'.$name;
+            if (is_file($path) && filesize($path) > 0) {
+                $size += (int) filesize($path);
+                $updated = max($updated ?? 0, (int) filemtime($path));
+            } else {
+                $missing[] = $name;
+            }
+        }
+        $health = $this->testConnection('tinyasr');
+
+        return [
+            'downloaded' => $missing === [],
+            'ready' => $missing === [] && $health['ok'],
+            'size' => $size,
+            'updated_at' => $updated ? date('Y-m-d H:i', $updated) : null,
+            'missing' => $missing,
+        ];
+    }
+
+    /** Download missing TinyASR files (panel retry); existing files are kept. */
+    public function downloadTinyAsrModel(): array
+    {
+        $dir = rtrim((string) config('legal.stt.tinyasr_dir', '/voice/tinyasr'), '/');
+        try {
+            foreach ($this->tinyAsrFiles() as [$name, $url]) {
+                $path = $dir.'/'.$name;
+                if (is_file($path) && filesize($path) > 0) {
+                    continue;
+                }
+                if (! is_dir(dirname($path))) {
+                    mkdir(dirname($path), 0775, true);
+                }
+                $response = Http::timeout(300)->connectTimeout(10)->get($url);
+                if (! $response->successful() || $response->body() === '') {
+                    return ['ok' => false, 'message' => __('ui.voice_management.model_download_failed', ['file' => $name, 'status' => $response->status()])];
+                }
+                $tmp = $path.'.tmp-'.getmypid();
+                file_put_contents($tmp, $response->body());
+                rename($tmp, $path);
+            }
+        } catch (Throwable $exception) {
+            return ['ok' => false, 'message' => __('ui.voice_management.model_download_error', ['error' => $exception->getMessage()])];
+        }
+
+        return ['ok' => true, 'message' => __('ui.voice_management.model_downloaded')];
+    }
+
     /** Voice usage grouped by provider for the panel (last $days days). */
     public function usageByProvider(int $days = 30): array
     {

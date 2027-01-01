@@ -7,6 +7,7 @@ use App\Models\LegalSetting;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Server-side Persian speech-to-text for widget voice messages.
@@ -146,14 +147,31 @@ class SpeechToText
     {
         $url = (string) config('legal.stt.tinyasr_url', 'http://127.0.0.1:9093/transcribe');
         try {
-            $response = Http::timeout(60)->connectTimeout(5)->acceptJson()
+            $response = Http::timeout(45)->connectTimeout(2)->acceptJson()
                 ->withBody($wav['pcm'], 'audio/L16;rate='.$wav['rate'])
                 ->post($url);
-        } catch (ConnectionException) {
-            throw new SpeechToTextException(__('ui.speech_to_text.s4'), 503);
+        } catch (ConnectionException $exception) {
+            Log::warning('TinyASR transcription unreachable', [
+                'url' => $url,
+                'error' => $exception->getMessage(),
+            ]);
+            $timedOut = str_contains(strtolower($exception->getMessage()), 'timed out')
+                || str_contains($exception->getMessage(), 'cURL error 28');
+            throw new SpeechToTextException(
+                __($timedOut ? 'ui.speech_to_text.s11' : 'ui.speech_to_text.s10'),
+                503,
+            );
         }
         if (! $response->successful()) {
-            throw new SpeechToTextException(__('ui.speech_to_text.s5'), 503);
+            Log::warning('TinyASR transcription failed', [
+                'url' => $url,
+                'status' => $response->status(),
+                'error' => (string) $response->json('error', ''),
+            ]);
+            throw new SpeechToTextException(
+                __('ui.speech_to_text.s12', ['status' => $response->status()]),
+                503,
+            );
         }
 
         return (string) $response->json('text', '');

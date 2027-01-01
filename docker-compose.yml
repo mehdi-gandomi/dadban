@@ -51,8 +51,9 @@ x-dadban: &dadban
     REVERB_SERVER_PORT: "8087"
     # Widget voice messages (chat widget mic button). TinyASR stays the
     # default provider; it needs the tinyasr service running
-    # (docker compose --profile voice up tinyasr). VajLabs is selectable
-    # with STT_PROVIDER=vajlabs; its key comes only from the server-side
+    # The tinyasr service starts automatically with app and downloads
+    # its model once if missing. VajLabs is selectable with
+    # STT_PROVIDER=vajlabs; its key comes only from the server-side
     # VAJLABS_API_KEY. In Docker these are interpolated from the shell /
     # root .env next to this file and override rag/.env. Empty defaults
     # keep VajLabs inactive. See docs/voice-issabel.md.
@@ -60,6 +61,8 @@ x-dadban: &dadban
     INDEXER_URL: ${INDEXER_URL:-http://indexer:8091}
     STT_PROVIDER: ${STT_PROVIDER:-tinyasr}
     TINYASR_URL: ${TINYASR_URL:-http://tinyasr:9093/transcribe}
+    TINYASR_DIR: /voice/tinyasr
+    TINYASR_MODEL: ${TINYASR_MODEL:-en-fa}
     VAJLABS_API_KEY: ${VAJLABS_API_KEY:-}
     VAJLABS_MODE: ${VAJLABS_MODE:-sync}
     VAJLABS_MODEL: ${VAJLABS_MODEL:-}
@@ -136,6 +139,16 @@ services:
     command: ["app"]
     ports:
       - "8077:8077"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      tinyasr:
+        condition: service_healthy
+    volumes:
+      # Panel shows TinyASR model status and can retry its download.
+      - ./voice:/voice
 
   queue:
     <<: *dadban
@@ -190,12 +203,12 @@ services:
       app:
         condition: service_started
 
-  # Optional Issabel voice gateway (AudioSocket, mock providers by default):
-  #   docker compose --profile voice up --build
-  # Local Persian STT (TinyASR WASM). Run voice/download-tinyasr.sh once
-  # first so the model exists in voice/tinyasr/ (never committed to Git).
+  # Local Persian STT (TinyASR WASM), the default widget voice provider.
+  # It starts automatically with app; ensure-tinyasr.mjs downloads the
+  # runtime/model once into voice/tinyasr/ if missing (never in Git), then
+  # /health only passes after the model has loaded. The optional Issabel
+  # gateway below stays behind --profile voice.
   tinyasr:
-    profiles: ["voice"]
     image: node:22-slim
     working_dir: /voice
     volumes:
@@ -204,15 +217,16 @@ services:
       TINYASR_HOST: 0.0.0.0
       TINYASR_MODEL: ${TINYASR_MODEL:-en-fa}
     ports:
-      - "127.0.0.1:9093:9093"
+      - "127.0.0.1:${TINYASR_FORWARD_PORT:-9093}:9093"
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9093/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 30s
+      interval: 10s
       timeout: 5s
-      start_period: 10s
-      retries: 3
-    command: ["node", "tinyasr_server.mjs"]
+      # First boot may download the model; health only passes when ready.
+      start_period: 180s
+      retries: 12
+    command: ["sh", "-c", "node ensure-tinyasr.mjs && exec node tinyasr_server.mjs"]
 
   voice:
     profiles: ["voice"]

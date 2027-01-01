@@ -87,7 +87,7 @@ class WidgetController extends Controller
             }
             app(ErrorRecorder::class)->record('widget', $exception);
 
-            return response()->json(['message' => __('ui.speech_to_text.s4')], $exception->status);
+            return response()->json(['message' => $exception->getMessage()], $exception->status);
         }
 
         // Dictation only: the transcript goes back to the composer for the

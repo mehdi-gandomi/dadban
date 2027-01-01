@@ -241,7 +241,7 @@ python voice/gateway.py
 ارائه‌دهندهٔ تبدیل صوت ویجت همان انتخاب درگاه تلفنی است و
 **TinyASR محلی پیش‌فرض می‌ماند** (`STT_PROVIDER=tinyasr`، بدون کلید؛
 سرویس `tinyasr` باید در حال اجرا باشد:
-`docker compose --profile voice up tinyasr`، یا بیرون از داکر
+`docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d tinyasr` (خودکار با app هم بالا می‌آید و مدل را بار اول خودش دانلود می‌کند)، یا بیرون از داکر
 `node voice/tinyasr_server.mjs` و `TINYASR_URL` در `rag/.env`).
 واج‌لبز گزینهٔ دوم و قابل انتخاب است: `STT_PROVIDER=vajlabs` و کلید
 فقط از `VAJLABS_API_KEY` سمت سرور؛ ویس کوتاه با شور Sync
