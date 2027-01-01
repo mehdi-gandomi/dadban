@@ -117,6 +117,13 @@ class VectorSearch
 
     private function embedOnce(LegalSetting $bot, array $texts): array
     {
+        if ($bot->rag_local_embedding) {
+            try {
+                return app(PythonWorker::class)->embed($bot, $texts);
+            } catch (\Throwable $e) {
+                app(ErrorRecorder::class)->record('local-embedding', $e);
+            }
+        }
         $response = $this->api->request($bot->embedding_provider, '/embeddings', ['model' => $bot->embedding_model, 'input' => $texts, 'encoding_format' => 'float'], false, app(ProviderResolver::class)->resolve($bot, 'embedding', $bot->embedding_provider));
 
         return $this->parseEmbeddings($bot, $texts, $response);
