@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Models\LegalSetting;
 use App\Services\ChannelGateway;
+use App\Services\WhatsAppQrGateway;
 use App\Services\WordPressSync;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -27,6 +28,12 @@ class ChannelsManagement extends Page
     public ?int $botId = null;
 
     public string $wordpressUrl = '';
+
+    public ?string $qrSvg = null;
+
+    public ?string $qrAccountStatus = null;
+
+    public ?string $qrWid = null;
 
     public function mount(): void
     {
@@ -64,7 +71,9 @@ class ChannelsManagement extends Page
         return collect(ChannelGateway::CHANNELS)->map(function (string $channel) use ($bot) {
             $settings = app(ChannelGateway::class)->settings($bot, $channel);
 
-            return ['name' => $channel, 'connected' => ! empty($settings['token']) && ! empty($settings['webhook_secret']),
+            return ['name' => $channel,
+                'connected' => app(ChannelGateway::class)->isConfigured($bot, $channel),
+                'registerable' => in_array($channel, ChannelGateway::REGISTERABLE, true),
                 'webhook' => url('/api/channels/'.$channel.'/'.$bot->id)];
         })->all();
     }
@@ -72,6 +81,68 @@ class ChannelsManagement extends Page
     public function bots()
     {
         return LegalSetting::visibleTo(auth()->user())->orderBy('id')->get(['id', 'name']);
+    }
+
+    public function registerWebhook(string $channel): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        try {
+            app(ChannelGateway::class)->registerWebhook($bot, $channel, url('/api/channels/'.$channel.'/'.$bot->id));
+            Notification::make()->title(__('ui.muchat.channel_registered'))->success()->send();
+        } catch (\Throwable $e) {
+            Notification::make()->title(__('ui.muchat.channel_register_failed'))->body($e->getMessage())->danger()->send();
+        }
+    }
+
+    public function testConnection(string $channel): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        try {
+            app(ChannelGateway::class)->testConnection($bot, $channel);
+            Notification::make()->title(__('ui.muchat.channel_test_ok'))->success()->send();
+        } catch (\Throwable $e) {
+            Notification::make()->title(__('ui.muchat.channel_test_failed'))->body($e->getMessage())->danger()->send();
+        }
+    }
+
+    public function connectWhatsappQr(): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        try {
+            $gateway = app(WhatsAppQrGateway::class);
+            $this->qrSvg = $gateway->qrSvg($gateway->createQr($bot));
+            $this->refreshWhatsappQr();
+            Notification::make()->title(__('ui.muchat.channel_qr_scan'))->success()->send();
+        } catch (\Throwable $e) {
+            Notification::make()->title(__('ui.muchat.channel_test_failed'))->body($e->getMessage())->danger()->send();
+        }
+    }
+
+    public function refreshWhatsappQr(): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->find($this->botId);
+        if (! $bot) {
+            return;
+        }
+        $account = app(WhatsAppQrGateway::class)->account($bot);
+        $this->qrAccountStatus = $account['status'];
+        $this->qrWid = $account['wid'] ? explode(':', (string) $account['wid'])[0] : null;
+        if ($this->qrAccountStatus === 'connected') {
+            $this->qrSvg = null;
+        }
+    }
+
+    public function disconnectWhatsappQr(): void
+    {
+        $bot = LegalSetting::visibleTo(auth()->user())->findOrFail($this->botId);
+        try {
+            app(WhatsAppQrGateway::class)->disconnect($bot);
+            $this->qrSvg = null;
+            $this->refreshWhatsappQr();
+            Notification::make()->title(__('ui.muchat.channel_qr_disconnected'))->success()->send();
+        } catch (\Throwable $e) {
+            Notification::make()->title(__('ui.muchat.channel_test_failed'))->body($e->getMessage())->danger()->send();
+        }
     }
 
     public function syncWordPress(): void

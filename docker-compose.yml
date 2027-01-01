@@ -59,6 +59,7 @@ x-dadban: &dadban
     # keep VajLabs inactive. See docs/voice-issabel.md.
     INDEXER_ENGINE: ${INDEXER_ENGINE:-laravel}
     INDEXER_URL: ${INDEXER_URL:-http://indexer:8091}
+    WHATSAPP_QR_GATEWAY_URL: ${WHATSAPP_QR_GATEWAY_URL:-http://whatsapp-qr:8092}
     STT_PROVIDER: ${STT_PROVIDER:-tinyasr}
     TINYASR_URL: ${TINYASR_URL:-http://tinyasr:9093/transcribe}
     TINYASR_DIR: /voice/tinyasr
@@ -341,6 +342,28 @@ services:
       start_period: 10s
       retries: 3
 
+  # Our own WhatsApp QR core (unofficial, QR-linked number). Session data
+  # stays in its volume; Laravel talks to it over the channel contract.
+  whatsapp-qr:
+    build:
+      context: ./whatsapp-qr
+    image: dadban-whatsapp-qr:latest
+    environment:
+      WHATSAPP_QR_SECRET: ${WHATSAPP_QR_SECRET:-}
+      WHATSAPP_QR_ADDR: :8092
+      WHATSAPP_QR_DATA: /data
+    volumes:
+      - dadban-whatsapp-qr:/data
+    ports:
+      - "127.0.0.1:${WHATSAPP_QR_PORT:-8092}:8092"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8092/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
 volumes:
   dadban-db:
   dadban-pgdata:
@@ -348,3 +371,4 @@ volumes:
   dadban-storage:
   openwebui-data:
   dadban-mineru-cache:
+  dadban-whatsapp-qr:

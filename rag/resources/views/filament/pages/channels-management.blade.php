@@ -5,6 +5,7 @@
         'eitaa' => ['color' => '#F26522', 'icon' => '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="rect3"/></svg>'],
         'rubika' => ['color' => '#7B2CBF', 'icon' => '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="rect18"/></svg>'],
         'whatsapp' => ['color' => '#25D366', 'icon' => '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.3Z"/></svg>'],
+        'whatsapp_qr' => ['color' => '#128C7E', 'icon' => '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.3Z"/></svg>'],
         'instagram' => ['color' => '#E1306C', 'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none"/></svg>'],
         'email' => ['color' => '#64748B', 'icon' => '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm9 7.4L4.2 7h15.6L12 12.4Z"/></svg>'],
     ];
@@ -39,6 +40,13 @@
 .dn-hook input{flex:1;min-width:0;padding:9px 10px;border-radius:11px;border:1px solid rgba(127,127,127,.3);background:rgba(127,127,127,.07);color:inherit;font-size:12px}
 .dn-copy{border:0;border-radius:11px;padding:0 14px;background:var(--brand);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
 .dn-copy:hover{filter:brightness(1.08)}
+.dn-warn{background:rgba(245,158,11,.14);color:#b45309;border-radius:12px;padding:9px 11px;font-size:12.5px;line-height:1.9;font-weight:600}
+.dn-guide{font-size:13px;line-height:2}
+.dn-guide summary{cursor:pointer;font-weight:700}
+.dn-guide ol{margin:6px 0 0;padding-inline-start:20px;opacity:.85}
+.dn-actions{display:flex;gap:8px;flex-wrap:wrap}
+.dn-actions button{border:1px solid rgba(127,127,127,.35);background:rgba(127,127,127,.07);color:inherit;border-radius:11px;padding:8px 13px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.dn-actions button:hover{border-color:var(--brand)}
 .dn-wp{--brand:#21759B}
 .dn-wp form{display:flex;gap:10px;flex-wrap:wrap}
 .dn-wp form input{flex:1;min-width:min(320px,100%)}
@@ -72,6 +80,38 @@
                     </div>
                 </div>
                 <span class="dn-status {{ $channel['connected'] ? 'dn-on' : 'dn-off' }}"><i></i>{{ $channel['connected'] ? __('ui.muchat.channel_connected') : __('ui.muchat.channel_setup') }}</span>
+                @if(__('ui.muchat.channel_warnings.'.$channel['name']) !== 'ui.muchat.channel_warnings.'.$channel['name'])
+                    <div class="dn-warn">{{ __('ui.muchat.channel_warnings.'.$channel['name']) }}</div>
+                @endif
+                <details class="dn-guide">
+                    <summary>{{ __('ui.muchat.channel_guide_title') }}</summary>
+                    <ol>
+                        @foreach(__('ui.muchat.channel_guides.'.$channel['name']) as $step)<li>{{ $step }}</li>@endforeach
+                    </ol>
+                </details>
+                <div class="dn-actions">
+                    @if($channel['registerable'])
+                        <button type="button" wire:click="registerWebhook('{{ $channel['name'] }}')">{{ __('ui.muchat.channel_register') }}</button>
+                    @endif
+                    <button type="button" wire:click="testConnection('{{ $channel['name'] }}')">{{ __('ui.muchat.channel_test') }}</button>
+                </div>
+                @if($channel['name'] === 'whatsapp_qr')
+                    <div class="dn-actions">
+                        <button type="button" wire:click="connectWhatsappQr">{{ __('ui.muchat.channel_qr_connect') }}</button>
+                        <button type="button" wire:click="refreshWhatsappQr">{{ __('ui.muchat.channel_qr_refresh') }}</button>
+                        <button type="button" wire:click="disconnectWhatsappQr">{{ __('ui.muchat.channel_qr_disconnect') }}</button>
+                    </div>
+                    @if($qrWid)
+                        <div class="dn-hint" dir="ltr">+{{ $qrWid }}</div>
+                    @endif
+                    @if($qrAccountStatus)
+                        <span class="dn-status {{ $qrAccountStatus === 'connected' ? 'dn-on' : 'dn-off' }}"><i></i>{{ __('ui.muchat.channel_qr_statuses.'.$qrAccountStatus) }}</span>
+                    @endif
+                    @if($qrSvg)
+                        <div style="display:grid;place-items:center;background:#fff;border-radius:14px;padding:12px">{!! $qrSvg !!}</div>
+                        <div class="dn-hint">{{ __('ui.muchat.channel_qr_scan') }}</div>
+                    @endif
+                @endif
                 <div class="dn-hook">
                     <input aria-label="{{ __('ui.muchat.channel_webhook') }}" readonly dir="ltr" onclick="this.select()" value="{{ $channel['webhook'] }}">
                     <button type="button" class="dn-copy" x-data x-on:click="navigator.clipboard.writeText(@js($channel['webhook'])); $el.textContent = @js(__('ui.muchat.channel_copied')); setTimeout(() => $el.textContent = @js(__('ui.muchat.channel_copy')), 1600)">{{ __('ui.muchat.channel_copy') }}</button>
