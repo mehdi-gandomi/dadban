@@ -130,10 +130,10 @@ return [
         'unknown' => 'نامشخص',
     ],
     'socket' => [
-        'connected' => 'متصل',
-        'unavailable' => 'اتصال زنده در دسترس نیست',
-        'access_error' => 'خطای دسترسی به چت زنده',
-        'reconnecting' => 'در حال اتصال مجدد…',
+        'connected' => 'Connected',
+        'unavailable' => 'Live connection unavailable',
+        'access_error' => 'Live chat access error',
+        'reconnecting' => 'Connecting…',
     ],
     'widget' => [
         's1' => 'گفتگوی جدید',

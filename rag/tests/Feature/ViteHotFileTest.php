@@ -90,3 +90,15 @@ test('socket script loads from the built manifest, never from the vite dev serve
         }
     }
 });
+
+test('widget connection status is a blinking dot, not text', function () {
+    $widget = file_get_contents(resource_path('views/widget.blade.php'));
+    $socket = file_get_contents(resource_path('js/socket.js'));
+
+    expect($widget)->toContain('id="live" class="connecting"')
+        ->and($widget)->toContain('@keyframes liveBlink')
+        ->and($widget)->toContain('#live.connected{background:#2ecc71')
+        ->and($widget)->not->toContain("el('live').textContent")
+        ->and($socket)->toContain("status('connected')")
+        ->and($socket)->toContain("status('connecting')");
+});

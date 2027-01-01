@@ -17,7 +17,7 @@ async function connect(config, handlers) {
     // sitting on "reconnecting" forever, and keep the widget live by
     // polling sync() until the page is reloaded with a fixed config.
     if (!key || !host) {
-        status(config.strings.unavailable);
+        status('unavailable');
         const poll = setInterval(sync, 5000);
         return () => clearInterval(poll);
     }
@@ -41,13 +41,13 @@ async function connect(config, handlers) {
     const armUnavailable = () => {
         clearTimeout(unavailableTimer);
         unavailableTimer = setTimeout(() => {
-            if (!subscribed) status(config.strings.unavailable);
+            if (!subscribed) status('unavailable');
         }, 8000);
     };
     armUnavailable();
     client.connection.bind('state_change', ({current})=>{
         if (current !== 'connected' && !subscribed) {
-            status(config.strings.reconnecting);
+            status('connecting');
             armUnavailable();
         }
     });
@@ -56,10 +56,10 @@ async function connect(config, handlers) {
         subscribed = true;
         clearInterval(poll);
         clearTimeout(unavailableTimer);
-        status(config.strings.connected);
+        status('connected');
         sync();
     });
-    subscription.bind('pusher:subscription_error',()=>status(config.strings.access_error));
+    subscription.bind('pusher:subscription_error',()=>status('error'));
     subscription.bind('chat.updated',update);
     if (handlers.delta) subscription.bind('chat.delta',handlers.delta);
     const restore = e => { if (e.persisted) sync(); };
@@ -74,14 +74,14 @@ async function connect(config, handlers) {
 }
 
 if (window.chatConfig && window.chatHandlers) {
-    connect(window.chatConfig, window.chatHandlers).catch(()=>window.chatHandlers.status(window.chatConfig.strings.unavailable));
+    connect(window.chatConfig, window.chatHandlers).catch(()=>window.chatHandlers.status('unavailable'));
 }
 
 class InboxSocket extends HTMLElement {
     connectedCallback() {
         const config = JSON.parse(this.dataset.config);
         const owner = this.closest('[wire\\:id]').getAttribute('wire:id');
-        const status = text => { this.textContent = text; };
+        const status = state => { this.textContent = config.strings[state === 'connecting' ? 'reconnecting' : state === 'error' ? 'access_error' : state] ?? ''; };
         const refresh = () => {
             clearTimeout(this.timer);
             this.timer = setTimeout(() => {
@@ -103,11 +103,11 @@ class InboxSocket extends HTMLElement {
                 });
                 if (!result.ok || !(await result.json()).ok) refresh();
             } catch {
-                status(config.strings.reconnecting);
+                status('connecting');
             }
         }, 60000);
         this.connection = connect(config, {status, update: refresh, sync: refresh})
-            .catch(() => status(config.strings.unavailable));
+            .catch(() => status('unavailable'));
     }
 
     disconnectedCallback() {
