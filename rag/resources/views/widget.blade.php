@@ -34,7 +34,7 @@
 .media-guide{margin-top:10px;border:1px solid #cfe0d6;border-radius:14px;overflow:hidden;background:#f8fbf9}
 .media-guide h4{margin:0;padding:8px 12px;font-size:13px;color:#135242;background:#e9f4ee}
 .media-frame{position:relative;line-height:0}
-.media-frame img,.media-frame video{width:100%;max-height:320px;object-fit:contain;background:#10231c}
+.media-frame img,.media-frame video{width:100%;max-height:320px;object-fit:contain;background:#10231c;display:block}.media-frame iframe{width:100%;aspect-ratio:16/9;border:0;display:block;background:#10231c}.media-guide .card-link{display:inline-block;margin:0 12px 12px}header .head-btn{width:38px;height:38px;min-width:38px;min-height:38px;padding:0;display:grid;place-items:center;border-radius:10px}header .head-btn svg{width:18px;height:18px}
 .media-mark{position:absolute;border:3px solid #ffb020;border-radius:50%;box-shadow:0 0 0 2px #0006;pointer-events:none}
 .media-guide figcaption{padding:8px 12px;font-size:12px;line-height:1.9;color:#33544a}
 .media-guide button{margin:0 12px 10px;background:var(--brand);color:white}
@@ -42,7 +42,7 @@ dialog.media-dialog{max-width:min(920px,94vw);padding:10px}
 dialog.media-dialog img,dialog.media-dialog video{width:100%;max-height:80dvh;object-fit:contain}
 .ops{display:none;align-items:center}.ops.show{display:flex}.op{position:relative;width:34px;height:34px;border-radius:50%;border:2px solid #fff;margin-inline-start:-9px;background:#d9e8df;color:#135242;display:grid;place-items:center;font-size:13px;font-weight:700;cursor:pointer;padding:0;min-width:34px;min-height:34px}.op:first-child{margin-inline-start:0}.op img{width:100%;height:100%;border-radius:50%;object-fit:cover}.op i{position:absolute;bottom:0;inset-inline-end:0;width:9px;height:9px;border-radius:50%;border:2px solid #fff;background:#9aa7a0}.op i.online{background:#22c55e}.op i.busy{background:#f59e0b}.op .tip{display:none;position:absolute;top:40px;inset-inline-start:0;background:#10231c;color:#fff;padding:6px 9px;border-radius:9px;font-size:11px;font-weight:400;white-space:nowrap;z-index:5}.op:hover .tip,.op:focus .tip{display:block}
 </style>
-<header><span class="bot-avatar" aria-hidden="true"><svg viewBox="0 0 60 60"><path d="M30 17V8" stroke="#fff9ed" stroke-width="3"/><circle fill="#93f1bc" cx="30" cy="7" r="4"/><rect x="3" y="27" width="54" height="16" rx="6" fill="#86dcae"/><rect x="7" y="15" width="46" height="36" rx="17" fill="#fff9ed"/><rect x="12" y="21" width="36" height="23" rx="12" fill="#063829"/><path d="M18 32q3-7 6 0m12 0q3-7 6 0M26 36q4 4 8 0" fill="none" stroke="#8af9bb" stroke-width="2.4" stroke-linecap="round"/></svg></span><b id="botName">{{$bot->name}}</b><span class="ops" id="ops">@foreach($operators ?? [] as $op)<button type="button" class="op" aria-label="{{ $op['name'] }}">@if($op['avatar'])<img src="{{ $op['avatar'] }}" alt="">@else{{ mb_substr($op['name'],0,1) }}@endif<i class="{{ $op['status'] }}"></i><span class="tip">{{ $op['name'] }} · {{ __('users.'.$op['status']) }}@if($op['hours']) · {{ $op['hours'] }}@endif</span></button>@endforeach</span><span id="live" class="connecting" role="status" title="{{ __('ui.socket.reconnecting') }}" aria-label="{{ __('ui.socket.reconnecting') }}" data-connecting="{{ __('ui.socket.reconnecting') }}" data-connected="{{ __('ui.socket.connected') }}" data-unavailable="{{ __('ui.socket.unavailable') }}" data-error="{{ __('ui.socket.access_error') }}"></span><button id="fresh">{{ __('ui.widget.s35') }}</button><button id="close" aria-label="{{ __('ui.widget.s26') }}">✕</button></header>
+<header><span class="bot-avatar" aria-hidden="true"><svg viewBox="0 0 60 60"><path d="M30 17V8" stroke="#fff9ed" stroke-width="3"/><circle fill="#93f1bc" cx="30" cy="7" r="4"/><rect x="3" y="27" width="54" height="16" rx="6" fill="#86dcae"/><rect x="7" y="15" width="46" height="36" rx="17" fill="#fff9ed"/><rect x="12" y="21" width="36" height="23" rx="12" fill="#063829"/><path d="M18 32q3-7 6 0m12 0q3-7 6 0M26 36q4 4 8 0" fill="none" stroke="#8af9bb" stroke-width="2.4" stroke-linecap="round"/></svg></span><b id="botName">{{$bot->name}}</b><span class="ops" id="ops">@foreach($operators ?? [] as $op)<button type="button" class="op" aria-label="{{ $op['name'] }}">@if($op['avatar'])<img src="{{ $op['avatar'] }}" alt="">@else{{ mb_substr($op['name'],0,1) }}@endif<i class="{{ $op['status'] }}"></i><span class="tip">{{ $op['name'] }} · {{ __('users.'.$op['status']) }}@if($op['hours']) · {{ $op['hours'] }}@endif</span></button>@endforeach</span><span id="live" class="connecting" role="status" title="{{ __('ui.socket.reconnecting') }}" aria-label="{{ __('ui.socket.reconnecting') }}" data-connecting="{{ __('ui.socket.reconnecting') }}" data-connected="{{ __('ui.socket.connected') }}" data-unavailable="{{ __('ui.socket.unavailable') }}" data-error="{{ __('ui.socket.access_error') }}"></span><button id="fullscreen" class="head-btn" type="button" aria-label="{{ __('ui.widget.fullscreen') }}" title="{{ __('ui.widget.fullscreen') }}" data-enter="{{ __('ui.widget.fullscreen') }}" data-exit="{{ __('ui.widget.exit_fullscreen') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button><button id="openPage" class="head-btn" type="button" aria-label="{{ __('ui.widget.open_new_page') }}" title="{{ __('ui.widget.open_new_page') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg></button><button id="fresh">{{ __('ui.widget.s35') }}</button><button id="close" aria-label="{{ __('ui.widget.s26') }}">✕</button></header>
 <nav><select id="threads" aria-label="{{ __('ui.widget.s27') }}"></select><button id="human">{{ __('ui.widget.s4') }}</button></nav>
 @if(config('legal.stores.'.$bot->id.'.organization_id') == $bot->organization_id && $bot->organization_id)
 @include('partials.store-account')
@@ -93,6 +93,44 @@ for(const choice of rating.querySelectorAll('button')){
  }
 }
 
+
+function embedUrl(u,start){
+ try{const url=new URL(u);
+  if(/(^|\.)youtube\.com$/.test(url.hostname)){const id=url.searchParams.get('v')||url.pathname.split('/').filter(Boolean).pop();if(id)return 'https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id)+'?start='+Math.floor(start||0)}
+  if(url.hostname==='youtu.be'){const id=url.pathname.split('/').filter(Boolean)[0];if(id)return 'https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id)+'?start='+Math.floor(start||0)}
+  if(/(^|\.)aparat\.com$/.test(url.hostname)){const id=url.pathname.split('/').filter(Boolean).pop();if(id)return 'https://www.aparat.com/video/video/embed/videohash/'+encodeURIComponent(id)+'/vt/frame'}
+ }catch{}
+ return '';
+}
+// Render the topic media inside the chat itself: image/infographic
+// inline, uploaded video playable inline, external video embedded
+// when the host supports it. The article/tutorial card stays below.
+function inlineMedia(media,card){
+ if(!media)return false;
+ const frame=node('div','',card);frame.className='media-frame';
+ if(media.type==='external_video'){
+  const embed=embedUrl(media.video_url||'',media.start||0);
+  if(embed){const f=document.createElement('iframe');f.src=embed;f.title=media.title||'';f.loading='lazy';f.allow='accelerometer; autoplay; encrypted-media; picture-in-picture';f.allowFullscreen=true;frame.append(f);return true}
+  frame.remove();return false;
+ }
+ if(media.type==='video'&&safeMediaUrl(media.video_url)){
+  const v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';
+  if(safeMediaUrl(media.frame_url))v.poster=safeMediaUrl(media.frame_url);
+  v.src=safeMediaUrl(media.video_url)+'#t='+(media.start||0)+(media.end?','+media.end:'');
+  v.title=media.title||'';frame.append(v);return true;
+ }
+ if(safeMediaUrl(media.image_url)){
+  const img=document.createElement('img');img.src=safeMediaUrl(media.image_url);img.alt=media.title||'';img.loading='lazy';frame.append(img);
+  for(const part of (media.parts||[])){
+   if(part.x==null||part.y==null)continue;
+   const mark=node('span','',frame);mark.className='media-mark';mark.title=part.name||'';
+   mark.style.left=(part.x*100)+'%';mark.style.top=(part.y*100)+'%';
+   mark.style.width=((part.w||0.12)*100)+'%';mark.style.height=((part.h||0.12)*100)+'%';
+  }
+  return true;
+ }
+ frame.remove();return false;
+}
 function mediaGuide(m,a){
  if(!@js((bool) ($bot->show_sources ?? true))||!m.refs)return;
  const seen=new Set();
@@ -101,43 +139,24 @@ function mediaGuide(m,a){
    seen.add('link:'+r.link_url);
    const card=node('figure','',a);card.className='media-guide';
    node('h4',(r.link_label||'')+' — '+(r.title||''),card);
+   if(inlineMedia(r.media,card))seen.add((r.media.image_url||r.media.video_url||'')+'@'+(r.media.start??''));
    const cap=node('figcaption','',card);cap.textContent=r.text||'';
-   const link=node('a',r.link_label||r.link_url,card);link.href=r.link_url;link.target='_blank';link.rel='noopener noreferrer';link.style.display='inline-block';link.style.margin='0 12px 12px';
+   const link=node('a',r.link_label||r.link_url,card);link.href=r.link_url;link.target='_blank';link.rel='noopener noreferrer';link.className='card-link';
   }
   const media=r.media;if(!media)continue;
   const key=(media.image_url||media.video_url||'')+'@'+(media.start??'');
   if(seen.has(key))continue;seen.add(key);
   const fig=node('figure','',a);fig.className='media-guide';
   node('h4',@json(__('media.guide_title'))+' — '+(media.title||r.title||''),fig);
-  const frame=node('div','',fig);frame.className='media-frame';
-  const img=document.createElement('img');img.alt=media.title||r.title||'';img.loading='lazy';
-  img.src=safeMediaUrl(media.type==='video'?(media.frame_url||''):media.image_url);
-  if(img.src)frame.append(img);
-  for(const part of (media.parts||[])){
-   if(part.x==null||part.y==null)continue;
-   const mark=node('span','',frame);mark.className='media-mark';mark.title=part.name||'';
-   mark.style.left=(part.x*100)+'%';mark.style.top=(part.y*100)+'%';
-   mark.style.width=((part.w||0.12)*100)+'%';mark.style.height=((part.h||0.12)*100)+'%';
-  }
+  inlineMedia(media,fig);
   const cap=node('figcaption','',fig);
   const parts=(media.parts||[]).map(p=>p.name+(p.location?' ('+p.location+')':'')).join('، ');
   cap.textContent=parts;
-  if(media.type==='video'&&safeMediaUrl(media.video_url)){
-   const mm=String(Math.floor((media.start||0)/60)).padStart(2,'0'),ss=String(Math.floor((media.start||0)%60)).padStart(2,'0');
-   const btn=node('button',@json(__('media.play_from'))+' '+mm+':'+ss,fig);btn.type='button';
-   btn.onclick=()=>{
-    const d=document.createElement('dialog');d.className='media-dialog';
-    const v=document.createElement('video');v.controls=true;v.autoplay=true;v.playsInline=true;
-    v.src=safeMediaUrl(media.video_url)+'#t='+(media.start||0)+','+(media.end||'');
-    d.append(v);
-    const c=node('button',@json(__('media.close')),d);c.type='button';c.onclick=()=>{v.pause();d.close()};
-    d.onclose=()=>d.remove();document.body.append(d);d.showModal();
-   };
-  }else if(safeMediaUrl(media.image_url)){
+  if(media.type!=='video'&&media.type!=='external_video'&&safeMediaUrl(media.image_url)){
    const btn=node('button',@json(__('media.open_image')),fig);btn.type='button';
    btn.onclick=()=>{
     const d=document.createElement('dialog');d.className='media-dialog';
-    const big=document.createElement('img');big.src=safeMediaUrl(media.image_url);big.alt=img.alt;d.append(big);
+    const big=document.createElement('img');big.src=safeMediaUrl(media.image_url);big.alt=media.title||r.title||'';d.append(big);
     const c=node('button',@json(__('media.close')),d);c.type='button';c.onclick=()=>d.close();
     d.onclose=()=>d.remove();document.body.append(d);d.showModal();
    };
@@ -362,6 +381,18 @@ function grow(){field.style.height='auto';field.style.height=Math.min(field.scro
 field.addEventListener('input',grow);grow();
 field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit(false)}});
 document.querySelector('form').onsubmit=e=>{e.preventDefault();submit(false)};
+
+el('openPage').onclick=()=>window.open(location.href,'_blank','noopener');
+const fsBtn=el('fullscreen');
+function fsLabel(){const on=!!document.fullscreenElement;fsBtn.title=on?fsBtn.dataset.exit:fsBtn.dataset.enter;fsBtn.setAttribute('aria-label',fsBtn.title)}
+fsBtn.onclick=async()=>{
+ try{
+  if(document.fullscreenElement)await document.exitFullscreen();
+  else await document.documentElement.requestFullscreen();
+ }catch{parent.postMessage('dadban:fullscreen','*')}
+ fsLabel();
+};
+document.addEventListener('fullscreenchange',fsLabel);fsLabel();
 el('close').onclick=()=>parent.postMessage('dadban:close','*');
 document.onkeydown=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))el('close').click()};
 addEventListener('message',e=>{

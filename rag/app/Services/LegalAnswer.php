@@ -281,6 +281,7 @@ class LegalAnswer
             'text' => $article->summary ?: mb_strimwidth(strip_tags($article->body), 0, 500, '…'),
             'source' => __('media.article_label'), 'article_id' => $article->id,
             'link_type' => 'article', 'link_url' => $article->publicUrl(), 'link_label' => __('media.read_article'),
+            'media' => $this->articleMedia($article),
         ];
     }
 
@@ -292,7 +293,55 @@ class LegalAnswer
             'tutorial_id' => $tutorial->id,
             'link_type' => 'tutorial', 'link_url' => $tutorial->slug ? $tutorial->publicUrl() : '',
             'link_label' => __('media.view_tutorial'),
+            'media' => $this->tutorialMedia($tutorial),
         ];
+    }
+
+    /** Cover image of an article, shown inside the chat answer so the
+     *  visitor does not have to leave the chat to see it. */
+    private function articleMedia(KnowledgeArticle $article): ?array
+    {
+        $cover = $article->cover;
+        if (! $cover?->media_path) {
+            return null;
+        }
+
+        return [
+            'type' => 'image',
+            'image_url' => MediaIndexer::mediaUrl($cover->id, basename($cover->media_path)),
+            'title' => $article->title,
+            'parts' => [],
+        ];
+    }
+
+    /** Main video (uploaded or external) of a tutorial, playable
+     *  inside the chat answer. */
+    private function tutorialMedia(KnowledgeTutorial $tutorial): ?array
+    {
+        $main = method_exists($tutorial, 'mainVideo') ? $tutorial->mainVideo : null;
+        if ($main?->media_path) {
+            return [
+                'type' => 'video',
+                'video_url' => MediaIndexer::mediaUrl($main->id, basename($main->media_path)),
+                'frame_url' => null,
+                'start' => 0.0,
+                'end' => null,
+                'title' => $tutorial->title,
+                'parts' => [],
+            ];
+        }
+        $external = method_exists($tutorial, 'externalVideoUrlAt') ? $tutorial->externalVideoUrlAt() : null;
+        if ($external) {
+            return [
+                'type' => 'external_video',
+                'video_url' => $external,
+                'start' => (float) ($tutorial->external_video_start_seconds ?? 0),
+                'title' => $tutorial->title,
+                'parts' => [],
+            ];
+        }
+
+        return null;
     }
 
     private function enrichContentRefs(array $refs): array
@@ -306,12 +355,18 @@ class LegalAnswer
                 if ($article) {
                     $ref += ['link_type' => 'article', 'link_url' => $article->publicUrl(), 'link_label' => __('media.read_article')];
                     $ref['url'] = $article->publicUrl();
+                    if (empty($ref['media'])) {
+                        $ref['media'] = $this->articleMedia($article);
+                    }
                 }
             } elseif (! empty($ref['tutorial_id'])) {
                 $tutorial = KnowledgeTutorial::find($ref['tutorial_id']);
                 if ($tutorial?->slug) {
                     $ref += ['link_type' => 'tutorial', 'link_url' => $tutorial->publicUrl(), 'link_label' => __('media.view_tutorial')];
                     $ref['url'] = $tutorial->publicUrl();
+                }
+                if ($tutorial && empty($ref['media']) && empty($ref['step_position'])) {
+                    $ref['media'] = $this->tutorialMedia($tutorial);
                 }
             }
         }
@@ -429,6 +484,24 @@ class LegalAnswer
             }
         }
 
+        // The tutorial main video must be playable inside the chat even
+        // when this step has no time range in it.
+        if (! collect($refs)->contains(fn ($ref) => ($ref['media']['type'] ?? null) === 'video')) {
+            $mainMedia = $this->tutorialMedia($tutorial);
+            if (($mainMedia['type'] ?? null) === 'video') {
+                $refs[] = [
+                    'title' => $tutorial->title,
+                    'url' => $tutorial->slug ? $tutorial->publicUrl() : '',
+                    'text' => $step->body,
+                    'source' => __('media.tutorial_label'),
+                    'tutorial_id' => $tutorial->id,
+                    'link_type' => 'tutorial',
+                    'link_url' => $tutorial->slug ? $tutorial->publicUrl() : '',
+                    'link_label' => __('media.view_tutorial'),
+                    'media' => $mainMedia,
+                ];
+            }
+        }
         return ['body' => $body, 'refs' => $this->enrichContentRefs(array_values(array_filter($refs)))];
     }
 

@@ -181,6 +181,9 @@ return [
         's43' => 'در حال نوشتن',
         's44' => 'متن ویس آماده است؛ اگر لازم بود ویرایشش کنید و ارسال را بزنید.',
         's45' => 'تبدیل ویس به متن',
+        'fullscreen' => 'Fullscreen',
+        'exit_fullscreen' => 'Exit fullscreen',
+        'open_new_page' => 'Open in a new page',
         'legal_advice' => 'برای تصمیم حقوقی با وکیل مشورت کنید.',
     ],
     'landing' => [
